@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { couple, DAY, householdSpaceId, joinedCouple, setTrialEnd } from "./couple";
+import { couple, householdSpaceId, joinedCouple, lapse } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -146,7 +146,6 @@ test("Personal is not changed: it still carries Necesidades and Gustos, even bel
 test("an income saved for the next cycle moves to it whole and does not count in the surplus", async () => {
 	const pair = await joinedCouple();
 	vi.setSystemTime(new Date("2026-11-13T17:00:00.000Z"));
-	await setTrialEnd(pair.t, pair.ana.userId, Date.now() + 60 * DAY);
 	await pair.ana.as.mutation(api.transactions.addIncome, { space: household, amountCents: 40_000 });
 	vi.setSystemTime(new Date("2026-11-16T17:00:00.000Z"));
 	await pair.ana.as.mutation(api.cycles.ensureOpen, { space: household });
@@ -161,8 +160,8 @@ test("the household closes with the Plus lapsed", async () => {
 		space: household,
 		amountCents: 100_000,
 	});
-	await setTrialEnd(pair.t, pair.ana.userId, Date.now() - DAY);
-	await setTrialEnd(pair.t, pair.luis.userId, Date.now() - DAY);
+	await lapse(pair.t, pair.ana.userId);
+	await lapse(pair.t, pair.luis.userId);
 	vi.setSystemTime(new Date("2026-11-16T17:00:00.000Z"));
 	const next = await pair.luis.as.mutation(api.cycles.ensureOpen, { space: household });
 	expect(next.startDate).toBe("2026-11-15");

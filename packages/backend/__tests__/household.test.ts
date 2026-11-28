@@ -1,6 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
-import { type Harness, harness, signIn } from "./couple";
+import {
+	type Harness,
+	harness,
+	onboardUser,
+	signIn,
+	subscribe,
+	subscribeByEmail,
+	YEAR_OF_PLUS,
+} from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -20,7 +28,7 @@ test("Ana invites Luis; Luis spends; Ana cannot delete Luis's expense", async ()
 
 	const ana = await signIn(t, "ana@correo.com", "Ana");
 	await ana.mutation(api.profiles.completeOnboarding, { ...onboard, name: "Ana" });
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 	const { code } = await ana.mutation(api.household.createInvite, {});
 
@@ -92,7 +100,7 @@ async function startUser(t: Harness, email: string, name: string) {
 		},
 	});
 	await user.mutation(api.profiles.completeOnboarding, { ...monthly15, name });
-	await user.mutation(api.profiles.startTrial, {});
+	await subscribe(t, row._id, YEAR_OF_PLUS);
 	return user;
 }
 
@@ -141,15 +149,19 @@ test("the household keeps its own cycle when the creator changes theirs", async 
 
 test("without Plus the household is not created", async () => {
 	const t = harness();
-	const ana = await startUser(t, "camila@correo.com", "Camila Rojas");
-	expect((await ana.query(api.profiles.myProfile, {}))?.hasPlus).toBe(true);
+	const ana = await onboardUser(t, "camila@correo.com", "Camila Rojas");
+	await subscribe(t, ana.userId, {
+		status: "canceled",
+		currentPeriodEnd: new Date(Date.parse(START) + 14 * DAY).toISOString(),
+	});
+	expect((await ana.as.query(api.profiles.myProfile, {}))?.hasPlus).toBe(true);
 
 	vi.setSystemTime(new Date(Date.parse(START) + 15 * DAY));
-	expect((await ana.query(api.profiles.myProfile, {}))?.hasPlus).toBe(false);
-	await expect(ana.mutation(api.household.createHousehold, {})).rejects.toThrow(
+	expect((await ana.as.query(api.profiles.myProfile, {}))?.hasPlus).toBe(false);
+	await expect(ana.as.mutation(api.household.createHousehold, {})).rejects.toThrow(
 		"Esto requiere Quipu Plus.",
 	);
-	expect(await ana.query(api.household.get, {})).toBeNull();
+	expect(await ana.as.query(api.household.get, {})).toBeNull();
 });
 
 test("a double tap on create makes one household", async () => {

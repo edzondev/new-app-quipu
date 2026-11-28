@@ -4,12 +4,11 @@ import { AppState, Linking, Pressable, ScrollView, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import {
 	askPostNotifications,
 	canPostNotifications,
 } from "@/features/detection/notification-permission";
-import { FREE_BANKS, trialStartedText, usePlus } from "@/features/plus/plus";
+import { FREE_BANKS, usePlus } from "@/features/plus/plus";
 import { PlusSheet } from "@/features/plus/plus-sheet";
 import {
 	type Bank,
@@ -365,7 +364,6 @@ type Step = "home" | "banks" | "consent" | "blocked";
 export default function DetectionScreen() {
 	const insets = useSafeAreaInsets();
 	const { hasPlus } = usePlus();
-	const toast = useToast();
 	const [plusOpen, setPlusOpen] = useState(false);
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const [kept, setKept] = useState<string[] | null>(null);
@@ -499,13 +497,7 @@ export default function DetectionScreen() {
 					setPlusOpen(true);
 				}}
 			/>
-			<PlusSheet
-				isPresented={plusOpen}
-				onDismiss={() => setPlusOpen(false)}
-				feature="banks"
-				onTrial={(endsAt) => toast.show(trialStartedText(endsAt))}
-			/>
-			{toast.view}
+			<PlusSheet isPresented={plusOpen} onDismiss={() => setPlusOpen(false)} feature="banks" />
 		</View>
 	);
 }

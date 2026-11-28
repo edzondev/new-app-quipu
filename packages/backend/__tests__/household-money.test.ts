@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { displayName, firstName } from "../shared/household";
-import { DAY, joinedCouple, setTrialEnd, TODAY } from "./couple";
+import { joinedCouple, TODAY } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -94,10 +94,9 @@ test("contributions add each person's incomes of the cycle, not the ones for the
 });
 
 test("contributions leave out an income for the next cycle", async () => {
-	const { t, ana, luis } = await joinedCouple();
+	const { ana, luis } = await joinedCouple();
 	await ana.as.mutation(api.transactions.addIncome, { space: household, amountCents: 50_000 });
 	vi.setSystemTime(new Date("2026-11-13T17:00:00.000Z"));
-	await setTrialEnd(t, ana.userId, Date.now() + 60 * DAY);
 	// Two days before the cycle ends, a salary goes to the next cycle.
 	await luis.as.mutation(api.transactions.addIncome, { space: household, amountCents: 40_000 });
 	const { rows } = await ana.as.query(api.transactions.list, {

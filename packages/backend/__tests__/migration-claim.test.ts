@@ -2,7 +2,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
-import { GIFT_MS } from "../shared/billing";
+import { NEED_PLUS } from "../shared/billing";
 import { type Harness, harness, onboardUser, signUp, START, TODAY } from "./couple";
 
 type ImportRow = WithoutSystemFields<Doc<"migrationImports">>;
@@ -118,19 +118,23 @@ async function arrive(over: Partial<ImportRow> = {}) {
 	return { t, ...user };
 }
 
-test("someone from the old app signs in and lands with their plan, name and Plus, without Primeros pasos", async () => {
-	const { as } = await arrive();
+test("someone from the old app signs in and lands with their plan and name on Gratis, without Primeros pasos", async () => {
+	const { t, as, userId } = await arrive();
 	expect(await as.query(api.profiles.myProfile, {})).toMatchObject({
 		name: "Camila Rojas",
 		plan: { cadence: "monthly", cycleStartDay: 1, incomeCents: 50_000 },
-		hasPlus: true,
+		hasPlus: false,
 		plusHistory: "none",
 		welcomeSeen: true,
 	});
-	expect(await as.query(api.billing.status, {})).toEqual({
-		kind: "gift",
-		endsAt: Date.parse(START) + GIFT_MS,
-	});
+	expect(await as.query(api.billing.status, {})).toEqual({ kind: "free" });
+	const profile = await t.run((ctx) =>
+		ctx.db
+			.query("profiles")
+			.withIndex("by_userId", (q) => q.eq("userId", userId))
+			.unique(),
+	);
+	expect(profile?.giftEndsAt).toBeUndefined();
 });
 
 test("their envelopes are the ones they had, in a cycle that runs to the end of this period", async () => {
@@ -170,10 +174,12 @@ test("their movements of the open cycle are listed, newest first", async () => {
 	]);
 });
 
-test("the three goals they bring do not stop a fourth one while the gift lasts", async () => {
+test("the three goals they bring stop a fourth one: it needs Plus", async () => {
 	const { as } = await arrive();
-	await as.mutation(api.goals.add, { space: "personal", name: "Bici", targetCents: 80_000 });
-	expect(await as.query(api.goals.list, { space: "personal" })).toHaveLength(4);
+	await expect(
+		as.mutation(api.goals.add, { space: "personal", name: "Bici", targetCents: 80_000 }),
+	).rejects.toThrow(NEED_PLUS);
+	expect(await as.query(api.goals.list, { space: "personal" })).toHaveLength(3);
 });
 
 test("a close that happened in the old app shows no close notice here", async () => {
@@ -222,7 +228,7 @@ test("an email with no row goes through Primeros pasos as always", async () => {
 	expect(await as.query(api.profiles.myProfile, {})).toMatchObject({ plan: null, hasPlus: false });
 });
 
-test("someone who never started a cycle gets the gift and still goes through Primeros pasos", async () => {
+test("someone who never started a cycle gets nothing and still goes through Primeros pasos", async () => {
 	const { as } = await arrive({
 		plan: undefined,
 		open: undefined,
@@ -232,7 +238,7 @@ test("someone who never started a cycle gets the gift and still goes through Pri
 	});
 	expect(await as.query(api.profiles.myProfile, {})).toMatchObject({
 		plan: null,
-		hasPlus: true,
+		hasPlus: false,
 		welcomeSeen: false,
 	});
 });
@@ -252,7 +258,7 @@ test("claimExisting brings the data of someone who already had an account withou
 	await t.finishAllScheduledFunctions(vi.runAllTimers);
 	expect(await as.query(api.profiles.myProfile, {})).toMatchObject({
 		plan: { cadence: "monthly", cycleStartDay: 1 },
-		hasPlus: true,
+		hasPlus: false,
 	});
 });
 

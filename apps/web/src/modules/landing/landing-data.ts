@@ -113,7 +113,6 @@ export const PLANS = [
 			"Progreso completo con PDF y Excel",
 		],
 		cta: "Probar Quipu Plus",
-		foot: "14 días gratis, sin tarjeta.",
 		highlight: true,
 	},
 ] as const;

@@ -299,7 +299,6 @@ export function SavingsSheet({
 	fund,
 	savingsCents,
 	onDone,
-	onTrial,
 }: {
 	space: "personal" | "household";
 	today: string;
@@ -308,7 +307,6 @@ export function SavingsSheet({
 	fund: Fund;
 	savingsCents: number;
 	onDone: () => void;
-	onTrial: (endsAt: number) => void;
 }) {
 	switch (panel.kind) {
 		case "contribute":
@@ -336,10 +334,8 @@ export function SavingsSheet({
 				/>
 			);
 		case "goal":
-			return (
-				<GoalSheet space={space} goal={goal} today={today} onDone={onDone} onTrial={onTrial} />
-			);
+			return <GoalSheet space={space} goal={goal} today={today} onDone={onDone} />;
 		case "plus":
-			return <PlusContent feature="goals" onClose={onDone} onTrial={onTrial} />;
+			return <PlusContent feature="goals" onClose={onDone} />;
 	}
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { type Harness, harness, signIn } from "./couple";
+import { type Harness, harness, signIn, subscribeByEmail } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -144,7 +144,7 @@ test("a fund goal of 0, negative or with decimals fails and keeps the old one", 
 async function householdPair() {
 	const t = harness();
 	const ana = await anaOnOct20(t);
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 	const { code } = await ana.mutation(api.household.createInvite, {});
 	const luis = await signIn(t, "luis@correo.com", "Luis");
@@ -303,7 +303,7 @@ test("without a plan there is no suggestion, and the fund still reads", async ()
 test("in a household there is no fund goal suggestion", async () => {
 	const t = harness();
 	const ana = await anaOnOct20(t);
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 
 	const household = await ana.query(api.goals.fund, { space: "household", today: TODAY });

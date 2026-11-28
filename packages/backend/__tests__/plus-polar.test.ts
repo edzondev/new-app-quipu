@@ -1,16 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import {
-	addProduct,
-	couple,
-	DAY,
-	harness,
-	joinedCouple,
-	setTrialEnd,
-	START,
-	startUser,
-	subscribe,
-} from "./couple";
+import { NEED_PLUS } from "../shared/billing";
+import { addProduct, DAY, harness, joinedCouple, onboardUser, START, subscribe } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -23,19 +14,32 @@ const READ_ONLY = "Solo lectura. Activa Plus para seguir anotando.";
 
 async function singleUser() {
 	const t = harness();
-	const user = await startUser(t, "camila@correo.com", "Camila Rojas");
+	const user = await onboardUser(t, "camila@correo.com", "Camila Rojas");
 	return { t, user };
 }
 
-async function hasPlus(user: Awaited<ReturnType<typeof startUser>>) {
+async function hasPlus(user: Awaited<ReturnType<typeof onboardUser>>) {
 	return (await user.as.query(api.profiles.myProfile, {}))?.hasPlus;
 }
 
-test("an open trial gives Plus and a lapsed one takes it away", async () => {
+test("someone with no subscription has no Plus, even with trial and gift dates left in the profile", async () => {
 	const { t, user } = await singleUser();
-	expect(await hasPlus(user)).toBe(true);
-	await setTrialEnd(t, user.userId, NOW - 1);
-	expect(await hasPlus(user)).toBe(false);
+	await t.run(async (ctx) => {
+		const profile = await ctx.db
+			.query("profiles")
+			.withIndex("by_userId", (q) => q.eq("userId", user.userId))
+			.unique();
+		if (!profile) throw new Error("missing profile");
+		await ctx.db.patch("profiles", profile._id, {
+			trialEndsAt: NOW + 10 * DAY,
+			giftEndsAt: NOW + 90 * DAY,
+		});
+	});
+	expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
+		hasPlus: false,
+		plusHistory: "none",
+	});
+	expect(await user.as.query(api.billing.status, {})).toEqual({ kind: "free" });
 });
 
 const states: [string, Parameters<typeof subscribe>[2], boolean][] = [
@@ -60,19 +64,14 @@ const states: [string, Parameters<typeof subscribe>[2], boolean][] = [
 	["paused", { status: "paused" }, false],
 ];
 
-test.each(states)(
-	"with the trial lapsed, a subscription %s -> Plus %s",
-	async (_name, over, plus) => {
-		const { t, user } = await singleUser();
-		await setTrialEnd(t, user.userId, NOW - 1);
-		await subscribe(t, user.userId, over);
-		expect(await hasPlus(user)).toBe(plus);
-	},
-);
+test.each(states)("a subscription %s -> Plus %s", async (_name, over, plus) => {
+	const { t, user } = await singleUser();
+	await subscribe(t, user.userId, over);
+	expect(await hasPlus(user)).toBe(plus);
+});
 
 test("a subscription stops giving Plus once its end date passes", async () => {
 	const { t, user } = await singleUser();
-	await setTrialEnd(t, user.userId, NOW - 1);
 	await subscribe(t, user.userId, { endedAt: future });
 	expect(await hasPlus(user)).toBe(true);
 	vi.setSystemTime(NOW + 11 * DAY);
@@ -81,11 +80,49 @@ test("a subscription stops giving Plus once its end date passes", async () => {
 
 test("someone else's subscription gives no Plus", async () => {
 	const { t, user } = await singleUser();
-	const other = await startUser(t, "renzo@correo.com", "Renzo Paz");
-	await setTrialEnd(t, user.userId, NOW - 1);
+	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
 	await subscribe(t, other.userId);
 	expect(await hasPlus(user)).toBe(false);
 });
+
+test("a new person is on Gratis and cannot open a household", async () => {
+	const { user } = await singleUser();
+	expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
+		hasPlus: false,
+		plusHistory: "none",
+	});
+	await expect(user.as.mutation(api.household.createHousehold, {})).rejects.toThrow(NEED_PLUS);
+});
+
+test("someone who paid keeps the paid history after the subscription ended", async () => {
+	const { t, user } = await singleUser();
+	await subscribe(t, user.userId);
+	expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
+		hasPlus: true,
+		plusHistory: "paid",
+	});
+	vi.setSystemTime(NOW + 31 * DAY);
+	await subscribe(t, user.userId, {
+		status: "canceled",
+		currentPeriodEnd: new Date(NOW + 30 * DAY).toISOString(),
+	});
+	expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
+		hasPlus: false,
+		plusHistory: "paid",
+	});
+});
+
+test.each(["incomplete", "incomplete_expired"] as const)(
+	"a %s subscription was never charged: no Plus and no paid history",
+	async (status) => {
+		const { t, user } = await singleUser();
+		await subscribe(t, user.userId, { status });
+		expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
+			hasPlus: false,
+			plusHistory: "none",
+		});
+	},
+);
 
 test("billing.offer is empty until products are synced", async () => {
 	const { user } = await singleUser();
@@ -144,7 +181,6 @@ test("billing.openPortal needs a Polar customer", async () => {
 
 test("with a monthly set to cancel and an annual running, the annual is the subscription shown", async () => {
 	const { t, user } = await singleUser();
-	await setTrialEnd(t, user.userId, NOW - 1);
 	await subscribe(t, user.userId, {
 		id: "sub_monthly",
 		cancelAtPeriodEnd: true,
@@ -165,7 +201,6 @@ test("with a monthly set to cancel and an annual running, the annual is the subs
 
 test("a subscription with no period end outranks one that ends, when both give Plus", async () => {
 	const { t, user } = await singleUser();
-	await setTrialEnd(t, user.userId, NOW - 1);
 	await subscribe(t, user.userId, { id: "sub_dated", currentPeriodEnd: future });
 	await subscribe(t, user.userId, {
 		id: "sub_open",
@@ -184,7 +219,6 @@ test("a subscription with no period end outranks one that ends, when both give P
 
 test("a canceled subscription with no period end gives no Plus", async () => {
 	const { t, user } = await singleUser();
-	await setTrialEnd(t, user.userId, NOW - 1);
 	await subscribe(t, user.userId, { status: "canceled", currentPeriodEnd: null });
 	expect(await hasPlus(user)).toBe(false);
 	expect(await user.as.query(api.billing.status, {})).toEqual({ kind: "lapsed", payerIsMe: true });
@@ -205,12 +239,12 @@ test("billing.startCheckout refuses someone who already pays", async () => {
 async function household() {
 	const pair = await joinedCouple();
 	const { ana, luis, t } = pair;
-	await setTrialEnd(t, ana.userId, NOW - 1);
-	await setTrialEnd(t, luis.userId, NOW - 1);
+	await subscribe(t, ana.userId, { status: "canceled", currentPeriodEnd: past });
+	await subscribe(t, luis.userId, { status: "canceled", currentPeriodEnd: past });
 	return pair;
 }
 
-const view = (person: Awaited<ReturnType<typeof startUser>>) =>
+const view = (person: Awaited<ReturnType<typeof onboardUser>>) =>
 	person.as.query(api.household.get, {});
 
 test("in a household where only one pays, both have Plus and the payer is named", async () => {
@@ -223,9 +257,8 @@ test("in a household where only one pays, both have Plus and the payer is named"
 	expect((await view(luis))?.plus).toMatchObject({ payerName: "Renzo", payerIsMe: true });
 });
 
-test("a subscription outranks a trial, and the owner pays when both qualify", async () => {
-	const { t, ana, luis, code } = await couple();
-	await luis.as.mutation(api.household.joinHousehold, { code });
+test("the payer is whoever has a subscription now, and the owner when both do", async () => {
+	const { t, ana, luis } = await household();
 	await subscribe(t, luis.userId);
 	expect((await view(ana))?.plus.payerName).toBe("Renzo");
 	await subscribe(t, ana.userId);

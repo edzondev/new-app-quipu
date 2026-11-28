@@ -1,6 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { formatCents } from "./budget";
-import { daysBetween, formatDaysLeft, formatPastDay, getLimaDate } from "./dates";
+import { formatPastDay, getLimaDate } from "./dates";
 import { safeRedirect } from "./household";
 
 export const NEED_PLUS = "Esto requiere Quipu Plus.";
@@ -15,7 +15,7 @@ export function toInterval(recurringInterval: string | null | undefined) {
 }
 
 /** Where the Plus a person ever had came from. */
-export type PlusHistory = "none" | "trial" | "paid";
+export type PlusHistory = "none" | "paid";
 
 const interval = v.union(intervalValidator, v.null());
 const orNull = v.union(v.number(), v.null());
@@ -23,9 +23,6 @@ const orNull = v.union(v.number(), v.null());
 /** What billing.status returns: no Polar ids, and of the partner only a first name. */
 export const plusStatusValidator = v.union(
 	v.object({ kind: v.literal("free") }),
-	v.object({ kind: v.literal("trial"), endsAt: v.number() }),
-	v.object({ kind: v.literal("gift"), endsAt: v.number() }),
-	v.object({ kind: v.literal("trialEnded") }),
 	v.object({
 		kind: v.literal("paid"),
 		interval,
@@ -38,45 +35,10 @@ export const plusStatusValidator = v.union(
 		endsAt: orNull,
 	}),
 	v.object({ kind: v.literal("pastDue"), interval: interval }),
-	v.object({ kind: v.literal("household"), payerName: v.string(), payerOnTrial: v.boolean() }),
+	v.object({ kind: v.literal("household"), payerName: v.string() }),
 	v.object({ kind: v.literal("lapsed"), payerIsMe: v.boolean() }),
 );
 export type PlusStatus = Infer<typeof plusStatusValidator>;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Our Plus trial: 14 days, no card. */
-export const TRIAL_MS = 14 * DAY_MS;
-
-/** Plus for people who came from the old app: 3 months from the day they sign in. */
-export const GIFT_MS = 90 * DAY_MS;
-
-const TRIAL_REMINDER_MS = 2 * DAY_MS;
-
-/** When showTrialReminder can change on its own: the reminder starts, and the trial ends. */
-export function trialReminderMoments(trialEndsAt: number) {
-	return [trialEndsAt - TRIAL_REMINDER_MS, trialEndsAt];
-}
-
-type ReminderProfile = {
-	trialEndsAt: number | null;
-	plusHistory: PlusHistory;
-	trialReminderSeen: boolean;
-};
-
-/** Inicio says the trial is about to end once, in its last 2 days, unless the person already pays. */
-export function showTrialReminder<T extends ReminderProfile>(
-	profile: T,
-	now: number,
-): profile is T & { trialEndsAt: number } {
-	return (
-		profile.trialEndsAt !== null &&
-		now < profile.trialEndsAt &&
-		profile.trialEndsAt - now <= TRIAL_REMINDER_MS &&
-		profile.plusHistory !== "paid" &&
-		!profile.trialReminderSeen
-	);
-}
 
 /** A Plus plan as billing.offer returns it: the one definition, for the validator and the type. */
 export const offerValidator = v.object({
@@ -141,26 +103,6 @@ export function planCard(status: PlusStatus, today: string): PlanCard {
 	switch (status.kind) {
 		case "free":
 			return { title: "Gratis", line: "Sin límite de tiempo.", action: plans("Ver Plus") };
-		case "trial": {
-			const days = daysBetween(today, getLimaDate(new Date(status.endsAt)));
-			return {
-				title: days <= 0 ? "En prueba · termina hoy" : `En prueba · ${formatDaysLeft(days)}`,
-				line: `Termina el ${limaDay(status.endsAt, today)}. No te cobramos nada.`,
-				action: plans("Ver planes"),
-			};
-		}
-		case "gift":
-			return {
-				title: "Plus de regalo",
-				line: `Hasta el ${limaDay(status.endsAt, today)}. No te cobramos nada.`,
-				action: plans("Ver planes"),
-			};
-		case "trialEnded":
-			return {
-				title: "Tu prueba de Plus terminó",
-				line: "Volviste al plan Gratis. No se borró nada.",
-				action: plans("Suscribirme"),
-			};
 		case "paid": {
 			const parts = [
 				status.amountCents !== null && status.interval
@@ -189,7 +131,7 @@ export function planCard(status: PlusStatus, today: string): PlanCard {
 		case "household":
 			return {
 				title: "Plus del hogar",
-				line: `${status.payerName} ${status.payerOnTrial ? "tiene" : "paga"} Quipu Plus. Tú entras gratis.`,
+				line: `${status.payerName} paga Quipu Plus. Tú entras gratis.`,
 				action: null,
 			};
 		case "lapsed":
@@ -209,7 +151,7 @@ export function planRowLine(status: PlusStatus, today: string) {
 		: `Activo · se renueva el ${limaDay(status.renewsAt, today)}`;
 }
 
-/** The checkout is confirmed by a subscription of one's own: not a trial, not the partner's Plus. */
+/** The checkout is confirmed by a subscription of one's own: not the partner's Plus. */
 export function isOwnPurchase(status: PlusStatus) {
 	return status.kind === "paid" || status.kind === "ending" || status.kind === "pastDue";
 }

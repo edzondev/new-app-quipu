@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { DueRule } from "../shared/commitments";
-import { DAY, harness, joinedCouple, setTrialEnd, startUser } from "./couple";
+import { harness, joinedCouple, lapse, startUser } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -269,8 +269,8 @@ test("with the Plus lapsed, the household cannot adjust", async () => {
 	await add(ana, household, "Internet", day(28));
 	const [internet] = await items(ana, household);
 	if (!internet) throw new Error("missing item");
-	await setTrialEnd(t, ana.userId, Date.now() - DAY);
-	await setTrialEnd(t, luis.userId, Date.now() - DAY);
+	await lapse(t, ana.userId);
+	await lapse(t, luis.userId);
 	const readOnly = "Solo lectura. Activa Plus para seguir anotando.";
 	await expect(
 		ana.as.mutation(api.commitments.setDueThisMonth, {

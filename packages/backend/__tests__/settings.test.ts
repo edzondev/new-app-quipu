@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { ensureOpenCycle } from "../convex/model/cycles";
 import { getSplitPreview } from "../shared/preview";
-import { type Harness, harness, signIn } from "./couple";
+import { type Harness, harness, signIn, subscribeByEmail } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -361,7 +361,7 @@ test("the pending change applies when the next cycle starts: the short stretch j
 test("closing the household cycle does not apply my personal pending change", async () => {
 	const t = harness();
 	const ana = await startAna(t);
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 	await ana.mutation(api.settings.updatePlan, MONTHLY_15);
 

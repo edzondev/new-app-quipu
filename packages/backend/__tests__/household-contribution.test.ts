@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { daysBetween } from "../shared/dates";
-import { DAY, householdSpaceId, joinedCouple, setTrialEnd, TODAY } from "./couple";
+import { householdSpaceId, joinedCouple, lapse, TODAY } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -71,8 +71,8 @@ test("an aporte larger than what is left in the envelope is allowed", async () =
 
 test("without Plus in the household the aporte is refused and Personal does not change", async () => {
 	const { t, ana, luis } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() - DAY);
-	await setTrialEnd(t, luis.userId, Date.now() - DAY);
+	await lapse(t, ana.userId);
+	await lapse(t, luis.userId);
 	await expect(
 		ana.as.mutation(api.transactions.addContribution, {
 			amountCents: 5_000,

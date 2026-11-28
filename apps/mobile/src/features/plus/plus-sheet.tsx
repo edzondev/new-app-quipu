@@ -16,14 +16,10 @@ import { FEATURE_OFFERS, type PlusFeature, usePlus } from "./plus";
 
 function OfferView({
 	feature,
-	trialAvailable,
-	onTrial,
 	onPlans,
 	onClose,
 }: {
 	feature: PlusFeature;
-	trialAvailable: boolean;
-	onTrial: () => void;
 	onPlans: () => void;
 	onClose: () => void;
 }) {
@@ -45,23 +41,9 @@ function OfferView({
 				))}
 			</View>
 			<View className="mt-6 gap-2">
-				{trialAvailable ? (
-					<>
-						<Button label="Probar 14 días gratis" onPress={onTrial} />
-						<Button label="Ver planes" variant="secondary" onPress={onPlans} />
-					</>
-				) : (
-					<>
-						<Button label="Suscribirme" onPress={onPlans} />
-						<Button label="Ahora no" variant="secondary" onPress={onClose} />
-					</>
-				)}
+				<Button label="Suscribirme" onPress={onPlans} />
+				<Button label="Ahora no" variant="secondary" onPress={onClose} />
 			</View>
-			{trialAvailable ? (
-				<Text className="mt-3 text-center text-xs text-muted-foreground">
-					Sin tarjeta. Al terminar vuelves a Gratis.
-				</Text>
-			) : null}
 		</View>
 	);
 }
@@ -174,47 +156,30 @@ function PlansView({ highlight, onContinue }: { highlight?: PlusFeature; onConti
 export function PlusContent({
 	feature,
 	onClose,
-	onTrial,
 }: {
 	feature: PlusFeature | null;
 	onClose: () => void;
-	onTrial?: (endsAt: number) => void;
 }) {
-	const { trialAvailable, startTrial } = usePlus();
 	const [plans, setPlans] = useState(feature === null);
 
 	if (plans || feature === null) {
 		return <PlansView highlight={feature ?? undefined} onContinue={onClose} />;
 	}
-	return (
-		<OfferView
-			feature={feature}
-			trialAvailable={trialAvailable}
-			onTrial={() => {
-				const endsAt = startTrial();
-				onClose();
-				onTrial?.(endsAt);
-			}}
-			onPlans={() => setPlans(true)}
-			onClose={onClose}
-		/>
-	);
+	return <OfferView feature={feature} onPlans={() => setPlans(true)} onClose={onClose} />;
 }
 
 export function PlusSheet({
 	isPresented,
 	onDismiss,
 	feature = null,
-	onTrial,
 }: {
 	isPresented: boolean;
 	onDismiss: () => void;
 	feature?: PlusFeature | null;
-	onTrial?: (endsAt: number) => void;
 }) {
 	return (
 		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<PlusContent feature={feature} onClose={onDismiss} onTrial={onTrial} />
+			<PlusContent feature={feature} onClose={onDismiss} />
 		</BottomSheet>
 	);
 }

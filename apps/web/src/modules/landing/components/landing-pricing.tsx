@@ -78,11 +78,9 @@ export function LandingPricing() {
 						>
 							{plan.cta}
 						</SignUpButton>
-						<p
-							className={`mt-3 text-center text-xs ${plan.highlight ? "text-background/70" : "text-muted-foreground"}`}
-						>
-							{plan.foot}
-						</p>
+						{"foot" in plan ? (
+							<p className="mt-3 text-center text-xs text-muted-foreground">{plan.foot}</p>
+						) : null}
 					</article>
 				))}
 			</div>

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { closeCycle } from "../convex/model/cycles";
 import { addDays } from "../shared/dates";
-import { type Harness, harness, joinedCouple, signIn } from "./couple";
+import { type Harness, harness, joinedCouple, signIn, subscribeByEmail } from "./couple";
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -833,7 +833,7 @@ test("without a session nobody can read the progress", async () => {
 test("each person sees only their own cycles, and a closed household cycle is not in the personal history", async () => {
 	const t = harness();
 	const ana = await startAna(t);
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 	await closeOn(ana, "2026-11-01");
 	await ana.mutation(api.cycles.ensureOpen, { space: "household" });

@@ -10,11 +10,10 @@ import {
 	type Harness,
 	harness,
 	joinedCouple,
+	lapse,
 	post,
 	sendCode,
-	setTrialEnd,
 	startUser,
-	START,
 	subscribe,
 } from "./couple";
 
@@ -507,7 +506,7 @@ test("alone in the household, it goes with them, events included", async () => {
 test("when the one who pays Plus deletes, a partner without Plus of their own loses it", async () => {
 	const { t, ana, luis } = await joinedCouple();
 	await subscribe(t, ana.userId);
-	await setTrialEnd(t, luis.userId, Date.parse(START) - DAY);
+	await lapse(t, luis.userId);
 	expect((await luis.as.query(api.household.get, {}))?.plus.active).toBe(true);
 
 	await confirmDeletion(ana, "camila@correo.com");

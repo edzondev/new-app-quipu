@@ -22,30 +22,6 @@ const paid = (over: Partial<Paid> = {}): PlusStatus => ({
 const cases: [PlusStatus, string, string, unknown][] = [
 	[{ kind: "free" }, "Gratis", "Sin límite de tiempo.", { label: "Ver Plus", to: PLANS }],
 	[
-		{ kind: "trial", endsAt: LIMA_19_NOV },
-		"En prueba · quedan 8 días",
-		"Termina el 19 nov. No te cobramos nada.",
-		{ label: "Ver planes", to: PLANS },
-	],
-	[
-		{ kind: "trial", endsAt: at("2026-11-12T20:00:00Z") },
-		"En prueba · queda 1 día",
-		"Termina el 12 nov. No te cobramos nada.",
-		{ label: "Ver planes", to: PLANS },
-	],
-	[
-		{ kind: "trial", endsAt: at("2026-11-12T03:00:00Z") },
-		"En prueba · termina hoy",
-		"Termina el 11 nov. No te cobramos nada.",
-		{ label: "Ver planes", to: PLANS },
-	],
-	[
-		{ kind: "trialEnded" },
-		"Tu prueba de Plus terminó",
-		"Volviste al plan Gratis. No se borró nada.",
-		{ label: "Suscribirme", to: PLANS },
-	],
-	[
 		paid(),
 		"Plus anual",
 		"S/ 89.90 al año · Renueva el 10 nov 2027.",
@@ -70,15 +46,9 @@ const cases: [PlusStatus, string, string, unknown][] = [
 		{ label: "Actualizar pago", to: "portal" },
 	],
 	[
-		{ kind: "household", payerName: "Renzo", payerOnTrial: false },
+		{ kind: "household", payerName: "Renzo" },
 		"Plus del hogar",
 		"Renzo paga Quipu Plus. Tú entras gratis.",
-		null,
-	],
-	[
-		{ kind: "household", payerName: "Camila", payerOnTrial: true },
-		"Plus del hogar",
-		"Camila tiene Quipu Plus. Tú entras gratis.",
 		null,
 	],
 	[{ kind: "lapsed", payerIsMe: true }, "Gratis", GONE, { label: "Renovar Plus", to: PLANS }],
@@ -106,9 +76,7 @@ test("what is missing is left out, never shown as a dash", () => {
 test("the Ajustes row says Activo for a paid plan and the card title for the rest", () => {
 	expect(planRowLine(paid(), TODAY)).toBe("Activo · se renueva el 10 nov 2027");
 	expect(planRowLine(paid({ renewsAt: null }), TODAY)).toBe("Activo");
-	expect(planRowLine({ kind: "trial", endsAt: LIMA_19_NOV }, TODAY)).toBe(
-		"En prueba · quedan 8 días",
-	);
+	expect(planRowLine({ kind: "household", payerName: "Renzo" }, TODAY)).toBe("Plus del hogar");
 	expect(planRowLine({ kind: "free" }, TODAY)).toBe("Gratis");
 	expect(planRowLine({ kind: "pastDue", interval: "year" }, TODAY)).toBe("Plus anual");
 });
@@ -120,12 +88,10 @@ test("only a subscription of one's own confirms a purchase", () => {
 		{ kind: "pastDue", interval: null },
 	];
 	const other: PlusStatus[] = [
-		{ kind: "trial", endsAt: LIMA_19_NOV },
-		{ kind: "trialEnded" },
-		{ kind: "household", payerName: "Renzo", payerOnTrial: false },
+		{ kind: "household", payerName: "Renzo" },
 		{ kind: "lapsed", payerIsMe: true },
 		{ kind: "free" },
 	];
 	expect(own.map(isOwnPurchase)).toEqual([true, true, true]);
-	expect(other.map(isOwnPurchase)).toEqual([false, false, false, false, false]);
+	expect(other.map(isOwnPurchase)).toEqual([false, false, false]);
 });

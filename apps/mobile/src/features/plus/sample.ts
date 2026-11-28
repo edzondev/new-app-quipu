@@ -3,8 +3,6 @@ import type { FunctionReturnType } from "convex/server";
 
 type Offers = FunctionReturnType<typeof api.billing.offer>;
 
-export const SAMPLE_TRIAL_ENDS_AT = Date.UTC(2026, 10, 24, 15);
-
 export const SAMPLE_OFFERS: Offers = [
 	{
 		productId: "sample_year",
@@ -20,9 +18,6 @@ export const SAMPLE_OFFERS: Offers = [
 
 const SAMPLE_STATUSES = {
 	free: { kind: "free" },
-	trial: { kind: "trial", endsAt: SAMPLE_TRIAL_ENDS_AT },
-	gift: { kind: "gift", endsAt: Date.UTC(2027, 1, 13, 15) },
-	trialEnded: { kind: "trialEnded" },
 	paid: {
 		kind: "paid",
 		interval: "year",
@@ -31,7 +26,7 @@ const SAMPLE_STATUSES = {
 	},
 	ending: { kind: "ending", interval: "year", endsAt: Date.UTC(2026, 11, 10, 15) },
 	pastDue: { kind: "pastDue", interval: "year" },
-	household: { kind: "household", payerName: "Ana", payerOnTrial: false },
+	household: { kind: "household", payerName: "Ana" },
 	lapsed: { kind: "lapsed", payerIsMe: true },
 	lapsedPartner: { kind: "lapsed", payerIsMe: false },
 } satisfies Record<string, NonNullable<FunctionReturnType<typeof api.billing.status>>>;
