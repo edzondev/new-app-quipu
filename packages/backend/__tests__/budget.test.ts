@@ -3,6 +3,8 @@ import {
 	applyIncome,
 	freeAmounts,
 	getDailyBudget,
+	hasTooManyDecimals,
+	parseCents,
 	reallocateFree,
 	splitIncome,
 	subtractAmounts,
@@ -24,6 +26,64 @@ describe("toCents", () => {
 
 	test("any other comma groups thousands", () => {
 		expect(toCents("1,500")).toBe(150_000);
+		expect(toCents("1,234")).toBe(123_400);
+		expect(toCents("1,240.50")).toBe(124_050);
+	});
+
+	test("a dot with one or two decimals is exact in cents", () => {
+		expect(toCents("10.5")).toBe(1050);
+		expect(toCents("10.50")).toBe(1050);
+		expect(toCents("0.29")).toBe(29);
+		expect(toCents("2.99")).toBe(299);
+		expect(toCents("3.48")).toBe(348);
+		expect(toCents("12")).toBe(1200);
+		expect(toCents("0.01")).toBe(1);
+	});
+
+	test("a number typed halfway is read as it is", () => {
+		expect(toCents(".5")).toBe(50);
+		expect(toCents("5.")).toBe(500);
+		expect(toCents(" 12.5 ")).toBe(1250);
+	});
+
+	test("three or more decimals are rejected, never rounded", () => {
+		for (const raw of ["10.505", "12.345", "1.005", "8.875", "10.500"]) {
+			expect(toCents(raw)).toBe(0);
+		}
+	});
+
+	test("what is not a plain number is 0", () => {
+		for (const raw of ["", " ", ".", "abc", "-5", "+5", "1e3", "1.2.3"]) {
+			expect(toCents(raw)).toBe(0);
+		}
+	});
+});
+
+describe("parseCents", () => {
+	test("zero is a valid amount", () => {
+		expect(parseCents("0")).toBe(0);
+		expect(parseCents("0.00")).toBe(0);
+	});
+
+	test("empty, text and 3 decimals are null", () => {
+		expect(parseCents("")).toBeNull();
+		expect(parseCents("abc")).toBeNull();
+		expect(parseCents("10.505")).toBeNull();
+		expect(parseCents("10.500")).toBeNull();
+	});
+});
+
+describe("hasTooManyDecimals", () => {
+	test("true only for a number with 3 or more decimals", () => {
+		for (const raw of ["10.505", "12.345", "1.005", "8.875", "10.500"]) {
+			expect(hasTooManyDecimals(raw)).toBe(true);
+		}
+	});
+
+	test("false for 2 decimals, whole numbers, empty and text", () => {
+		for (const raw of ["12.34", "12", "12,50", "1,500", "", "abc"]) {
+			expect(hasTooManyDecimals(raw)).toBe(false);
+		}
 	});
 });
 

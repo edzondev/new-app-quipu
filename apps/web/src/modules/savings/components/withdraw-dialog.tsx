@@ -1,6 +1,12 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, NOTE_MAX_LENGTH, toCents } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	NOTE_MAX_LENGTH,
+	TOO_MANY_DECIMALS,
+	toCents,
+} from "@quipu/backend/shared/budget";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
 import type { FunctionArgs } from "convex/server";
@@ -105,7 +111,13 @@ export function WithdrawForm({ space, fundCents, editing, onClose }: WithdrawPro
 								label="Monto a retirar"
 								value={field.state.value}
 								onChange={field.handleChange}
-								error={over ? `Tu fondo tiene S/ ${formatCents(available)}.` : error}
+								error={
+									hasTooManyDecimals(amount)
+										? TOO_MANY_DECIMALS
+										: over
+											? `Tu fondo tiene S/ ${formatCents(available)}.`
+											: error
+								}
 							/>
 						)}
 					</form.Field>

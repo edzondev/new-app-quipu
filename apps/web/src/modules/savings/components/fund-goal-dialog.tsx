@@ -1,6 +1,11 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, toCents } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	TOO_MANY_DECIMALS,
+	toCents,
+} from "@quipu/backend/shared/budget";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import type { FunctionArgs } from "convex/server";
@@ -81,7 +86,13 @@ export function FundGoalForm({ space, fundGoalCents, suggestedCents, onClose }: 
 								label="Meta del fondo"
 								value={field.state.value}
 								onChange={field.handleChange}
-								error={save.isError ? readError(save.error) : undefined}
+								error={
+									hasTooManyDecimals(amount)
+										? TOO_MANY_DECIMALS
+										: save.isError
+											? readError(save.error)
+											: undefined
+								}
 							/>
 						)}
 					</form.Field>

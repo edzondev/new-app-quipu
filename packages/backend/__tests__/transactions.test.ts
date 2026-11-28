@@ -1551,3 +1551,32 @@ test("the 61st write in a minute is rejected, then allowed after a minute", asyn
 		envelope: "needs",
 	});
 });
+
+test("an expense of 10.5 cents is rejected and stores nothing; 299 cents saves exactly", async () => {
+	const t = harness();
+	const ana = await anaOnOct20(t);
+	const before = await ana.query(api.balances.getBalances, { space: "personal" });
+	const expenseRows = async () =>
+		(
+			await ana.query(api.transactions.list, { space: "personal", today: "2026-10-20" })
+		).rows.filter((row) => row.kind === "expense");
+
+	await expect(
+		ana.mutation(api.transactions.addExpense, {
+			space: "personal",
+			amountCents: 10.5,
+			envelope: "needs",
+		}),
+	).rejects.toThrow("Revisa los datos e inténtalo otra vez.");
+	expect(await ana.query(api.balances.getBalances, { space: "personal" })).toEqual(before);
+	expect(await expenseRows()).toHaveLength(0);
+
+	await ana.mutation(api.transactions.addExpense, {
+		space: "personal",
+		amountCents: 299,
+		envelope: "needs",
+	});
+	const after = await ana.query(api.balances.getBalances, { space: "personal" });
+	expect(after.needsCents).toBe(before.needsCents - 299);
+	expect((await expenseRows()).map((row) => row.amountCents)).toEqual([299]);
+});

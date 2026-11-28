@@ -1,5 +1,12 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, NAME_MAX_LENGTH, toCents, wholeSoles } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	NAME_MAX_LENGTH,
+	TOO_MANY_DECIMALS,
+	toCents,
+	wholeSoles,
+} from "@quipu/backend/shared/budget";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
@@ -105,6 +112,7 @@ export function FundGoalSheet({
 	const [removing, setRemoving] = useState(false);
 	const actions = useSavingActions(space);
 	const targetCents = toCents(amount);
+	const tooManyDecimals = hasTooManyDecimals(amount);
 
 	async function save(cents: number | null) {
 		if (await actions.run({ kind: "setFundGoal", targetCents: cents })) onDone();
@@ -129,8 +137,15 @@ export function FundGoalSheet({
 		<View>
 			<SheetHeader title="Meta del fondo" />
 			<View className="mt-2">
-				<MoneyField large label="Meta del fondo" value={amount} onChange={setAmount} />
+				<MoneyField
+					large
+					label="Meta del fondo"
+					value={amount}
+					onChange={setAmount}
+					invalid={tooManyDecimals}
+				/>
 			</View>
+			<WarningText>{tooManyDecimals ? TOO_MANY_DECIMALS : null}</WarningText>
 			{suggestedCents ? (
 				<>
 					<View className="mt-3.5">

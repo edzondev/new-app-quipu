@@ -1,6 +1,13 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
 import { FREE_PERSONAL_GOAL_CAP } from "@quipu/backend/shared/billing";
-import { formatCents, NOTE_MAX_LENGTH, toCents, wholeSoles } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	NOTE_MAX_LENGTH,
+	TOO_MANY_DECIMALS,
+	toCents,
+	wholeSoles,
+} from "@quipu/backend/shared/budget";
 import { monthName, monthsOfYear } from "@quipu/backend/shared/dates";
 import { FUND_GOAL_MONTHS } from "@quipu/backend/shared/plan";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -49,7 +56,11 @@ export function goalFields(draft: GoalDraft) {
 			ok: false as const,
 			errors: {
 				name: name ? undefined : "Ponle un nombre.",
-				amount: targetCents > 0 ? undefined : "Define cuánto quieres juntar.",
+				amount: hasTooManyDecimals(draft.amount)
+					? TOO_MANY_DECIMALS
+					: targetCents > 0
+						? undefined
+						: "Define cuánto quieres juntar.",
 			},
 		};
 	}
@@ -104,8 +115,9 @@ export function contributeCents(amount: string, available: number) {
 	return canSaveAmount(cents) && cents <= available ? cents : null;
 }
 
-/** The amber line: the amount does not fit, or there is nothing in Ahorro at all. */
+/** The amber line: more than 2 decimals, the amount does not fit, or there is nothing in Ahorro at all. */
 export function overAhorroText(amount: string, available: number) {
+	if (hasTooManyDecimals(amount)) return TOO_MANY_DECIMALS;
 	return toCents(amount) > available || available === 0
 		? `Solo tienes S/ ${formatCents(available)} en Ahorro.`
 		: null;
@@ -139,7 +151,9 @@ export function withdrawAvailable(fundCents: number, editingCents = 0) {
 	return fundCents + editingCents;
 }
 
+/** The amber line: more than 2 decimals, or the amount is more than the fund has. */
 export function overFundText(amount: string, available: number) {
+	if (hasTooManyDecimals(amount)) return TOO_MANY_DECIMALS;
 	return toCents(amount) > available ? `Tu fondo tiene S/ ${wholeSoles(available)}.` : null;
 }
 

@@ -4,6 +4,8 @@ import {
 	ENVELOPE_LABELS,
 	formatCents,
 	NAME_MAX_LENGTH,
+	hasTooManyDecimals,
+	TOO_MANY_DECIMALS,
 	toCents,
 } from "@quipu/backend/shared/budget";
 import { dueMonthText, dueMonthTitle } from "@quipu/backend/shared/commitments";
@@ -200,6 +202,7 @@ export function PaySheet({
 	const [amount, setAmount] = useState(formatCents(item.amountCents));
 	const actions = useCommitmentActions(space);
 	const amountCents = toCents(amount);
+	const tooManyDecimals = hasTooManyDecimals(amount);
 
 	async function pay() {
 		if (await actions.run({ kind: "pay", id: item.id, amountCents })) onDone();
@@ -209,7 +212,14 @@ export function PaySheet({
 		<View>
 			<SheetHeader title="Marcar pagado" sub={payHeading(item, today)} />
 			<Text className="mt-2.5 text-[13px] text-muted-foreground">Monto pagado</Text>
-			<MoneyField large label="Monto pagado" value={amount} onChange={setAmount} />
+			<MoneyField
+				large
+				label="Monto pagado"
+				value={amount}
+				onChange={setAmount}
+				invalid={tooManyDecimals}
+			/>
+			<FieldError>{tooManyDecimals ? TOO_MANY_DECIMALS : undefined}</FieldError>
 			<View className="mt-4 flex-row items-start gap-2.5">
 				<View className={`mt-1.5 size-2 shrink-0 rounded-full ${ENVELOPE_DOT[item.envelope]}`} />
 				<Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-muted-foreground">
