@@ -1,4 +1,4 @@
-import { createMiddleware, createStart } from "@tanstack/react-start";
+import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { buildContentSecurityPolicy } from "./lib/content-security-policy";
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
@@ -16,6 +16,10 @@ const securityHeaders = createMiddleware().server(async ({ next }) => {
 	return response;
 });
 
+const csrfMiddleware = createCsrfMiddleware({
+	filter: (ctx) => ctx.handlerType === "serverFn",
+});
+
 export const startInstance = createStart(() => ({
-	requestMiddleware: [securityHeaders],
+	requestMiddleware: [securityHeaders, csrfMiddleware],
 }));
