@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import type { PlusStatus } from "@quipu/backend/shared/billing";
+import { type PlusStatus, solesToCents } from "@quipu/backend/shared/billing";
 import { useQuery } from "@tanstack/react-query";
 
 export type PlusFeature = "space" | "banks" | "goals" | "report";
@@ -72,6 +72,6 @@ export function storePrice(product: StoreProduct | null | undefined) {
 	if (!product) return null;
 	return {
 		label: product.priceString,
-		cents: product.currencyCode === "PEN" ? Math.round(product.price * 100) : null,
+		cents: solesToCents(product.currencyCode, product.price),
 	};
 }

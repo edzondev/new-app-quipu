@@ -1,9 +1,10 @@
 import { type Infer, v } from "convex/values";
 import { z } from "zod";
-import type { Interval } from "../../shared/billing";
+import { type Interval, solesToCents } from "../../shared/billing";
+import { issuePaths } from "./polarEvents";
 
 /** The RevenueCat entitlement that is Quipu Plus. */
-export const PLUS_ENTITLEMENT = "plus";
+const PLUS_ENTITLEMENT = "plus";
 
 /**
  * Play base plans and the interval each one bills. EXAMPLE ids: replace them with the real base
@@ -27,8 +28,8 @@ const PRICED = new Set(["INITIAL_PURCHASE", "RENEWAL"]);
  * `price` is always in dollars; the charge in the buyer's currency is `price_in_purchased_currency`.
  */
 export function playAmountCents(type: string, currency: string | null, price: number | null) {
-	if (!PRICED.has(type) || currency !== "PEN" || price === null || !(price > 0)) return null;
-	return Math.round(price * 100);
+	if (!PRICED.has(type) || price === null || !(price > 0)) return null;
+	return solesToCents(currency, price);
 }
 
 const changeType = v.union(
@@ -91,10 +92,7 @@ export function parseRevenueCatEvent(text: string): RevenueCatEvent {
 		return { kind: "unreadable", reason: "the body is not JSON" };
 	}
 	const parsed = body.safeParse(json);
-	if (!parsed.success) {
-		const paths = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-		return { kind: "unreadable", reason: paths };
-	}
+	if (!parsed.success) return { kind: "unreadable", reason: issuePaths(parsed.error) };
 	const event = parsed.data.event;
 	if (event.type === "TEST") return { kind: "test", eventId: event.id };
 	const { type } = event;

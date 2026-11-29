@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, type MutationCtx, mutation } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { leaveSpace } from "./household";
+import { entitlementRows } from "./model/plus";
 import { purgeSpace } from "./model/purge";
 import { getHousehold, getMembers, getPersonalSpace } from "./model/spaces";
 import { getProfile, requireProfile } from "./profiles";
@@ -116,11 +117,9 @@ async function purgeBatch(ctx: MutationCtx, user: Leaving) {
 		.withIndex("by_email", (q) => q.eq("email", normalizeEmail(user.email)))
 		.first();
 	if (imported) await ctx.db.delete("migrationImports", imported._id);
-	const entitlements = await ctx.db
-		.query("plusEntitlements")
-		.withIndex("by_userId_source", (q) => q.eq("userId", user._id))
-		.take(2);
-	for (const row of entitlements) await ctx.db.delete("plusEntitlements", row._id);
+	for (const row of await entitlementRows(ctx, user._id)) {
+		await ctx.db.delete("plusEntitlements", row._id);
+	}
 	await internalAdapter.deleteUser(user._id);
 	return true;
 }

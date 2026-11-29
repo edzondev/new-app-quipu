@@ -4,7 +4,7 @@ import Purchases, { type PurchasesPackage } from "react-native-purchases";
 
 // The only file that talks to RevenueCat. It sells Plus through Google Play; who has Plus is
 // never read from here: Convex decides it, with the state RevenueCat's webhook writes.
-export const SELLS_IN_APP = Platform.OS === "android";
+const SELLS_IN_APP = Platform.OS === "android";
 
 if (SELLS_IN_APP) {
 	const apiKey = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;

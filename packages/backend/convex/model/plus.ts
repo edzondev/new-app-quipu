@@ -28,13 +28,17 @@ function getEntitlement(ctx: Ctx, userId: string, source: PlusSource) {
 		.unique();
 }
 
-/** The rows that give this person Plus now: at most one per source. */
-export async function activeEntitlements(ctx: Ctx, userId: string) {
-	const rows = await ctx.db
+/** All of this person's Plus rows: one per source at most. */
+export function entitlementRows(ctx: Ctx, userId: string) {
+	return ctx.db
 		.query("plusEntitlements")
 		.withIndex("by_userId_source", (q) => q.eq("userId", userId))
 		.take(2);
-	return rows.filter((row) => row.active);
+}
+
+/** The rows that give this person Plus now. */
+export async function activeEntitlements(ctx: Ctx, userId: string) {
+	return (await entitlementRows(ctx, userId)).filter((row) => row.active);
 }
 
 /** Plus = an active row from either source. The webhooks keep the rows; nothing here reads a date. */

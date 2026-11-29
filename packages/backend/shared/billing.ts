@@ -76,6 +76,11 @@ export function annualSavings(prices: Record<Interval, number | null>) {
 	return savings > 0 ? savings : null;
 }
 
+/** A store price in soles, in céntimos; null in any other currency, since it is shown with an S/. */
+export function solesToCents(currency: string | null, price: number) {
+	return currency === "PEN" ? Math.round(price * 100) : null;
+}
+
 export function monthlyEquivalent(yearCents: number) {
 	return Math.round(yearCents / 12);
 }
