@@ -65,10 +65,12 @@ function dayAfter(home: TodayHome, { amountCents, originalCents, countsToday }: 
 	});
 }
 
-export function expenseTodayLine(home: TodayHome, change: Change): string | null {
+/** `together`: in Nuestro espacio the day is of both, like the web. */
+export function expenseTodayLine(home: TodayHome, change: Change, together = false): string | null {
 	if (change.amountCents <= 0) return null;
 	const after = dayAfter(home, change);
-	if (after.overCents > 0) return `Hoy te pasarás S/ ${formatCents(after.overCents)}`;
+	if (after.overCents > 0)
+		return `${together ? "Hoy se pasarán" : "Hoy te pasarás"} S/ ${formatCents(after.overCents)}`;
 	return todayLine(home.leftCents, after.leftCents);
 }
 

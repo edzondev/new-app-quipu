@@ -23,7 +23,7 @@ const PLUS_SIZE = 44;
 function FloatingActions() {
 	const insets = useSafeAreaInsets();
 	const foreground = useThemeColor("--color-foreground");
-	const { needsHousehold, readOnly } = useSpace();
+	const { space, needsHousehold, readOnly } = useSpace();
 
 	// J1: Nuestro espacio does not exist yet, so it has no envelopes to write to.
 	if (needsHousehold) return null;
@@ -39,7 +39,7 @@ function FloatingActions() {
 				accessibilityLabel="Escribir gasto"
 				accessibilityState={{ disabled: readOnly }}
 				disabled={readOnly}
-				onPress={() => router.push("/register")}
+				onPress={() => router.push({ pathname: "/register", params: { space } })}
 				className={`items-center justify-center rounded-full bg-popover ${readOnly ? "opacity-40" : ""}`}
 				style={{
 					width: PLUS_SIZE,

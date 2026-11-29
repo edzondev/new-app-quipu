@@ -99,10 +99,10 @@ describe("rowAction", () => {
 		expect(rowAction(row({ kind: "income" }), space)).toBe("plus");
 	});
 
-	it("in Nuestro espacio with Plus, a gasto or ingreso cannot be tapped yet: Registrar is only Personal", () => {
+	it("in Nuestro espacio with Plus, your gasto or ingreso is edited in Registrar", () => {
 		const space = { space: "household" as const, household: plusOn };
-		expect(rowAction(row({ kind: "expense" }), space)).toBeNull();
-		expect(rowAction(row({ kind: "income" }), space)).toBeNull();
+		expect(rowAction(row({ kind: "expense" }), space)).toBe("edit");
+		expect(rowAction(row({ kind: "income" }), space)).toBe("edit");
 	});
 
 	it("in Nuestro espacio it waits for the household and does nothing without one", () => {
@@ -110,9 +110,19 @@ describe("rowAction", () => {
 		expect(rowAction(row({}), { space: "household", household: null })).toBeNull();
 	});
 
-	it("in Nuestro espacio what the other person wrote does nothing, with or without Plus", () => {
+	it("in Nuestro espacio with Plus, the other person's gasto or ingreso opens read-only", () => {
+		const space = { space: "household" as const, household: plusOn };
+		expect(rowAction(row({ kind: "expense", mine: false }), space)).toBe("view");
+		expect(rowAction(row({ kind: "income", mine: false }), space)).toBe("view");
+	});
+
+	it("in Nuestro espacio without Plus, the other person's gasto also opens Plus", () => {
 		const theirs = row({ mine: false });
-		expect(rowAction(theirs, { space: "household", household: plusOff })).toBeNull();
+		expect(rowAction(theirs, { space: "household", household: plusOff })).toBe("plus");
+	});
+
+	it("an aporte of the other person in Nuestro espacio does nothing", () => {
+		const theirs = row({ kind: "contribution", mine: false });
 		expect(rowAction(theirs, { space: "household", household: plusOn })).toBeNull();
 	});
 
@@ -262,5 +272,17 @@ describe("movementText", () => {
 			detail: "Personal · Necesidades → Nuestro espacio · Ahorro",
 			amount: "300.00",
 		});
+	});
+
+	it("in Nuestro espacio the detail ends with Tú or the other person's name", () => {
+		expect(movementText(row({ who: "Edzon" }), null).detail).toBe("Necesidades · Tú");
+		expect(movementText(row({ who: "Ana", mine: false }), null).detail).toBe("Necesidades · Ana");
+		const saving = row({ kind: "saving", envelope: "savings", who: "Ana", mine: false });
+		expect(movementText(saving, null).detail).toBe("Ahorro · no es gasto · Ana");
+	});
+
+	it("an empty detail leaves only the author", () => {
+		const withdrawal = row({ kind: "withdrawal", reason: null, who: "Ana", mine: false });
+		expect(movementText(withdrawal, null).detail).toBe("Ana");
 	});
 });

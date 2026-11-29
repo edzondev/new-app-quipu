@@ -11,7 +11,7 @@ import { TextField } from "@/components/ui/text-field";
 import { PlusSheet } from "@/features/plus/plus-sheet";
 import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
-import { inviteMessage, joinReasonText } from "./invite";
+import { inviteMessage, isInviteExpired, joinReasonText } from "./invite";
 
 const CODE_LENGTH = 6;
 
@@ -44,6 +44,8 @@ export function useSendInvite(name: string) {
 // The sheet unmounts its content when it closes: each opening starts with an empty code.
 function JoinForm({ replaceEmpty, onClose }: { replaceEmpty: boolean; onClose: () => void }) {
 	const [code, setCode] = useState("");
+	// When the code was typed: the preview compares the invite's end with it (a query does not rerun with time).
+	const [typedAt, setTypedAt] = useState(Date.now);
 	const { data: info } = useQuery(
 		convexQuery(api.household.inviteInfo, code.length === CODE_LENGTH ? { code } : "skip"),
 	);
@@ -76,6 +78,7 @@ function JoinForm({ replaceEmpty, onClose }: { replaceEmpty: boolean; onClose: (
 				// A pasted link works too: only its code stays.
 				onChangeText={(text) => {
 					setCode(extractCode(text).slice(0, CODE_LENGTH));
+					setTypedAt(Date.now());
 					join.reset();
 				}}
 				autoCapitalize="characters"
@@ -85,7 +88,7 @@ function JoinForm({ replaceEmpty, onClose }: { replaceEmpty: boolean; onClose: (
 				accessibilityLabel="Código"
 				testID="household-join-code"
 			/>
-			{info && info.expiresAt !== 0 ? (
+			{info && !isInviteExpired(info.expiresAt, typedAt) ? (
 				<Text className="mt-3 text-[15px] font-semibold text-foreground" numberOfLines={2}>
 					{info.inviterName} te invitó a su espacio
 				</Text>

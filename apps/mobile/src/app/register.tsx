@@ -131,10 +131,10 @@ type SaveValues =
 
 type Command = SaveValues | { kind: "delete"; entity: MovementKind; id: Id };
 
-// Registrar works in Personal until Nuestro espacio is connected (its «+» is off there).
-const space: "personal" | "household" = "personal";
+type Space = "personal" | "household";
 
-function send(command: Command) {
+/** An aporte always leaves Personal, so it takes no space. */
+function send(command: Command, space: Space) {
 	switch (command.kind) {
 		case "delete": {
 			const { entity, id } = command;
@@ -168,9 +168,9 @@ function send(command: Command) {
 	}
 }
 
-/** Saves or deletes a movement in Personal. Both resolve to whether it worked; why it did not is in `error`. */
-function useMovementActions() {
-	const mutation = useMutation({ mutationFn: send });
+/** Saves or deletes a movement in `space`. Both resolve to whether it worked; why it did not is in `error`. */
+function useMovementActions(space: Space) {
+	const mutation = useMutation({ mutationFn: (command: Command) => send(command, space) });
 	const run = useSingleFlight(mutation.mutateAsync);
 
 	return {
@@ -209,6 +209,7 @@ function formTitle(detected: DetectedDraft | null, editing: Row | null) {
 const soles = (cents: number) => wholeSoles(Math.floor(cents / 100) * 100);
 
 function RegisterForm({
+	space,
 	home,
 	household,
 	today,
@@ -216,9 +217,10 @@ function RegisterForm({
 	editing,
 	onClose,
 }: {
+	space: Space;
 	/** Both are undefined while they load: the form is usable meanwhile and fills in when they arrive. */
 	home: Home | undefined;
-	/** Null without a Nuestro espacio: there is no «Aporte» then. */
+	/** Null without a Nuestro espacio: there is no «Aporte» then. Nor in it: an aporte leaves Personal. */
 	household: Household | undefined;
 	today: string;
 	detected: DetectedDraft | null;
@@ -236,7 +238,7 @@ function RegisterForm({
 	const [toEnvelope, setToEnvelope] = useState<Envelope>(editing?.toEnvelope ?? "needs");
 	const [income, setIncome] = useState<IncomeDraft>(INITIAL_INCOME);
 	const [deleting, setDeleting] = useState(false);
-	const actions = useMovementActions();
+	const actions = useMovementActions(space);
 	const muted = useThemeColor("--color-muted-foreground");
 	const amountCents = toCents(amount);
 	const tooManyDecimals = hasTooManyDecimals(amount);
@@ -245,7 +247,7 @@ function RegisterForm({
 	const [initial] = useState(draft);
 	const changed = hasChanges(initial, draft);
 
-	const kinds = household ? KINDS_WITH_APORTE : KINDS;
+	const kinds = space === "personal" && household ? KINDS_WITH_APORTE : KINDS;
 	const isNewIncome = kind === "income" && !editing;
 	const cycles =
 		home &&
@@ -258,7 +260,8 @@ function RegisterForm({
 		originalCents: editing?.amountCents ?? 0,
 		countsToday: !editing || editing.date === today,
 	};
-	const expenseLine = home && kind === "expense" ? expenseTodayLine(home, change) : null;
+	const expenseLine =
+		home && kind === "expense" ? expenseTodayLine(home, change, space === "household") : null;
 	const aporteLine =
 		home && kind === "contribution"
 			? contributionTodayLine(home, { ...change, countsToday: false })
@@ -483,20 +486,22 @@ function RegisterForm({
  * waits for nothing. The form shows at once and the numbers fill in. Only an edit needs its row first.
  */
 function RegisterBody({
+	space,
 	today,
 	editId,
 	detected,
 }: {
+	space: Space;
 	today: string;
 	editId: string | null;
 	detected: DetectedDraft | null;
 }) {
-	const personal: { space: "personal" | "household"; today: string } = { space: "personal", today };
-	const { data: home } = useQuery(convexQuery(api.balances.getHome, personal));
+	const args = { space, today };
+	const { data: home } = useQuery(convexQuery(api.balances.getHome, args));
 	const { data: household } = useQuery(convexQuery(api.household.get, {}));
-	const { data: list } = useQuery(convexQuery(api.transactions.list, editId ? personal : "skip"));
+	const { data: list } = useQuery(convexQuery(api.transactions.list, editId ? args : "skip"));
 
-	const found = list?.rows.find((row) => row.id === editId && canEdit(row, "personal")) ?? null;
+	const found = list?.rows.find((row) => row.id === editId && canEdit(row, space)) ?? null;
 	// Gone (just deleted here, or from another device) or not editable: the screen closes.
 	const close = useCloseScreen(editId !== null && list !== undefined && !found);
 	// The last row found stays while the screen slides away, so the form does not blank out under it.
@@ -508,6 +513,7 @@ function RegisterBody({
 
 	return (
 		<RegisterForm
+			space={space}
 			key={`${detected?.cents}-${detected?.merchant}-${editing?.id}`}
 			home={home}
 			household={household}
@@ -521,10 +527,11 @@ function RegisterBody({
 
 export default function RegisterScreen() {
 	const params = useLocalSearchParams();
+	const space = params.space === "household" ? "household" : "personal";
 	const detected = parseDetected(params);
 	const editId = typeof params.edit === "string" ? params.edit : null;
 	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
 	const [today] = useState(getLimaDate);
 
-	return <RegisterBody today={today} editId={editId} detected={detected} />;
+	return <RegisterBody space={space} today={today} editId={editId} detected={detected} />;
 }

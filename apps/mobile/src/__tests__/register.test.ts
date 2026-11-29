@@ -61,6 +61,12 @@ describe("expenseTodayLine", () => {
 		);
 	});
 
+	it("in Nuestro espacio says both go over", () => {
+		expect(expenseTodayLine(home, { ...fresh, amountCents: 13_001 }, true)).toBe(
+			"Hoy se pasarán S/ 0.01",
+		);
+	});
+
 	it("says nothing for an empty or negative amount", () => {
 		expect(expenseTodayLine(home, { ...fresh, amountCents: 0 })).toBeNull();
 		expect(expenseTodayLine(home, { ...fresh, amountCents: -100 })).toBeNull();
