@@ -86,7 +86,7 @@ export function isOlderThanStored(incoming: string | null, stored: string | null
 const envelope = z.object({ type: z.string(), data: z.unknown() });
 const rawTimes = z.object({ modified_at: z.string().nullable() });
 
-const issuePaths = (error: { issues: readonly { path: readonly PropertyKey[] }[] }) =>
+export const issuePaths = (error: { issues: readonly { path: readonly PropertyKey[] }[] }) =>
 	error.issues.map((issue) => issue.path.map(String).join(".")).join(", ");
 
 /** Never throws: a body that cannot be read comes back as "unreadable" with the fields to blame. */

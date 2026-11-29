@@ -39,6 +39,7 @@ type Env = {
   readonly POLAR_WEBHOOK_SECRET: string;
   readonly RESEND_API_KEY: string | undefined;
   readonly RESEND_FROM: string;
+  readonly REVENUECAT_WEBHOOK_SECRET: string;
   readonly SITE_URL: string;
 };
 

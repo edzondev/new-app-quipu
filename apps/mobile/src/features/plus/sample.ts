@@ -1,42 +1,7 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 
-type Offers = FunctionReturnType<typeof api.billing.offer>;
-
-export const SAMPLE_OFFERS: Offers = [
-	{
-		productId: "sample_year",
-		interval: "year",
-		prices: [{ currency: "pen", amountCents: 8_990 }],
-	},
-	{
-		productId: "sample_month",
-		interval: "month",
-		prices: [{ currency: "pen", amountCents: 1_290 }],
-	},
-];
-
-const SAMPLE_STATUSES = {
-	free: { kind: "free" },
-	paid: {
-		kind: "paid",
-		interval: "year",
-		amountCents: 8_990,
-		renewsAt: Date.UTC(2027, 10, 10, 15),
-	},
-	ending: { kind: "ending", interval: "year", endsAt: Date.UTC(2026, 11, 10, 15) },
-	pastDue: { kind: "pastDue", interval: "year" },
-	household: { kind: "household", payerName: "Ana" },
-	lapsed: { kind: "lapsed", payerIsMe: true },
-	lapsedPartner: { kind: "lapsed", payerIsMe: false },
-} satisfies Record<string, NonNullable<FunctionReturnType<typeof api.billing.status>>>;
-
-type SampleStatusKey = keyof typeof SAMPLE_STATUSES;
-
-function isStatusKey(key: string | undefined): key is SampleStatusKey {
-	return key !== undefined && Object.keys(SAMPLE_STATUSES).includes(key);
-}
-
-export function sampleStatus(key: string | undefined) {
-	return isStatusKey(key) ? SAMPLE_STATUSES[key] : SAMPLE_STATUSES.free;
-}
+/** What Ajustes shows until it reads billing.status. */
+export const SAMPLE_STATUS: NonNullable<FunctionReturnType<typeof api.billing.status>> = {
+	kind: "free",
+};

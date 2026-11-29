@@ -29,7 +29,7 @@ import {
 } from "@/features/detection/notification-permission";
 import { SAMPLE_HOME, SAMPLE_TODAY } from "@/features/home/sample";
 import { SAMPLE_HOUSEHOLD_HOME } from "@/features/household/sample";
-import { sampleStatus } from "@/features/plus/sample";
+import { SAMPLE_STATUS } from "@/features/plus/sample";
 import { ConfirmSheet } from "@/features/settings/confirm-sheet";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
 import {
@@ -290,7 +290,7 @@ export default function SettingsScreen() {
 	const [spaceName, setSpaceName] = useState(SAMPLE_HOUSEHOLD.name);
 	const muted = useThemeColor("--color-muted-foreground");
 	const external = <ArrowUpRightSquare size={18} color={muted} />;
-	const status = sampleStatus(undefined);
+	const status = SAMPLE_STATUS;
 	const close = () => setSheet(null);
 	function leave() {
 		close();

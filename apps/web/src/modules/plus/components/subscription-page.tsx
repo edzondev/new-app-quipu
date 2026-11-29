@@ -23,7 +23,7 @@ function Subscription({ today }: { today: string }) {
 	const portal = usePortal();
 	if (status.isError) return <ReloadError message="No pudimos cargar tu plan." />;
 	if (!status.data) return null;
-	const { title, line, action } = planCard(status.data, today);
+	const { title, line, action } = planCard(status.data, today, "web");
 
 	return (
 		<div className="max-w-2xl">

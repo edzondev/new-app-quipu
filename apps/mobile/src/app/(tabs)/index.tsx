@@ -322,7 +322,7 @@ function ReadOnlyHome() {
 			<PressableScale
 				scale={0.985}
 				accessibilityRole="button"
-				onPress={() => router.push({ pathname: "/plan", params: { status: "lapsed" } })}
+				onPress={() => router.push("/plan")}
 				className="min-h-11 justify-center rounded-2xl border border-warning px-4 py-2.5"
 			>
 				<Text className="text-[13px] font-semibold text-warning-foreground">

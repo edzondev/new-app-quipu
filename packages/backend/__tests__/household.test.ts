@@ -3,6 +3,7 @@ import { api, components } from "../convex/_generated/api";
 import {
 	type Harness,
 	harness,
+	lapse,
 	onboardUser,
 	signIn,
 	subscribe,
@@ -150,13 +151,11 @@ test("the household keeps its own cycle when the creator changes theirs", async 
 test("without Plus the household is not created", async () => {
 	const t = harness();
 	const ana = await onboardUser(t, "camila@correo.com", "Camila Rojas");
-	await subscribe(t, ana.userId, {
-		status: "canceled",
-		currentPeriodEnd: new Date(Date.parse(START) + 14 * DAY).toISOString(),
-	});
+	await subscribe(t, ana.userId);
 	expect((await ana.as.query(api.profiles.myProfile, {}))?.hasPlus).toBe(true);
 
-	vi.setSystemTime(new Date(Date.parse(START) + 15 * DAY));
+	// Polar's webhook revokes it when the paid period ends.
+	await lapse(t, ana.userId);
 	expect((await ana.as.query(api.profiles.myProfile, {}))?.hasPlus).toBe(false);
 	await expect(ana.as.mutation(api.household.createHousehold, {})).rejects.toThrow(
 		"Esto requiere Quipu Plus.",

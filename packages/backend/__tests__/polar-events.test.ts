@@ -70,7 +70,7 @@ const hasPlus = async (user: Person) => (await user.as.query(api.profiles.myProf
 test("a signed subscription event is stored and gives its customer Plus", async () => {
 	const { t, user } = await payer();
 	expect(await hasPlus(user)).toBe(false);
-	expect((await deliver(t, "subscription.created")).status).toBe(202);
+	expect((await deliver(t, "subscription.created", customer(user.userId))).status).toBe(202);
 	expect((await stored(t))?.status).toBe("active");
 	expect(await hasPlus(user)).toBe(true);
 });
@@ -123,9 +123,10 @@ test("two events within the same millisecond are told apart by their microsecond
 
 test("a revoked subscription gives no Plus, even with its paid period still open", async () => {
 	const { t, user } = await payer();
-	await deliver(t, "subscription.created");
+	await deliver(t, "subscription.created", customer(user.userId));
 	expect(await hasPlus(user)).toBe(true);
 	await deliver(t, "subscription.revoked", {
+		...customer(user.userId),
 		status: "canceled",
 		ended_at: "2026-10-19T00:00:00Z",
 		modified_at: "2026-10-31T00:00:00Z",

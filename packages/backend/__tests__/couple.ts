@@ -3,7 +3,7 @@ import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import resendTest from "@convex-dev/resend/test";
 import { convexTest } from "convex-test";
 import { expect, vi } from "vitest";
-import { api, components } from "../convex/_generated/api";
+import { api, components, internal } from "../convex/_generated/api";
 import type { Subscription } from "@convex-dev/polar";
 import authSchema from "../convex/betterAuth/schema";
 import schema from "../convex/schema";
@@ -164,7 +164,7 @@ const subscriptionBase: Subscription = {
 	metadata: {},
 };
 
-/** Links the person to a Polar customer and stores a subscription for it, as the webhook would. */
+/** Links the person to a Polar customer, stores a subscription and syncs the Plus row, as the webhook does. */
 export async function subscribe(t: Harness, userId: string, over: Partial<Subscription> = {}) {
 	await t.mutation(components.polar.lib.insertCustomer, { id: `cus_${userId}`, userId });
 	await t.mutation(components.polar.lib.updateSubscription, {
@@ -175,9 +175,10 @@ export async function subscribe(t: Harness, userId: string, over: Partial<Subscr
 			...over,
 		},
 	});
+	await t.mutation(internal.billing.syncPolar, { userId });
 }
 
-/** Takes one person's Plus away: the subscription is canceled and its paid period closed a day ago. */
+/** Takes one person's Plus away: the subscription is canceled (revoked) and its paid period closed. */
 export async function lapse(t: Harness, userId: string) {
 	await subscribe(t, userId, {
 		status: "canceled",

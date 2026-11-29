@@ -48,6 +48,8 @@ test.each([
 	await subscribe(t, user.userId, over);
 	expect(await status(user)).toEqual({
 		kind: "paid",
+		source: "polar",
+		sku: null,
 		interval: "month",
 		amountCents: 1490,
 		renewsAt: ENDS,
@@ -58,21 +60,29 @@ test.each([
 test("a failed charge is pastDue", async () => {
 	const { t, user } = await freeUser();
 	await subscribe(t, user.userId, { status: "past_due" });
-	expect(await status(user)).toEqual({ kind: "pastDue", interval: "month" });
+	expect(await status(user)).toEqual({
+		kind: "pastDue",
+		source: "polar",
+		sku: null,
+		interval: "month",
+	});
 });
 
-test.each([
-	["set to cancel at period end", { cancelAtPeriodEnd: true }],
-	["canceled with its period still running", { status: "canceled" }],
-] as const)("a subscription %s is ending", async (_name, over) => {
+test("a subscription set to cancel at period end is ending", async () => {
 	const { t, user } = await freeUser();
-	await subscribe(t, user.userId, over);
-	expect(await status(user)).toEqual({ kind: "ending", interval: "month", endsAt: ENDS });
+	await subscribe(t, user.userId, { cancelAtPeriodEnd: true });
+	expect(await status(user)).toEqual({
+		kind: "ending",
+		source: "polar",
+		sku: null,
+		interval: "month",
+		endsAt: ENDS,
+	});
 });
 
-test("a canceled subscription whose period closed is lapsed", async () => {
+test("a canceled subscription is lapsed, even with its period end still ahead", async () => {
 	const { t, user } = await freeUser();
-	await subscribe(t, user.userId, { status: "canceled", currentPeriodEnd: iso(NOW - DAY) });
+	await subscribe(t, user.userId, { status: "canceled" });
 	expect(await status(user)).toEqual({ kind: "lapsed", payerIsMe: true });
 });
 

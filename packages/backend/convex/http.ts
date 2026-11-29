@@ -4,6 +4,8 @@ import { env, httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { isOlderThanStored, parseEvent } from "./model/polarEvents";
 import { verifyWebhook } from "./model/polarWebhook";
+import { parseRevenueCatEvent } from "./model/revenueCatEvents";
+import { verifyAuthorization } from "./model/revenueCatWebhook";
 
 const http = httpRouter();
 authComponent.registerRoutes(http, createAuth);
@@ -49,6 +51,7 @@ http.route({
 				console.warn(`Polar ${webhookId}: customer ${subscription.customerId} has no userId`);
 			}
 			await ctx.runMutation(components.polar.lib.updateSubscription, { subscription });
+			if (userId) await ctx.runMutation(internal.billing.syncPolar, { userId });
 		} else if (event.kind === "product") {
 			await ctx.scheduler.runAfter(0, internal.polar.syncProducts, {});
 		} else if (event.kind === "unreadable") {
@@ -57,4 +60,34 @@ http.route({
 		return new Response("Accepted", { status: 202 });
 	}),
 });
+// RevenueCat webhook (Google Play). Answers 200 to everything but a bad Authorization header,
+// so RevenueCat does not retry what we will never use.
+http.route({
+	path: "/revenuecat/events",
+	method: "POST",
+	handler: httpAction(async (ctx, request) => {
+		const header = request.headers.get("authorization");
+		if (!(await verifyAuthorization(env.REVENUECAT_WEBHOOK_SECRET, header))) {
+			return new Response("Unauthorized", { status: 401 });
+		}
+		const event = parseRevenueCatEvent(await request.text());
+		if (event.kind === "change") {
+			await ctx.runMutation(internal.billing.applyRevenueCatEvent, { change: event.change });
+			// Not given Plus here: with no dates we cannot tell whether it still runs. Its next RENEWAL does.
+			if (event.transferredTo.length > 0) {
+				console.log(
+					`RevenueCat ${event.change.eventId}: transferred to ${event.transferredTo.join(", ")}`,
+				);
+			}
+		} else if (event.kind === "test") {
+			console.log(`RevenueCat ${event.eventId}: TEST event received`);
+		} else if (event.kind === "ignored") {
+			console.log(`RevenueCat ${event.eventId}: ${event.type} ignored`);
+		} else {
+			console.error(`RevenueCat: unreadable event, ${event.reason}`);
+		}
+		return new Response("OK", { status: 200 });
+	}),
+});
+
 export default http;

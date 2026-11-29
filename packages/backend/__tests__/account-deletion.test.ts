@@ -362,6 +362,26 @@ test("when due it deletes the person's data, their sign-in rows and their profil
 	).toHaveLength(1);
 });
 
+test("the deletion removes the person's Plus rows, and nobody else's", async () => {
+	const { t, ana } = await alone();
+	const renzo = await startUser(t, "renzo@correo.com", "Renzo Paz");
+	const plusRows = (userId: string) =>
+		t.run(
+			async (ctx) =>
+				(
+					await ctx.db
+						.query("plusEntitlements")
+						.withIndex("by_userId_source", (q) => q.eq("userId", userId))
+						.take(2)
+				).length,
+		);
+	expect(await plusRows(ana.userId)).toBe(1);
+	await confirmDeletion(ana);
+	await runScheduled(t);
+	expect(await plusRows(ana.userId)).toBe(0);
+	expect(await plusRows(renzo.userId)).toBe(1);
+});
+
 test("more than 500 rows take several chained runs and all go", async () => {
 	const { t, ana } = await alone();
 	await t.run(async (ctx) => {

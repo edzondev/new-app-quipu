@@ -18,6 +18,7 @@ const app = defineApp({
 		POLAR_ORGANIZATION_TOKEN: v.string(),
 		POLAR_WEBHOOK_SECRET: v.string(),
 		POLAR_SERVER: v.union(v.literal("sandbox"), v.literal("production")),
+		REVENUECAT_WEBHOOK_SECRET: v.string(),
 	},
 });
 app.use(betterAuth);

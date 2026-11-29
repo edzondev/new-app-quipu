@@ -2,17 +2,21 @@ import {
 	annualSavings,
 	type Interval,
 	monthlyEquivalent,
-	planPrices,
+	planCard,
 } from "@quipu/backend/shared/billing";
 import { formatCents } from "@quipu/backend/shared/budget";
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import type { PurchasesPackage } from "react-native-purchases";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { FeatureTable } from "./feature-table";
-import { FEATURE_OFFERS, type PlusFeature, usePlus } from "./plus";
+import { useLimaDate } from "@/features/cycle/use-lima-date";
+import { useSingleFlight } from "@/lib/use-single-flight";
+import { canBuy, FEATURE_OFFERS, type PlusFeature, storePrice, usePlus } from "./plus";
+import { useOffering, usePurchasePackage, useRestorePurchases } from "./purchases";
 
 function OfferView({
 	feature,
@@ -57,13 +61,13 @@ const CHARGE: Record<Interval, string> = {
 
 function PlanOption({
 	interval,
-	cents,
+	price,
 	savedCents,
 	selected,
 	onPress,
 }: {
 	interval: Interval;
-	cents: number | null;
+	price: ReturnType<typeof storePrice>;
 	savedCents: number | null;
 	selected: boolean;
 	onPress: () => void;
@@ -89,25 +93,91 @@ function PlanOption({
 						</Text>
 					)}
 				</View>
-				{interval === "year" && cents !== null ? (
+				{interval === "year" && price?.cents != null ? (
 					<Text className="text-xs text-muted-foreground">
-						Equivale a S/ {formatCents(monthlyEquivalent(cents))} al mes.
+						Equivale a S/ {formatCents(monthlyEquivalent(price.cents))} al mes.
 					</Text>
 				) : null}
 			</View>
 			<Text className="shrink-0 font-mono text-[15px] text-foreground">
-				{cents === null ? "Precio por confirmar" : `S/ ${formatCents(cents)} ${PER[interval]}`}
+				{price === null ? "Precio por confirmar" : `${price.label} ${PER[interval]}`}
 			</Text>
 		</PressableScale>
 	);
 }
 
-function PlansView({ highlight, onContinue }: { highlight?: PlusFeature; onContinue: () => void }) {
-	const { offers } = usePlus();
+// The webhook usually confirms within seconds; past this the sheet offers to restore.
+const CONFIRM_WAIT_MS = 30_000;
+
+type Phase = "plans" | "activating" | "late";
+
+function PlansView({ highlight, onClose }: { highlight?: PlusFeature; onClose: () => void }) {
+	const { hasPlus, status, userId } = usePlus();
+	const today = useLimaDate();
+	const offering = useOffering(userId);
+	const purchase = usePurchasePackage();
+	const restore = useRestorePurchases();
 	const [interval, setInterval] = useState<Interval>("year");
-	const prices = planPrices(offers);
-	const saved = annualSavings(prices);
-	const price = prices[interval];
+	const [phase, setPhase] = useState<Phase>("plans");
+	const buy = useSingleFlight((pkg: PurchasesPackage) =>
+		purchase.mutateAsync(pkg).then((bought) => setPhase(bought ? "activating" : "plans")),
+	);
+	const restoreAgain = useSingleFlight(() =>
+		restore.mutateAsync().then(() => setPhase("activating")),
+	);
+
+	// Plus shows only once Convex has it, pushed by the websocket when the webhook lands.
+	useEffect(() => {
+		if (phase !== "plans" && hasPlus) onClose();
+	}, [phase, hasPlus, onClose]);
+
+	// Waiting has no event to end it: a timer moves it to the restore offer.
+	useEffect(() => {
+		if (phase !== "activating") return;
+		const timer = setTimeout(() => setPhase("late"), CONFIRM_WAIT_MS);
+		return () => clearTimeout(timer);
+	}, [phase]);
+
+	if (phase !== "plans") {
+		return (
+			<View>
+				<Text className="text-3xl font-semibold text-foreground">Quipu Plus</Text>
+				<Text className="mt-2 text-sm text-muted-foreground">Activando tu Plus…</Text>
+				{phase === "late" ? (
+					<View className="mt-6 gap-2">
+						<Button
+							label="Restaurar compras"
+							disabled={restore.isPending}
+							onPress={() => void restoreAgain(undefined)}
+						/>
+						<Button label="Cerrar" variant="secondary" onPress={onClose} />
+					</View>
+				) : null}
+			</View>
+		);
+	}
+
+	// Plus of any kind already: say where it comes from instead of selling a second one.
+	if (status && !canBuy(status)) {
+		const { title, line } = planCard(status, today, "android");
+		return (
+			<View>
+				<Text className="text-3xl font-semibold text-foreground">{title}</Text>
+				{line ? <Text className="mt-2 text-sm text-muted-foreground">{line}</Text> : null}
+			</View>
+		);
+	}
+
+	const packages = { year: offering.data?.annual, month: offering.data?.monthly };
+	const prices = {
+		year: storePrice(packages.year?.product),
+		month: storePrice(packages.month?.product),
+	};
+	const saved = annualSavings({
+		year: prices.year?.cents ?? null,
+		month: prices.month?.cents ?? null,
+	});
+	const pkg = status ? packages[interval] : undefined;
 
 	return (
 		<View>
@@ -117,14 +187,14 @@ function PlansView({ highlight, onContinue }: { highlight?: PlusFeature; onConti
 			<View className="mt-4 gap-2.5" accessibilityRole="radiogroup">
 				<PlanOption
 					interval="year"
-					cents={prices.year}
+					price={prices.year}
 					savedCents={saved}
 					selected={interval === "year"}
 					onPress={() => setInterval("year")}
 				/>
 				<PlanOption
 					interval="month"
-					cents={prices.month}
+					price={prices.month}
 					savedCents={null}
 					selected={interval === "month"}
 					onPress={() => setInterval("month")}
@@ -132,10 +202,24 @@ function PlansView({ highlight, onContinue }: { highlight?: PlusFeature; onConti
 			</View>
 
 			<View className="mt-4">
-				<Button label="Continuar" disabled={price === null} onPress={onContinue} />
+				<Button
+					label={purchase.isPending ? "Abriendo pago…" : "Continuar"}
+					disabled={!pkg || purchase.isPending}
+					onPress={() => {
+						if (pkg) void buy(pkg);
+					}}
+				/>
 			</View>
+			{purchase.isError ? (
+				<Text
+					className="mt-2 text-center text-xs text-warning-foreground"
+					accessibilityRole="alert"
+				>
+					No pudimos abrir el pago. Intenta de nuevo.
+				</Text>
+			) : null}
 			<Text className="mt-2 text-center text-xs text-muted-foreground">
-				{price === null ? "El pago aún no está disponible." : CHARGE[interval]}
+				{prices[interval] === null ? "El pago aún no está disponible." : CHARGE[interval]}
 			</Text>
 			<Text className="mt-1 text-center text-xs text-muted-foreground">
 				Pago seguro · Cancela cuando quieras.
@@ -163,7 +247,7 @@ export function PlusContent({
 	const [plans, setPlans] = useState(feature === null);
 
 	if (plans || feature === null) {
-		return <PlansView highlight={feature ?? undefined} onContinue={onClose} />;
+		return <PlansView highlight={feature ?? undefined} onClose={onClose} />;
 	}
 	return <OfferView feature={feature} onPlans={() => setPlans(true)} onClose={onClose} />;
 }
