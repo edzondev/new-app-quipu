@@ -25,17 +25,22 @@ export function freeCents({
 	return Math.max(0, needsCents + wantsCents - pendingCents + spentTodayCents);
 }
 
-/** Same rule as the web home page: over → left today → daily. */
-export function todaySpendSummary({
-	overCents,
-	spentTodayCents,
-	leftCents,
-	dailyCents,
-}: TodaySpendInput) {
+const LABELS = {
+	personal: { over: "Hoy te pasaste", spent: "Te queda hoy", daily: "Puedes gastar hoy" },
+	// C4 says «juntos» for the daily number; the other two come from the web.
+	together: { over: "Hoy se pasaron", spent: "Les queda hoy", daily: "Pueden gastar hoy juntos" },
+} as const;
+
+/** Same rule as the web home page: over → left today → daily. `together`: Nuestro espacio. */
+export function todaySpendSummary(
+	{ overCents, spentTodayCents, leftCents, dailyCents }: TodaySpendInput,
+	together = false,
+) {
 	const over = overCents > 0;
 	const spent = spentTodayCents > 0;
 	const cents = over ? overCents : spent ? leftCents : dailyCents;
 	const { whole, decimals } = amountParts(cents);
-	const label = over ? "Hoy te pasaste" : spent ? "Te queda hoy" : "Puedes gastar hoy";
+	const labels = LABELS[together ? "together" : "personal"];
+	const label = over ? labels.over : spent ? labels.spent : labels.daily;
 	return { whole, decimals, label, over, daily: !over && !spent };
 }

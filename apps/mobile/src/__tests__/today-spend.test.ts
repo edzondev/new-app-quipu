@@ -66,6 +66,12 @@ describe("todaySpendSummary", () => {
 		});
 	});
 
+	it("in Nuestro espacio speaks to both", () => {
+		expect(todaySpendSummary(day, true).label).toBe("Pueden gastar hoy juntos");
+		expect(todaySpendSummary({ ...day, spentTodayCents: 1_500 }, true).label).toBe("Les queda hoy");
+		expect(todaySpendSummary({ ...day, overCents: 1 }, true).label).toBe("Hoy se pasaron");
+	});
+
 	it("shows S/ 0.00 when the whole day is spent exactly (not over)", () => {
 		expect(todaySpendSummary({ ...day, spentTodayCents: 6_859, leftCents: 0 })).toMatchObject({
 			whole: "0",

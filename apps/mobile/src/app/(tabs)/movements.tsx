@@ -1,15 +1,23 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatDay, formatDayHeading } from "@quipu/backend/shared/dates";
+import { formatCents } from "@quipu/backend/shared/budget";
+import {
+	addDays,
+	formatDay,
+	formatDayHeading,
+	formatWeekdayDay,
+} from "@quipu/backend/shared/dates";
 import { queryOptions, useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, SectionList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
 import { LoadBoundary } from "@/components/ui/load-boundary";
+import { SheetHeader } from "@/components/ui/sheet-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
@@ -88,6 +96,32 @@ function MovementRow({
 	);
 }
 
+/** J14: a gasto or ingreso of the other person. Only its author changes it, so there are no buttons. */
+function ReadOnlyMovement({ row, today }: { row: Row; today: string }) {
+	// The author goes below, with its avatar.
+	const { name, detail } = movementText({ ...row, who: null }, null);
+	// «hoy, sáb 24 oct», like the design.
+	const when = row.date === today ? "hoy, " : row.date === addDays(today, -1) ? "ayer, " : "";
+	const day = when + formatWeekdayDay(row.date);
+
+	return (
+		<View testID="movement-readonly-sheet">
+			<SheetHeader title={name} sub={[detail, day].filter(Boolean).join(" · ")} />
+			<Text className="mt-3 font-mono text-[34px] leading-10 text-foreground">
+				S/ {formatCents(row.amountCents)}
+			</Text>
+			{row.who ? (
+				<View className="mt-5 flex-row items-center gap-2.5">
+					<Avatar name={row.who} />
+					<Text className="min-w-0 flex-1 text-[15px] text-foreground" numberOfLines={2}>
+						Lo anotó {row.who}
+					</Text>
+				</View>
+			) : null}
+		</View>
+	);
+}
+
 function MovementsSkeleton() {
 	return (
 		<View
@@ -108,6 +142,8 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 	const insets = useSafeAreaInsets();
 	const [filterIndex, setFilterIndex] = useState(0);
 	const [editingId, setEditingId] = useState<Row["id"] | null>(null);
+	const [viewingId, setViewingId] = useState<Row["id"] | null>(null);
+	const { readOnly } = useSpace();
 	useEnsureOpen(space, today);
 	const [{ data: list }, { data: goals }, { data: household }, { data: fund }, { data: home }] =
 		useSuspenseQueries({
@@ -122,16 +158,18 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 			],
 		});
 	const filter = FILTERS[filterIndex];
-	// The sheet looks its row up in the live list: gone (deleted elsewhere), it closes.
+	// Each sheet looks its row up in the live list: gone (deleted elsewhere), it closes.
 	const editing = list.rows.find((row) => row.id === editingId) ?? null;
+	const viewing = list.rows.find((row) => row.id === viewingId) ?? null;
 
-	function open(row: Row, action: "edit" | "editSaving" | "plus") {
+	function open(row: Row, action: NonNullable<ReturnType<typeof rowAction>>) {
 		if (action === "editSaving") setEditingId(row.id);
-		else router.push(action === "plus" ? "/plus?feature=space" : `/register?edit=${row.id}`);
+		else if (action === "view") setViewingId(row.id);
+		else if (action === "plus") router.push("/plus?feature=space");
+		else router.push({ pathname: "/register", params: { space, edit: row.id } });
 	}
 
-	// Registrar writes to Personal only, so the list offers it only there.
-	const canRegister = space === "personal";
+	const canRegister = !readOnly;
 
 	const header = (
 		<View>
@@ -172,7 +210,7 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 								<Button
 									label="Registrar gasto"
 									testID="movements-empty-register"
-									onPress={() => router.push("/register")}
+									onPress={() => router.push({ pathname: "/register", params: { space } })}
 								/>
 							</View>
 						) : null}
@@ -213,6 +251,9 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 						onDone={() => setEditingId((current) => (current === editing.id ? null : current))}
 					/>
 				) : null}
+			</BottomSheet>
+			<BottomSheet isPresented={viewing !== null} onDismiss={() => setViewingId(null)}>
+				{viewing ? <ReadOnlyMovement row={viewing} today={today} /> : null}
 			</BottomSheet>
 		</>
 	);

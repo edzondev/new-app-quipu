@@ -34,27 +34,28 @@ export function canEdit(row: Pick<Row, "mine" | "kind">, space: Space): boolean 
 
 /**
  * What tapping a row does: edit it in Registrar ("edit"), in Aportar or Retirar ("editSaving"), open Plus
- * when the household has none, or nothing. Decided with the real household, like the web. An aporte waits
- * for the household to load. Registrar only works in Personal for now, so in Nuestro espacio a gasto or
- * ingreso cannot be edited yet: without Plus it leads to Plus, with Plus it does nothing.
+ * when the household has none, show the other person's gasto or ingreso read-only ("view", J14), or nothing.
+ * Decided with the real household, like the web: in Nuestro espacio and for an aporte it waits for the
+ * household to load. Only the author edits (both, in v1.1).
  */
 export function rowAction(
 	row: Pick<Row, "mine" | "kind">,
 	{ space, household }: { space: Space; household: Household | undefined },
-): "edit" | "editSaving" | "plus" | null {
+): "edit" | "editSaving" | "plus" | "view" | null {
 	if (row.kind === "saving" || row.kind === "withdrawal") {
 		if (!row.mine) return null;
 		if (space === "personal") return "editSaving";
 		if (!household) return null;
 		return household.plus.active ? "editSaving" : "plus";
 	}
-	if (!canEdit(row, space)) return null;
 	if (row.kind === "contribution") {
-		if (!household) return null;
+		if (!canEdit(row, space) || !household) return null;
 		return household.plus.active ? "edit" : "plus";
 	}
-	if (space === "household") return household?.plus.active === false ? "plus" : null;
-	return "edit";
+	if (space === "personal") return canEdit(row, space) ? "edit" : null;
+	if (!household) return null;
+	if (!household.plus.active) return "plus";
+	return canEdit(row, space) ? "edit" : "view";
 }
 
 export function filterRows<T extends Pick<Row, "kind">>(rows: T[], filter: Filter): T[] {
@@ -92,11 +93,18 @@ export function groupByDay<T extends Pick<Row, "date">>(rows: T[]) {
 	return [...byDate].map(([title, data]) => ({ title, data }));
 }
 
+type RowText = { name: string; detail: string; amount: string; tone: Tone };
+
 /** Texts of one row. `goalName` is the name of `row.goalId`, when it has one. */
-export function movementText(
-	row: Omit<Row, "id">,
-	goalName: string | null,
-): { name: string; detail: string; amount: string; tone: Tone } {
+export function movementText(row: Omit<Row, "id">, goalName: string | null): RowText {
+	const text = kindText(row, goalName);
+	// J13: in Nuestro espacio the detail ends with who wrote it. `who` is null in Personal.
+	if (row.who === null) return text;
+	const author = row.mine ? "Tú" : row.who;
+	return { ...text, detail: [text.detail, author].filter(Boolean).join(" · ") };
+}
+
+function kindText(row: Omit<Row, "id">, goalName: string | null): RowText {
 	const name = (fallback: string) => row.note || fallback;
 	switch (row.kind) {
 		case "expense":

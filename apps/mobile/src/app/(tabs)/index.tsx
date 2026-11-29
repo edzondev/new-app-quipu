@@ -1,21 +1,21 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { AMOUNT_KEYS, ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
-import { closeNoticeText } from "@quipu/backend/shared/close-notice";
+import { closeNoticeText, householdCloseNoticeText } from "@quipu/backend/shared/close-notice";
 import { daysBetween, formatDay, formatDaysLeft, formatRange } from "@quipu/backend/shared/dates";
 import { queryOptions, useMutation, useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { router } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Lock from "reicon-react-native/icons/Lock";
 import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { Notice } from "@/components/ui/notice";
-import { PressableScale } from "@/components/ui/pressable-scale";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Segmented } from "@/components/ui/segmented";
 import { SheetHeader } from "@/components/ui/sheet-header";
@@ -23,17 +23,17 @@ import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyCycle, EmptyPersonal } from "@/features/home/empty-states";
 import { HomeLoading, HomeSkeleton } from "@/features/home/home-skeleton";
-import { amountParts, freeCents, todaySpendSummary } from "@/features/home/today-spend";
+import { freeCents, todaySpendSummary } from "@/features/home/today-spend";
 import { EmptyHousehold } from "@/features/household/empty-household";
 import { DEFAULT_SPACE_NAME } from "@/features/household/invite";
 import { InviteBlock } from "@/features/household/invite-block";
-import { SAMPLE_HOUSEHOLD_HOME } from "@/features/household/sample";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
 import { WelcomeModal } from "@/features/onboarding/welcome-modal";
 import { PlusSheet } from "@/features/plus/plus-sheet";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { enter } from "@/lib/motion";
+import { useThemeColor } from "@/lib/use-theme-color";
 
 /** How full an envelope's bar is: what's left of what was assigned, from 0 to 100. */
 function envelopeFillPercent(leftCents: number, assignedCents: number) {
@@ -215,10 +215,12 @@ function Line({
 /** C6: the day number is the free money divided by the days left, counting today. */
 function FormulaSheet({
 	home,
+	together,
 	isPresented,
 	onDismiss,
 }: {
 	home: Home;
+	together: boolean;
 	isPresented: boolean;
 	onDismiss: () => void;
 }) {
@@ -240,7 +242,7 @@ function FormulaSheet({
 					testID="home-formula-days"
 				/>
 				<Line
-					label="= puedes gastar hoy"
+					label={together ? "= pueden gastar hoy" : "= puedes gastar hoy"}
 					value={`S/ ${formatCents(home.dailyCents)}`}
 					strong
 					testID="home-formula-daily"
@@ -256,18 +258,24 @@ function FormulaSheet({
 	);
 }
 
-function PersonalHome({
+/** Inicio of a space with its cycle. `together`: Nuestro espacio (C4); `children` go under the day number. */
+function SpaceHome({
 	home,
 	items,
 	today,
+	together = false,
+	children,
 }: {
 	home: Home;
 	items: CommitmentList["items"];
 	today: string;
+	together?: boolean;
+	children?: ReactNode;
 }) {
 	const [formulaOpen, setFormulaOpen] = useState(false);
 
-	if (home.empty)
+	// Nuestro espacio shows its number (S/ 0.00) even with no income, like the web.
+	if (home.empty && !together)
 		return (
 			<EmptyCycle
 				startDate={home.startDate}
@@ -276,10 +284,14 @@ function PersonalHome({
 			/>
 		);
 
-	const hero = todaySpendSummary(home);
+	const hero = todaySpendSummary(home, together);
 	const daysLeft = formatDaysLeft(home.daysLeft);
 	const daysLeftLabel = `${daysLeft.charAt(0).toUpperCase()}${daysLeft.slice(1)}`;
-	const subtitle = hero.daily ? `Sin comprometer tu ciclo. ${daysLeftLabel}.` : daysLeftLabel;
+	const subtitle = together
+		? `${daysLeftLabel} · ciclo ${formatRange(home.startDate, home.endDate)}.`
+		: hero.daily
+			? `Sin comprometer tu ciclo. ${daysLeftLabel}.`
+			: daysLeftLabel;
 
 	return (
 		<>
@@ -305,6 +317,7 @@ function PersonalHome({
 				/>
 			</View>
 			<Text className="mt-2.5 text-[13px] text-muted-foreground">{subtitle}</Text>
+			{children}
 
 			<View className="mt-[22px]">
 				<Envelopes home={home} />
@@ -312,61 +325,13 @@ function PersonalHome({
 
 			<DueSoon items={items} today={today} />
 
-			<FormulaSheet home={home} isPresented={formulaOpen} onDismiss={() => setFormulaOpen(false)} />
+			<FormulaSheet
+				home={home}
+				together={together}
+				isPresented={formulaOpen}
+				onDismiss={() => setFormulaOpen(false)}
+			/>
 		</>
-	);
-}
-
-function ReadOnlyHome() {
-	const home = SAMPLE_HOUSEHOLD_HOME;
-	const { whole, decimals } = amountParts(home.dailyCents);
-	const daysLeft = formatDaysLeft(home.daysLeft);
-
-	return (
-		<View>
-			<PressableScale
-				scale={0.985}
-				accessibilityRole="button"
-				onPress={() => router.push("/plan")}
-				className="min-h-11 justify-center rounded-2xl border border-warning px-4 py-2.5"
-			>
-				<Text className="text-[13px] font-semibold text-warning-foreground">
-					Solo lectura · Activa Plus para seguir anotando
-				</Text>
-			</PressableScale>
-
-			<View className="mt-[22px]">
-				<SectionLabel>Pueden gastar hoy juntos</SectionLabel>
-			</View>
-			<View className="mt-2">
-				<DayNumber whole={whole} decimals={decimals} />
-			</View>
-			<Text className="mt-2.5 text-[13px] text-muted-foreground">
-				{`${daysLeft.charAt(0).toUpperCase()}${daysLeft.slice(1)} · ciclo ${formatRange(home.startDate, home.endDate)}.`}
-			</Text>
-
-			<View className="mt-[22px]">
-				<Envelopes home={home} />
-			</View>
-		</View>
-	);
-}
-
-type Household = FunctionReturnType<typeof api.household.get>;
-
-/** Inicio's Nuestro espacio: waiting for the partner (J3), or the space itself. */
-function HouseholdBody({ household, name }: { household: Household | undefined; name: string }) {
-	if (household === undefined) return <HomeSkeleton />;
-
-	return (
-		<View className="mt-6">
-			{household && household.partnerName === null ? (
-				<InviteBlock household={household} name={name} />
-			) : (
-				// PR B: reemplazar por balances.getHome({ space: "household" })
-				<ReadOnlyHome />
-			)}
-		</View>
 	);
 }
 
@@ -403,18 +368,22 @@ function HomeHeader({ name, spaceName }: { name: string; spaceName: string }) {
 
 type Closed = NonNullable<FunctionReturnType<typeof api.cycles.getUnseenClosed>>;
 
-/** The cycle that closed since the last visit. «X» marks it seen; «Ver en Progreso» leaves it for later. */
-function CloseNotice({ closed }: { closed: Closed }) {
+/**
+ * The cycle that closed since the last visit (J16a/b in Nuestro espacio). «X» marks it seen; «Ver en
+ * Progreso» leaves it for later.
+ */
+function CloseNotice({ closed, together = false }: { closed: Closed; together?: boolean }) {
 	const markSeen = useMutation({ mutationFn: useConvexMutation(api.cycles.markClosedSeen) });
+	const short = together ? closed.shortfallCents > 0 : closed.carriedCents < 0;
 
 	return (
-		<View className="mt-4">
+		<View testID={together ? "household-close-notice" : undefined} className="mt-4">
 			<Notice
-				tone={closed.carriedCents < 0 ? "warning" : "primary"}
+				tone={short ? "warning" : "primary"}
 				onDismiss={() => markSeen.mutate({ cycleId: closed.cycleId })}
 				action={{ label: "Ver en Progreso", onPress: () => router.navigate("/progress") }}
 			>
-				{closeNoticeText(closed)}
+				{together ? householdCloseNoticeText(closed) : closeNoticeText(closed)}
 			</Notice>
 		</View>
 	);
@@ -436,8 +405,127 @@ function PersonalBody({ today }: { today: string }) {
 	return (
 		<Animated.View entering={enter}>
 			{closed ? <CloseNotice closed={closed} /> : null}
-			<PersonalHome home={home} items={commitments.items} today={today} />
+			<SpaceHome home={home} items={commitments.items} today={today} />
 		</Animated.View>
+	);
+}
+
+type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
+
+/** J17: the household's Plus lapsed, so it can be read but not written. */
+function ReadOnlyBar({ plus }: { plus: Household["plus"] }) {
+	const foreground = useThemeColor("--color-foreground");
+
+	return (
+		<View
+			testID="household-readonly-bar"
+			className="mt-4 gap-2.5 rounded-[18px] bg-muted px-3.5 py-3"
+		>
+			<View className="flex-row items-start gap-2.5">
+				<View className="mt-0.5 shrink-0">
+					<Lock size={18} color={foreground} />
+				</View>
+				<Text className="min-w-0 flex-1 text-[13px] leading-[19.5px] text-foreground">
+					{plus.payerName === null ? null : (
+						<Text className="font-semibold">{`El Plus de ${plus.payerName} venció. `}</Text>
+					)}
+					Pueden ver todo, pero no anotar.
+				</Text>
+			</View>
+			<Button
+				label={plus.payerIsMe ? "Renovar" : "Pagar yo"}
+				testID="household-readonly-cta"
+				onPress={() => router.push("/plus?feature=space")}
+			/>
+		</View>
+	);
+}
+
+/** What the other did that this person has not closed: they left, or took money from the fund. */
+function HouseholdNotices({ household }: { household: Household }) {
+	const { readOnly } = useSpace();
+	const dismissLeft = useMutation({
+		mutationFn: useConvexMutation(api.household.dismissPartnerLeft),
+	});
+	const dismissWithdrawal = useMutation({
+		mutationFn: useConvexMutation(api.household.dismissWithdrawalNotice),
+	});
+	const { partnerLeft, withdrawalNotice } = household;
+
+	return (
+		<>
+			{readOnly ? <ReadOnlyBar plus={household.plus} /> : null}
+			{partnerLeft ? (
+				<View testID="household-partner-left-banner" className="mt-4">
+					<Notice onDismiss={() => dismissLeft.mutate({})}>
+						{`${partnerLeft} salió de Nuestro espacio.`}
+					</Notice>
+				</View>
+			) : null}
+			{withdrawalNotice ? (
+				<View testID="household-withdrawal-banner" className="mt-4">
+					<Notice onDismiss={() => dismissWithdrawal.mutate({})}>
+						{`${withdrawalNotice.name} retiró S/ ${formatCents(withdrawalNotice.amountCents)} del fondo.`}
+					</Notice>
+				</View>
+			) : null}
+		</>
+	);
+}
+
+/** Inicio of Nuestro espacio once both are in (C4). Its data lives here, so a failure remounts only this part. */
+function HouseholdHome({ today, partnerName }: { today: string; partnerName: string }) {
+	useEnsureOpen("household", today);
+	// Not suspended: if it fails there is just no notice, and Inicio loads as usual.
+	const { data: closed } = useQuery(
+		convexQuery(api.cycles.getUnseenClosed, { space: "household" }),
+	);
+	const [{ data: home }, { data: commitments }, { data: contributions }] = useSuspenseQueries({
+		queries: [
+			queryOptions(convexQuery(api.balances.getHome, { space: "household", today })),
+			queryOptions(convexQuery(api.commitments.list, { space: "household", today })),
+			queryOptions(convexQuery(api.household.contributions, { today })),
+		],
+	});
+
+	return (
+		<Animated.View entering={enter}>
+			{closed ? <CloseNotice closed={closed} together /> : null}
+			<SpaceHome home={home} items={commitments.items} today={today} together>
+				<Text testID="household-contributions" className="mt-2.5 text-[13px] text-muted-foreground">
+					{`Aportes del ciclo · Tú S/ ${formatCents(contributions.mineCents)} · ${partnerName} S/ ${formatCents(contributions.partnerCents)}`}
+				</Text>
+			</SpaceHome>
+		</Animated.View>
+	);
+}
+
+/** Inicio's Nuestro espacio: its notices, then waiting for the partner (J3) or the space itself. */
+function HouseholdBody({
+	household,
+	name,
+	today,
+}: {
+	household: Household | null | undefined;
+	name: string;
+	today: string;
+}) {
+	// Null only for a moment after leaving: the space goes back to Personal.
+	if (!household) return <HomeSkeleton />;
+
+	return (
+		<View>
+			<HouseholdNotices household={household} />
+			{household.partnerName === null ? (
+				<View className="mt-6">
+					<InviteBlock household={household} name={name} />
+				</View>
+			) : (
+				<LoadBoundary message="No pudimos cargar tu inicio." fallback={<HomeSkeleton />}>
+					<HouseholdHome today={today} partnerName={household.partnerName} />
+				</LoadBoundary>
+			)}
+		</View>
 	);
 }
 
@@ -470,7 +558,7 @@ export default function HomeScreen() {
 				{needsHousehold ? (
 					<EmptyHousehold />
 				) : space === "household" ? (
-					<HouseholdBody household={household} name={profile.name} />
+					<HouseholdBody household={household} name={profile.name} today={today} />
 				) : !profile.plan ? (
 					<EmptyPersonal />
 				) : (
