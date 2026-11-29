@@ -24,6 +24,9 @@ import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyCycle, EmptyPersonal } from "@/features/home/empty-states";
 import { HomeLoading, HomeSkeleton } from "@/features/home/home-skeleton";
 import { amountParts, freeCents, todaySpendSummary } from "@/features/home/today-spend";
+import { EmptyHousehold } from "@/features/household/empty-household";
+import { DEFAULT_SPACE_NAME } from "@/features/household/invite";
+import { InviteBlock } from "@/features/household/invite-block";
 import { SAMPLE_HOUSEHOLD_HOME } from "@/features/household/sample";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
@@ -349,9 +352,27 @@ function ReadOnlyHome() {
 	);
 }
 
+type Household = FunctionReturnType<typeof api.household.get>;
+
+/** Inicio's Nuestro espacio: waiting for the partner (J3), or the space itself. */
+function HouseholdBody({ household, name }: { household: Household | undefined; name: string }) {
+	if (household === undefined) return <HomeSkeleton />;
+
+	return (
+		<View className="mt-6">
+			{household && household.partnerName === null ? (
+				<InviteBlock household={household} name={name} />
+			) : (
+				// PR B: reemplazar por balances.getHome({ space: "household" })
+				<ReadOnlyHome />
+			)}
+		</View>
+	);
+}
+
 const SPACES = ["personal", "household"] as const;
 
-function HomeHeader({ name, hasHousehold }: { name: string; hasHousehold: boolean }) {
+function HomeHeader({ name, spaceName }: { name: string; spaceName: string }) {
 	const { space, setSpace } = useSpace();
 
 	return (
@@ -367,16 +388,15 @@ function HomeHeader({ name, hasHousehold }: { name: string; hasHousehold: boolea
 					{name}
 				</Text>
 			</Pressable>
-			{hasHousehold ? (
-				<View className="min-w-0 shrink">
-					<Segmented
-						size="sm"
-						options={["Personal", "Nuestro espacio"]}
-						selectedIndex={SPACES.indexOf(space)}
-						onChange={(index) => setSpace(SPACES[index])}
-					/>
-				</View>
-			) : null}
+			{/* Always there: without a household, «Nuestro espacio» is where it gets created (J1). */}
+			<View className="min-w-0 shrink">
+				<Segmented
+					size="sm"
+					options={["Personal", spaceName]}
+					selectedIndex={SPACES.indexOf(space)}
+					onChange={(index) => setSpace(SPACES[index])}
+				/>
+			</View>
 		</View>
 	);
 }
@@ -423,9 +443,10 @@ function PersonalBody({ today }: { today: string }) {
 
 export default function HomeScreen() {
 	const insets = useSafeAreaInsets();
-	const { space } = useSpace();
+	const { space, needsHousehold } = useSpace();
 	const today = useLimaDate();
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
+	const { data: household } = useQuery(convexQuery(api.household.get, {}));
 	const markWelcomeSeen = useMutation({
 		mutationFn: useConvexMutation(api.profiles.markWelcomeSeen),
 	});
@@ -444,12 +465,12 @@ export default function HomeScreen() {
 					paddingBottom: insets.bottom + TAB_BAR_SPACE,
 				}}
 			>
-				<HomeHeader name={profile.name} hasHousehold={profile.hasHousehold} />
+				<HomeHeader name={profile.name} spaceName={household?.name ?? DEFAULT_SPACE_NAME} />
 
-				{space === "household" ? (
-					<View className="mt-6">
-						<ReadOnlyHome />
-					</View>
+				{needsHousehold ? (
+					<EmptyHousehold />
+				) : space === "household" ? (
+					<HouseholdBody household={household} name={profile.name} />
 				) : !profile.plan ? (
 					<EmptyPersonal />
 				) : (

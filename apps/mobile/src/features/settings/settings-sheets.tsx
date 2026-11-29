@@ -22,6 +22,7 @@ import {
 } from "@/features/cycle/cycle-days";
 import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
+import { DEFAULT_SPACE_NAME } from "@/features/household/invite";
 import { SUBSCRIPTIONS_URL } from "./links";
 
 function CadenceChips({
@@ -230,8 +231,6 @@ export function DeleteSheet({
 	);
 }
 
-const DEFAULT_NAME = "Nuestro espacio";
-
 // The sheet unmounts its content when it closes: each opening starts from the saved name.
 function NameForm({
 	name,
@@ -268,7 +267,7 @@ function NameForm({
 					setText(value);
 					setTooLong(false);
 				}}
-				placeholder={DEFAULT_NAME}
+				placeholder={DEFAULT_SPACE_NAME}
 				accessibilityLabel="Nombre"
 			/>
 			{tooLong ? (
@@ -309,7 +308,7 @@ export function SpaceNameSheet({
 	onSave: (name: string | null) => void;
 }) {
 	const suggestions = [
-		DEFAULT_NAME,
+		DEFAULT_SPACE_NAME,
 		"Casa",
 		...(partnerName ? [`${myName} y ${partnerName}`] : []),
 	];

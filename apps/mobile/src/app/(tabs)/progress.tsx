@@ -19,6 +19,7 @@ import { LoadBoundary } from "@/components/ui/load-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
+import { EmptyHousehold } from "@/features/household/empty-household";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
@@ -332,7 +333,7 @@ function ProgressBody({ space, today }: { space: Space; today: string }) {
 
 export default function ProgressScreen() {
 	const insets = useSafeAreaInsets();
-	const { space } = useSpace();
+	const { space, needsHousehold } = useSpace();
 	const today = useLimaDate();
 
 	return (
@@ -345,10 +346,14 @@ export default function ProgressScreen() {
 			}}
 		>
 			<Title />
-			{/* key: another space starts again from its first page. */}
-			<LoadBoundary key={space} message={LOAD_ERROR} fallback={<RowsSkeleton />}>
-				<ProgressBody space={space} today={today} />
-			</LoadBoundary>
+			{needsHousehold ? (
+				<EmptyHousehold />
+			) : (
+				// key: another space starts again from its first page.
+				<LoadBoundary key={space} message={LOAD_ERROR} fallback={<RowsSkeleton />}>
+					<ProgressBody space={space} today={today} />
+				</LoadBoundary>
+			)}
 		</ScrollView>
 	);
 }

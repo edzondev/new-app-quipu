@@ -63,6 +63,13 @@ export async function requireProfile(ctx: MutationCtx) {
 	return { user, profile };
 }
 
+/** The name lives in Better Auth's user, not in the profile. */
+function saveUserName(ctx: MutationCtx, userId: string, name: string) {
+	return ctx.runMutation(components.betterAuth.adapter.updateOne, {
+		input: { model: "user", where: [{ field: "_id", value: userId }], update: { name } },
+	});
+}
+
 export const completeOnboarding = mutation({
 	args: {
 		name: v.string(),
@@ -83,13 +90,7 @@ export const completeOnboarding = mutation({
 		if (await getPersonalSpace(ctx, user._id)) return null;
 
 		// Same mutation as the plan, so a plan never exists without a name.
-		await ctx.runMutation(components.betterAuth.adapter.updateOne, {
-			input: {
-				model: "user",
-				where: [{ field: "_id", value: user._id }],
-				update: { name: cleanName },
-			},
-		});
+		await saveUserName(ctx, user._id, cleanName);
 		const today = getLimaDate();
 		await ctx.db.patch("profiles", profile._id, { plan: planValue });
 		const spaceId = await ctx.db.insert("spaces", {
@@ -111,6 +112,17 @@ export const completeOnboarding = mutation({
 				allocation,
 			});
 		}
+		return null;
+	},
+});
+
+/** For who joined a household without Primeros pasos: their partner sees this name instead of «Alguien». */
+export const setName = mutation({
+	args: { name: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { name }) => {
+		const { user } = await requireProfile(ctx);
+		await saveUserName(ctx, user._id, parseInput(nameSchema, name));
 		return null;
 	},
 });
