@@ -8,12 +8,14 @@ export function MoneyField({
 	label,
 	large = false,
 	invalid = false,
+	testID,
 }: {
 	value: string;
 	onChange: (text: string) => void;
 	label: string;
 	large?: boolean;
 	invalid?: boolean;
+	testID?: string;
 }) {
 	const muted = useThemeColor("--color-muted-foreground");
 	const line = invalid
@@ -37,6 +39,7 @@ export function MoneyField({
 				placeholder="0.00"
 				placeholderTextColor={muted}
 				accessibilityLabel={label}
+				testID={testID}
 			/>
 		</View>
 	);

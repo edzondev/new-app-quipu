@@ -28,6 +28,7 @@ export function Button({
 	loading = false,
 	variant = "primary",
 	accessibilityHint,
+	testID,
 }: {
 	label: string;
 	onPress: () => void;
@@ -36,6 +37,7 @@ export function Button({
 	loading?: boolean;
 	variant?: keyof typeof VARIANTS;
 	accessibilityHint?: string;
+	testID?: string;
 }) {
 	const { box, text, spinner } = VARIANTS[variant];
 	const inactive = disabled || loading;
@@ -44,6 +46,7 @@ export function Button({
 			accessibilityRole="button"
 			accessibilityState={{ disabled: inactive, busy: loading }}
 			accessibilityHint={accessibilityHint}
+			testID={testID}
 			disabled={inactive}
 			onPress={onPress}
 			className={`h-[52px] items-center justify-center rounded-full px-[26px] ${box} ${disabled ? "opacity-50" : ""}`}

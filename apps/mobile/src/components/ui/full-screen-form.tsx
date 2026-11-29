@@ -47,6 +47,7 @@ export function FullScreenForm({
 	onClose,
 	footer,
 	children,
+	closeTestID,
 }: {
 	title: string;
 	sub?: string;
@@ -54,6 +55,7 @@ export function FullScreenForm({
 	onClose: () => void;
 	footer: ReactNode;
 	children: ReactNode;
+	closeTestID?: string;
 }) {
 	const insets = useSafeAreaInsets();
 	const foreground = useThemeColor("--color-foreground");
@@ -81,6 +83,7 @@ export function FullScreenForm({
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel="Cerrar"
+					testID={closeTestID}
 					onPress={requestClose}
 					className="-ml-3 size-12 shrink-0 items-center justify-center active:opacity-60 ios:size-11"
 				>
@@ -114,8 +117,12 @@ export function FullScreenForm({
 			<BottomSheet isPresented={discarding} onDismiss={() => setDiscarding(false)}>
 				<SheetHeader title="¿Descartar cambios?" />
 				<View className="mt-4 mb-2 gap-2">
-					<Button label="Seguir editando" onPress={() => setDiscarding(false)} />
-					<Button label="Descartar" variant="warning" onPress={onClose} />
+					<Button
+						label="Seguir editando"
+						testID="discard-keep-editing"
+						onPress={() => setDiscarding(false)}
+					/>
+					<Button label="Descartar" variant="warning" testID="discard-confirm" onPress={onClose} />
 				</View>
 			</BottomSheet>
 		</View>

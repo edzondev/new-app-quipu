@@ -37,8 +37,20 @@ export function ConfirmView({
 			{body ? <Text className="mt-2 text-sm leading-5 text-muted-foreground">{body}</Text> : null}
 			<WarningText>{error}</WarningText>
 			<View className="mt-6 mb-2 gap-2">
-				<Button label={confirmLabel} variant="warning" loading={pending} onPress={onConfirm} />
-				<Button label={cancelLabel} variant="secondary" disabled={pending} onPress={onCancel} />
+				<Button
+					label={confirmLabel}
+					variant="warning"
+					loading={pending}
+					testID="confirm-delete"
+					onPress={onConfirm}
+				/>
+				<Button
+					label={cancelLabel}
+					variant="secondary"
+					disabled={pending}
+					testID="confirm-cancel"
+					onPress={onCancel}
+				/>
 			</View>
 		</View>
 	);

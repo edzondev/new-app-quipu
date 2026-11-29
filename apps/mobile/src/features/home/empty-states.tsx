@@ -44,6 +44,7 @@ export function EmptyCycle({
 					<View className="mt-6">
 						<Button
 							label="Registrar ingreso"
+							testID="home-empty-register-income"
 							onPress={() => router.push("/register?kind=income")}
 						/>
 					</View>

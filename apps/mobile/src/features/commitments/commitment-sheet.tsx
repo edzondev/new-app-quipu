@@ -64,9 +64,11 @@ export function RemoveConfirm({
 					variant="warning"
 					loading={actions.pending}
 					onPress={() => void remove()}
+					testID="commitment-delete-confirm"
 				/>
 				<Button
 					label="Mantener compromiso"
+					testID="commitment-delete-keep"
 					variant="secondary"
 					disabled={actions.pending}
 					onPress={onCancel}
@@ -144,6 +146,7 @@ export function PaySheet({
 			<MoneyField
 				large
 				label="Monto pagado"
+				testID="commitment-pay-amount"
 				value={amount}
 				onChange={setAmount}
 				invalid={tooManyDecimals}
@@ -166,6 +169,7 @@ export function PaySheet({
 					loading={actions.pending}
 					disabled={!canSaveAmount(amountCents)}
 					onPress={() => void pay()}
+					testID="commitment-pay-confirm"
 				/>
 			</View>
 		</View>

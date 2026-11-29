@@ -10,6 +10,7 @@ export function ListRow({
 	right,
 	onPress,
 	warning = false,
+	testID,
 }: {
 	label: string;
 	sub?: string;
@@ -17,6 +18,7 @@ export function ListRow({
 	right?: ReactNode;
 	onPress?: () => void;
 	warning?: boolean;
+	testID?: string;
 }) {
 	const muted = useThemeColor("--color-muted-foreground");
 	const className = "min-h-14 flex-row items-center gap-3 border-b border-border";
@@ -44,12 +46,15 @@ export function ListRow({
 	return onPress ? (
 		<Pressable
 			accessibilityRole="button"
+			testID={testID}
 			onPress={onPress}
 			className={`${className} active:opacity-60`}
 		>
 			{body}
 		</Pressable>
 	) : (
-		<View className={className}>{body}</View>
+		<View testID={testID} className={className}>
+			{body}
+		</View>
 	);
 }

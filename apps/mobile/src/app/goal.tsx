@@ -156,6 +156,7 @@ function GoalForm({
 					loading={actions.pending}
 					disabled={goal !== null && !changed}
 					onPress={() => void save()}
+					testID="goal-save"
 				/>
 			}
 		>
@@ -166,6 +167,7 @@ function GoalForm({
 					placeholder="ej. Viaje a Cusco"
 					maxLength={NAME_MAX_LENGTH}
 					accessibilityLabel="Nombre de la meta"
+					testID="goal-name"
 				/>
 				<WarningText>{errors?.name ?? null}</WarningText>
 			</Field>
@@ -175,6 +177,7 @@ function GoalForm({
 					label="Meta"
 					value={draft.amount}
 					onChange={(amount) => change({ amount })}
+					testID="goal-target"
 					invalid={Boolean(errors?.amount)}
 				/>
 				<WarningText>{errors?.amount ?? null}</WarningText>
@@ -184,10 +187,17 @@ function GoalForm({
 				value={targetMonthLabel(draft.month || null)}
 				accessibilityLabel={`Para cuándo, ${targetMonthLabel(draft.month || null)}. Cambiar`}
 				onPress={() => open("month")}
+				testID="goal-month"
 			/>
 			<WarningText>{actions.error}</WarningText>
 
-			{goal ? <WarningTextButton label="Borrar meta" onPress={() => open("remove")} /> : null}
+			{goal ? (
+				<WarningTextButton
+					label="Borrar meta"
+					testID="goal-delete"
+					onPress={() => open("remove")}
+				/>
+			) : null}
 
 			<BottomSheet isPresented={picking === "month"} onDismiss={close}>
 				{picking === "month" ? (

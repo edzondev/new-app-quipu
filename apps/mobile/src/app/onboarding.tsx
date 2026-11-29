@@ -43,6 +43,13 @@ import { useThemeColor } from "@/lib/use-theme-color";
 
 const STEPS = [1, 2, 3, 4] as const;
 
+const FREQUENCY_TEST_IDS: Record<Frequency, string> = {
+	monthly: "onboarding-pay-monthly",
+	biweekly: "onboarding-pay-biweekly",
+	weekly: "onboarding-pay-weekly",
+	variable: "onboarding-pay-none",
+};
+
 function StepHeader({ step, onBack }: { step: 1 | 2 | 3 | 4; onBack: () => void }) {
 	const muted = useThemeColor("--color-muted-foreground");
 
@@ -65,6 +72,7 @@ function StepHeader({ step, onBack }: { step: 1 | 2 | 3 | 4; onBack: () => void 
 					<Pressable
 						accessibilityRole="button"
 						onPress={onBack}
+						testID="onboarding-back"
 						className="min-h-11 flex-row items-center gap-1 active:opacity-60"
 					>
 						<AngleLeft size={16} color={muted} />
@@ -102,6 +110,7 @@ function StepName({
 				autoComplete="given-name"
 				textContentType="givenName"
 				maxLength={NAME_MAX}
+				testID="onboarding-name"
 				value={name}
 				onChangeText={onName}
 				accessibilityLabel="Tu nombre"
@@ -136,6 +145,7 @@ function StepToday({
 				<MoneyField
 					value={todayText}
 					onChange={onToday}
+					testID="onboarding-balance"
 					label="¿Cuánto tienes hoy?"
 					large
 					invalid={todayError !== null}
@@ -187,6 +197,7 @@ function StepCycle({
 							scale={0.985}
 							accessibilityRole="radio"
 							accessibilityState={{ checked }}
+							testID={FREQUENCY_TEST_IDS[value]}
 							onPress={() => {
 								if (checked) return;
 								void Haptics.selectionAsync();
@@ -218,6 +229,7 @@ function StepCycle({
 							value="Cambiar"
 							accessibilityLabel={`${getStartDayTitle(plan.cadence)} ${getStartDayLabel(plan.cadence, plan.cycleStartDay)}. Cambiar`}
 							onPress={onOpenDay}
+							testID="onboarding-pay-day"
 						/>
 					</View>
 				</>
@@ -253,6 +265,7 @@ function StepCycle({
 						value={incomeText}
 						onChange={onIncome}
 						label="Cuánto te pagan, opcional"
+						testID="onboarding-salary"
 						invalid={incomeError !== null}
 					/>
 					<Text className="mt-1.5 text-xs text-muted-foreground">Si varía, déjalo vacío.</Text>
@@ -400,7 +413,11 @@ function OnboardingForm({ name }: { name: string }) {
 	}, [step, back]);
 
 	return (
-		<KeyboardAvoidingView className="flex-1 bg-background" behavior="padding">
+		<KeyboardAvoidingView
+			testID="onboarding-screen"
+			className="flex-1 bg-background"
+			behavior="padding"
+		>
 			<View style={{ paddingTop: insets.top }}>
 				<StepHeader step={flow.step} onBack={flow.back} />
 			</View>
@@ -447,6 +464,7 @@ function OnboardingForm({ name }: { name: string }) {
 					disabled={waitsForFrequency || (last && flow.saving)}
 					accessibilityHint={waitsForFrequency ? "Elige cada cuánto te pagan" : undefined}
 					onPress={last ? () => void flow.finish() : flow.next}
+					testID={last ? "onboarding-start" : "onboarding-continue"}
 				/>
 			</View>
 

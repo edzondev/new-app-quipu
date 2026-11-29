@@ -39,7 +39,7 @@ function Screens() {
 	// Convex reports isLoading at start and again on every session change, until the server confirms the token.
 	if (isLoading) {
 		return (
-			<View className="flex-1 items-center justify-center bg-background">
+			<View testID="app-loading" className="flex-1 items-center justify-center bg-background">
 				<ActivityIndicator size="large" colorClassName="accent-foreground" />
 			</View>
 		);
