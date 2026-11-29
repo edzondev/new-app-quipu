@@ -6,14 +6,19 @@ export function Chips({
 	selectedIndex,
 	onChange,
 	dots,
+	testID,
+	optionTestIDs,
 }: {
 	options: readonly string[];
 	selectedIndex: number;
 	onChange: (index: number) => void;
 	dots?: readonly (string | undefined)[];
+	testID?: string;
+	/** One per option, in the order of `options`. */
+	optionTestIDs?: readonly (string | undefined)[];
 }) {
 	return (
-		<View className="flex-row flex-wrap gap-2">
+		<View testID={testID} className="flex-row flex-wrap gap-2">
 			{options.map((label, index) => {
 				const selected = index === selectedIndex;
 				return (
@@ -21,6 +26,7 @@ export function Chips({
 						key={label}
 						accessibilityRole="button"
 						accessibilityState={{ selected }}
+						testID={optionTestIDs?.[index]}
 						onPress={() => {
 							if (selected) return;
 							void Haptics.selectionAsync();

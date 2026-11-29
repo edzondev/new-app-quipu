@@ -144,6 +144,7 @@ export function PaySheet({
 			<MoneyField
 				large
 				label="Monto pagado"
+				testID="commitment-pay-amount"
 				value={amount}
 				onChange={setAmount}
 				invalid={tooManyDecimals}
@@ -166,6 +167,7 @@ export function PaySheet({
 					loading={actions.pending}
 					disabled={!canSaveAmount(amountCents)}
 					onPress={() => void pay()}
+					testID="commitment-pay-confirm"
 				/>
 			</View>
 		</View>

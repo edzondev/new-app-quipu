@@ -42,10 +42,12 @@ function MovementRow({
 	row,
 	goalName,
 	onPress,
+	testID,
 }: {
 	row: Row;
 	goalName: string | null;
 	onPress?: () => void;
+	testID?: string;
 }) {
 	const { name, detail, amount, tone } = movementText(row, goalName);
 	const content = (
@@ -67,10 +69,16 @@ function MovementRow({
 		</>
 	);
 
-	if (!onPress) return <View className={ROW}>{content}</View>;
+	if (!onPress)
+		return (
+			<View testID={testID} className={ROW}>
+				{content}
+			</View>
+		);
 	return (
 		<Pressable
 			accessibilityRole="button"
+			testID={testID}
 			onPress={onPress}
 			className={`${ROW} min-h-11 active:opacity-60`}
 		>
@@ -130,7 +138,16 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 				{formatDay(list.startDate)} – {formatDay(list.endDate)}
 			</Text>
 			<View className="mt-3.5">
-				<Chips options={FILTERS} selectedIndex={filterIndex} onChange={setFilterIndex} />
+				<Chips
+					options={FILTERS}
+					selectedIndex={filterIndex}
+					onChange={setFilterIndex}
+					optionTestIDs={[
+						"movements-filter-all",
+						"movements-filter-expense",
+						"movements-filter-income",
+					]}
+				/>
 			</View>
 		</View>
 	);
@@ -146,12 +163,16 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 				ListHeaderComponent={header}
 				ListEmptyComponent={
 					<View>
-						<Text className="mt-[22px] text-sm text-muted-foreground">
+						<Text testID="movements-empty" className="mt-[22px] text-sm text-muted-foreground">
 							Aún no hay {filter === "Todos" ? "movimientos" : filter.toLowerCase()} en este ciclo.
 						</Text>
 						{filter === "Todos" && canRegister ? (
 							<View className="mt-4">
-								<Button label="Registrar gasto" onPress={() => router.push("/register")} />
+								<Button
+									label="Registrar gasto"
+									testID="movements-empty-register"
+									onPress={() => router.push("/register")}
+								/>
 							</View>
 						) : null}
 					</View>
@@ -173,6 +194,7 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 							row={item}
 							goalName={goals.find((goal) => goal.id === item.goalId)?.name ?? null}
 							onPress={action ? () => open(item, action) : undefined}
+							testID={`movement-row-${item.id}`}
 						/>
 					);
 				}}

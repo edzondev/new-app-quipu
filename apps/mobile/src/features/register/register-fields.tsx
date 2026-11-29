@@ -43,6 +43,7 @@ export function NoteField({
 				placeholder={placeholder}
 				maxLength={NOTE_MAX_LENGTH}
 				accessibilityLabel="Concepto"
+				testID="register-note"
 			/>
 		</View>
 	);
@@ -153,6 +154,7 @@ export function IncomeFields({
 					options={INCOME_KINDS}
 					selectedIndex={extra ? 1 : 0}
 					onChange={(index) => onChange({ extra: index === 1 ? NEW_EXTRA : null })}
+					optionTestIDs={["register-income-kind-cycle", "register-income-kind-extra"]}
 				/>
 			</View>
 
@@ -166,6 +168,8 @@ export function IncomeFields({
 							options={EXTRA_TYPE_OPTIONS}
 							selectedIndex={EXTRA_TYPES.indexOf(extra.type)}
 							onChange={(index) => onChange({ extra: { ...extra, type: EXTRA_TYPES[index] } })}
+							testID="register-extra-type"
+							optionTestIDs={EXTRA_TYPES.map((type) => `register-extra-type-${type}`)}
 						/>
 					</View>
 					<View className="mt-[18px]">
@@ -177,6 +181,7 @@ export function IncomeFields({
 							dots={DESTINATION_DOTS}
 							selectedIndex={extra.toSavings ? 1 : 0}
 							onChange={(index) => onChange({ extra: { ...extra, toSavings: index === 1 } })}
+							optionTestIDs={["register-destination-sobres", "register-destination-ahorro"]}
 						/>
 					</View>
 				</>

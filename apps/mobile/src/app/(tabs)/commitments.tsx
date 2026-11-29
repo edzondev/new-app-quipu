@@ -44,18 +44,20 @@ const PILL = {
 	later: null,
 } as const satisfies Record<CommitmentStatus, { label: string; box: string; text: string } | null>;
 
-type Link = { label: string; onPress: () => void };
+type Link = { label: string; onPress: () => void; testID?: string };
 
 function RowLink({
 	label,
 	onPress,
 	warning = false,
 	disabled = false,
+	testID,
 }: Link & { warning?: boolean; disabled?: boolean }) {
 	return (
 		<Pressable
 			accessibilityRole="button"
 			accessibilityState={{ disabled }}
+			testID={testID}
 			disabled={disabled}
 			onPress={onPress}
 			className="min-h-11 justify-center self-start active:opacity-60"
@@ -78,6 +80,7 @@ function CommitmentRow({
 	onPress,
 	pay,
 	below,
+	testID,
 }: {
 	name: string;
 	amountCents: number;
@@ -86,6 +89,7 @@ function CommitmentRow({
 	onPress?: () => void;
 	pay?: Link | null;
 	below?: ReactNode;
+	testID?: string;
 }) {
 	const pill = PILL[status];
 
@@ -94,6 +98,7 @@ function CommitmentRow({
 			<Pressable
 				accessibilityRole={onPress ? "button" : undefined}
 				accessibilityHint={onPress ? "Abre el compromiso" : undefined}
+				testID={testID}
 				disabled={!onPress}
 				onPress={onPress}
 				className="flex-row items-center justify-between gap-2.5 active:opacity-60"
@@ -227,7 +232,16 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 				onPress={() =>
 					item.status === "paid" ? open({ kind: "paid", id: item.id }) : openForm(item.id)
 				}
-				pay={pay ? { label: pay, onPress: () => open({ kind: "pay", id: item.id }) } : null}
+				testID={`commitment-row-${item.id}`}
+				pay={
+					pay
+						? {
+								label: pay,
+								onPress: () => open({ kind: "pay", id: item.id }),
+								testID: `commitment-pay-${item.id}`,
+							}
+						: null
+				}
 				below={
 					backTo ? (
 						<BackToRule space={space} item={item} label={backTo} readOnly={readOnly} />
@@ -251,7 +265,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 					Añade tus pagos fijos y Quipu los reserva por ti.
 				</Text>
 				<View className="mt-4 self-start">
-					<Button label="Añadir compromiso" onPress={() => openForm()} />
+					<Button label="Añadir compromiso" testID="commitments-add" onPress={() => openForm()} />
 				</View>
 			</View>
 		);
@@ -270,6 +284,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 					<Pressable
 						accessibilityRole="button"
 						accessibilityLabel="Añadir compromiso"
+						testID="commitments-add"
 						onPress={() => openForm()}
 						className="size-11 shrink-0 items-center justify-center rounded-full bg-secondary active:opacity-60"
 					>
@@ -309,6 +324,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 						<Pressable
 							accessibilityRole="button"
 							accessibilityState={{ expanded: paidBeforeOpen }}
+						testID="commitments-paid-toggle"
 							onPress={() => setPaidBeforeOpen(!paidBeforeOpen)}
 							className="min-h-11 flex-row items-center justify-between gap-2.5 active:opacity-60"
 						>

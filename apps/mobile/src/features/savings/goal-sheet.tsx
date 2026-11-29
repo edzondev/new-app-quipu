@@ -60,6 +60,7 @@ export function FundGoalSheet({
 				<MoneyField
 					large
 					label="Meta del fondo"
+					testID="fund-goal-amount"
 					value={amount}
 					onChange={setAmount}
 					invalid={tooManyDecimals}
@@ -87,9 +88,14 @@ export function FundGoalSheet({
 					loading={actions.pending}
 					disabled={targetCents <= 0}
 					onPress={() => void save(targetCents)}
+					testID="fund-goal-save"
 				/>
 				{fundGoalCents ? (
-					<WarningTextButton label="Quitar meta" onPress={() => setRemoving(true)} />
+					<WarningTextButton
+						label="Quitar meta"
+						testID="fund-goal-remove"
+						onPress={() => setRemoving(true)}
+					/>
 				) : null}
 			</View>
 		</View>

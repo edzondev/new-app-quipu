@@ -45,7 +45,11 @@ export default function SignInScreen() {
 	}
 
 	return (
-		<KeyboardAvoidingView className="flex-1 bg-background" behavior="padding">
+		<KeyboardAvoidingView
+			testID="signin-screen"
+			className="flex-1 bg-background"
+			behavior="padding"
+		>
 			<ScrollView
 				contentContainerClassName="px-6"
 				contentContainerStyle={{
@@ -83,12 +87,14 @@ export default function SignInScreen() {
 						}}
 						onSubmitEditing={() => void submit()}
 						accessibilityLabel="Correo"
+						testID="signin-email-input"
 					/>
 					{error ? (
 						<Animated.Text
 							entering={enter}
 							exiting={exit}
 							accessibilityRole="alert"
+							testID="signin-error"
 							className="mt-1.5 text-xs text-warning-foreground"
 						>
 							{error}
@@ -96,7 +102,12 @@ export default function SignInScreen() {
 					) : null}
 
 					<View className="mt-[22px]">
-						<Button label="Enviar código" loading={sending} onPress={() => void submit()} />
+						<Button
+							label="Enviar código"
+							loading={sending}
+							testID="signin-send-code"
+							onPress={() => void submit()}
+						/>
 					</View>
 
 					<View className="my-5 flex-row items-center gap-3.5">
@@ -107,6 +118,7 @@ export default function SignInScreen() {
 
 					<PressableScale
 						accessibilityRole="button"
+						testID="signin-passkey"
 						// Luego: diálogo del sistema (passkey) al conectar Convex.
 						className="h-[52px] flex-row items-center justify-center gap-2 rounded-full border border-input px-[26px]"
 					>

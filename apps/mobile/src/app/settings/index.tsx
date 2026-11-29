@@ -370,7 +370,11 @@ export default function SettingsScreen() {
 				</Group>
 
 				<Group title="Sesión">
-					<ListRow label="Cerrar sesión" onPress={() => setSheet("signOut")} />
+					<ListRow
+						label="Cerrar sesión"
+						testID="settings-sign-out"
+						onPress={() => setSheet("signOut")}
+					/>
 				</Group>
 
 				<Group title="Legal">
@@ -417,6 +421,8 @@ export default function SettingsScreen() {
 				isPresented={sheet === "signOut"}
 				onDismiss={close}
 				title="¿Cerrar sesión?"
+				confirmTestID="signout-confirm"
+				cancelTestID="signout-cancel"
 				confirmLabel="Cerrar sesión"
 				onConfirm={leave}
 			/>

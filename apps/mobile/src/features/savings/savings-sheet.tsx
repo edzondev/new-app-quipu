@@ -106,6 +106,7 @@ function ContributeSheet({
 				<MoneyField
 					large
 					label="Monto"
+					testID="savings-sheet-amount"
 					value={amount}
 					onChange={setAmount}
 					invalid={over !== null}
@@ -138,8 +139,15 @@ function ContributeSheet({
 					loading={actions.pending}
 					disabled={cents === null}
 					onPress={() => void save()}
+					testID="savings-sheet-save"
 				/>
-				{editing ? <WarningTextButton label="Eliminar" onPress={() => setDeleting(true)} /> : null}
+				{editing ? (
+					<WarningTextButton
+						label="Eliminar"
+						testID="savings-sheet-delete"
+						onPress={() => setDeleting(true)}
+					/>
+				) : null}
 			</View>
 		</View>
 	);
@@ -206,6 +214,7 @@ function WithdrawSheet({
 			<MoneyField
 				large
 				label="Monto a retirar"
+				testID="savings-withdraw-amount"
 				value={draft.amount}
 				onChange={(amount) => change({ amount })}
 				invalid={over !== null}
@@ -218,6 +227,8 @@ function WithdrawSheet({
 						options={REASON_OPTIONS}
 						selectedIndex={REASONS.indexOf(draft.reason)}
 						onChange={(index) => change({ reason: REASONS[index] })}
+						testID="savings-withdraw-reason"
+						optionTestIDs={REASONS.map((reason) => `savings-withdraw-reason-${reason}`)}
 					/>
 				</View>
 			</View>
@@ -245,6 +256,7 @@ function WithdrawSheet({
 					loading={actions.pending}
 					disabled={!fields}
 					onPress={() => void save()}
+					testID="savings-withdraw-save"
 				/>
 				{editing ? <WarningTextButton label="Eliminar" onPress={() => setDeleting(true)} /> : null}
 			</View>
