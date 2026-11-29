@@ -2,7 +2,7 @@ import { ResourceNotFound } from "@polar-sh/sdk/models/errors/resourcenotfound.j
 import { beforeEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { planPrices } from "../shared/billing";
-import { addProduct, harness, startUser, subscribe } from "./couple";
+import { addProduct, harness, onboardUser, subscribe } from "./couple";
 
 type Result = { ok: true; value: { id: string } } | { ok: false; error: Error };
 
@@ -76,7 +76,7 @@ const linkedCustomer = (t: Awaited<ReturnType<typeof withPlans>>["t"], userId: s
 
 async function withPlans() {
 	const t = harness();
-	const user = await startUser(t, "camila@correo.com", "Camila Rojas");
+	const user = await onboardUser(t, "camila@correo.com", "Camila Rojas");
 	await addProduct(t, "prod_year_usd", "year", [{ currency: "usd", amount: 2999 }]);
 	await addProduct(t, "prod_year_a", "year", [{ currency: "pen", amount: 8990 }]);
 	await addProduct(t, "prod_year_b", "year", [{ currency: "pen", amount: 9990 }]);
@@ -158,12 +158,9 @@ test("the portal sends the person back to the same page, without the payment fla
 
 test("someone else's subscription is not one's own: nothing to confirm after a checkout", async () => {
 	const { t, user } = await withPlans();
-	const other = await startUser(t, "renzo@correo.com", "Renzo Paz");
+	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
 	await subscribe(t, other.userId);
-	expect(await user.as.query(api.billing.status, {})).toEqual({
-		kind: "trial",
-		endsAt: expect.any(Number),
-	});
+	expect(await user.as.query(api.billing.status, {})).toEqual({ kind: "free" });
 });
 
 test("a customer Polar already has under our userId is linked and checks out, none is created", async () => {

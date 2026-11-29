@@ -14,10 +14,7 @@ export const SAMPLE_PROFILE: Profile = {
 	hasHousehold: true,
 	hasPlus: false,
 	plusHistory: "none",
-	trialEndsAt: null,
 	welcomeSeen: false,
-	trialEndedSeen: false,
-	trialReminderSeen: false,
 	deletionRunsAt: null,
 };
 

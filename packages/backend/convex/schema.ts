@@ -129,7 +129,7 @@ export const migrationImport = v.object({
 	claimedBy: v.optional(v.string()),
 	claimedAt: v.optional(v.number()),
 	name: v.string(),
-	// Absent with `open` when the person never started a cycle: they only get the Plus gift.
+	// Absent with `open` when the person never started a cycle: the claim only marks the row as claimed.
 	plan: v.optional(plan),
 	split,
 	fundCents: v.number(),
@@ -156,16 +156,15 @@ export default defineSchema({
 		lastSeenHouseholdClosedCycleId: v.optional(v.id("cycles")),
 		// Withdrawals from the household fund by the other person up to this time were already seen.
 		seenWithdrawalAt: v.optional(v.number()),
-		// Quipu Plus trial end (ms). Set by us on the server for 14 days, no card, when the person asks.
-		// Polar (web) and RevenueCat (mobile) only charge.
+		// Deprecated: no longer read or written; kept so existing documents validate.
 		trialEndsAt: v.optional(v.number()),
-		// Plus given to people who came from the old app, until this time (ms). Not the trial.
+		// Deprecated: no longer read or written; kept so existing documents validate.
 		giftEndsAt: v.optional(v.number()),
 		// The B1 welcome was closed. On the server so another device does not show it again.
 		welcomeSeenAt: v.optional(v.number()),
-		// The notice that the trial ended (V1) was closed. The same, one time across devices.
+		// Deprecated: no longer read or written; kept so existing documents validate.
 		trialEndedSeenAt: v.optional(v.number()),
-		// The notice 2 days before the trial ends was closed. The same, one time across devices.
+		// Deprecated: no longer read or written; kept so existing documents validate.
 		trialReminderSeenAt: v.optional(v.number()),
 		// The person asked to delete the account: everything goes at this time (ms) unless they cancel first.
 		deletionRunsAt: v.optional(v.number()),

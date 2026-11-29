@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { GIFT_MS } from "../shared/billing";
 import { getCycleRange, getLimaDate } from "../shared/dates";
 import { normalizeEmail } from "../shared/email";
 import { nameSchema } from "../shared/name";
@@ -117,8 +116,8 @@ async function importSpace(
 }
 
 /**
- * Gives the person who signs in with `email` what they had in the old app, once: the Plus gift and,
- * if they had a cycle, their space with its history. Does nothing without a pending row.
+ * Gives the person who signs in with `email` what they had in the old app, once: if they had a cycle,
+ * their space with its history. Does nothing without a pending row.
  */
 export const claim = internalMutation({
 	args: { userId: v.string(), email: v.string() },
@@ -146,7 +145,6 @@ export const claim = internalMutation({
 		}
 
 		const now = Date.now();
-		await ctx.db.patch("profiles", profile._id, { giftEndsAt: now + GIFT_MS });
 		if (plan && open) {
 			const name = nameSchema.safeParse(row.name);
 			if (name.success) {

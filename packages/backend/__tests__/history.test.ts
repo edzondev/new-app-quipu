@@ -1,15 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { historyCsv } from "../shared/history";
-import { DAY, householdSpaceId, joinedCouple, setTrialEnd, TODAY } from "./couple";
+import { householdSpaceId, joinedCouple, TODAY } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
 });
 
 test("the household history goes one cycle per page, newest first, with the partner's aporte", async () => {
-	const { t, ana, luis } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() + 365 * DAY);
+	const { ana, luis } = await joinedCouple();
 	await ana.as.mutation(api.transactions.addIncome, { space: "household", amountCents: 100_000 });
 	await luis.as.mutation(api.transactions.addContribution, {
 		amountCents: 5_000,
@@ -97,7 +96,6 @@ test("the CSV has a BOM, signs expenses and withdrawals, and escapes what someon
 
 test("closing a cycle with Ahorro saves it as automatic, and the CSV says so", async () => {
 	const { t, ana } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() + 365 * DAY);
 	await ana.as.mutation(api.transactions.addIncome, { space: "household", amountCents: 100_000 });
 	vi.setSystemTime(new Date("2026-11-16T17:00:00.000Z"));
 	await ana.as.mutation(api.cycles.ensureOpen, { space: "household" });

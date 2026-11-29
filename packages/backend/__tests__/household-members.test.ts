@@ -7,9 +7,10 @@ import {
 	householdSpaceId,
 	joinedCouple,
 	monthly15,
-	setTrialEnd,
+	lapse,
 	signUp,
 	startUser,
+	subscribe,
 } from "./couple";
 
 afterEach(() => {
@@ -132,8 +133,7 @@ test("a new partner clears a notice nobody dismissed", async () => {
 
 test("if who paid leaves, the one who stays is read-only until they have Plus", async () => {
 	const { t, ana, luis } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() + 60 * DAY);
-	await setTrialEnd(t, luis.userId, Date.now() - DAY);
+	await lapse(t, luis.userId);
 	const args = { space: household, amountCents: 100, envelope: "needs" as const };
 	await luis.as.mutation(api.transactions.addExpense, args);
 
@@ -142,7 +142,7 @@ test("if who paid leaves, the one who stays is read-only until they have Plus", 
 	await expect(luis.as.mutation(api.transactions.addExpense, args)).rejects.toThrow(
 		"Solo lectura. Activa Plus para seguir anotando.",
 	);
-	await setTrialEnd(t, luis.userId, Date.now() + 14 * DAY);
+	await subscribe(t, luis.userId);
 	await luis.as.mutation(api.transactions.addExpense, args);
 });
 

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { splitIncome } from "../shared/budget";
 import { getFirstCycleRange, getLimaDate } from "../shared/dates";
-import { type Harness, harness, post, sendCode, signIn } from "./couple";
+import { type Harness, harness, onboardUser, post, sendCode, signIn, START } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -45,10 +45,7 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 		hasHousehold: false,
 		hasPlus: false,
 		plusHistory: "none",
-		trialEndsAt: null,
 		welcomeSeen: false,
-		trialEndedSeen: false,
-		trialReminderSeen: false,
 		deletionRunsAt: null,
 	});
 
@@ -63,10 +60,7 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 		hasHousehold: false,
 		hasPlus: false,
 		plusHistory: "none",
-		trialEndsAt: null,
 		welcomeSeen: false,
-		trialEndedSeen: false,
-		trialReminderSeen: false,
 		deletionRunsAt: null,
 	});
 
@@ -74,19 +68,14 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 		const spaces = await ctx.db.query("spaces").take(5);
 		const cycles = await ctx.db.query("cycles").take(5);
 		const commitments = await ctx.db.query("commitments").take(5);
-		const profile = await ctx.db
-			.query("profiles")
-			.withIndex("by_userId", (q) => q.eq("userId", spaces[0].ownerId))
-			.unique();
 		const incomes = await ctx.db
 			.query("transactions")
 			.withIndex("by_spaceId_kind", (q) => q.eq("spaceId", spaces[0]._id).eq("kind", "income"))
 			.take(5);
-		return { spaces, cycles, commitments, incomes, trialEndsAt: profile?.trialEndsAt };
+		return { spaces, cycles, commitments, incomes };
 	});
 	expect(first.spaces).toHaveLength(1);
 	expect(first.spaces[0]).toMatchObject({ kind: "personal" });
-	expect(first.trialEndsAt).toBeUndefined();
 	expect(first.cycles).toHaveLength(1);
 	expect(first.cycles[0]).toMatchObject({
 		spaceId: first.spaces[0]._id,
@@ -135,10 +124,7 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 		hasHousehold: false,
 		hasPlus: false,
 		plusHistory: "none",
-		trialEndsAt: null,
 		welcomeSeen: false,
-		trialEndedSeen: false,
-		trialReminderSeen: false,
 		deletionRunsAt: null,
 	});
 });
@@ -358,4 +344,31 @@ test("a second code within 90 s is refused", async () => {
 		type: "sign-in",
 	});
 	expect(again.status).toBe(429);
+});
+
+test("the welcome is marked once and stays seen", async () => {
+	const t = harness();
+	const user = await onboardUser(t, "camila@correo.com", "Camila Rojas");
+	const welcomeSeenAt = () =>
+		t.run(async (ctx) => {
+			const row = await ctx.db
+				.query("profiles")
+				.withIndex("by_userId", (q) => q.eq("userId", user.userId))
+				.unique();
+			return row?.welcomeSeenAt;
+		});
+	expect((await user.as.query(api.profiles.myProfile, {}))?.welcomeSeen).toBe(false);
+	await user.as.mutation(api.profiles.markWelcomeSeen, {});
+	expect((await user.as.query(api.profiles.myProfile, {}))?.welcomeSeen).toBe(true);
+
+	// A second close on another device keeps the first one.
+	vi.setSystemTime(Date.parse(START) + 24 * 60 * 60 * 1000);
+	await user.as.mutation(api.profiles.markWelcomeSeen, {});
+	expect(await welcomeSeenAt()).toBe(Date.parse(START));
+});
+
+test("without a session there is no welcome to mark", async () => {
+	await expect(harness().mutation(api.profiles.markWelcomeSeen, {})).rejects.toThrow(
+		"Unauthenticated",
+	);
 });

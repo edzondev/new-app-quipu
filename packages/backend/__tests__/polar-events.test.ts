@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
-import { type Harness, harness, setTrialEnd, START, startUser } from "./couple";
+import { type Harness, harness, onboardUser, START } from "./couple";
 import { polarSubscription } from "./polar-fixtures";
 
 const SECRET = `whsec_${btoa("quipu-test-secret-0123456789abcd")}`;
-const NOW = Date.parse(START);
 
 beforeEach(() => {
 	process.env.POLAR_WEBHOOK_SECRET = SECRET;
@@ -54,8 +53,7 @@ const customer = (externalId: string | null, metadata: Record<string, string> = 
 
 async function lapsedUser() {
 	const t = harness();
-	const user = await startUser(t, "camila@correo.com", "Camila Rojas");
-	await setTrialEnd(t, user.userId, NOW - 1);
+	const user = await onboardUser(t, "camila@correo.com", "Camila Rojas");
 	return { t, user };
 }
 
@@ -185,8 +183,7 @@ test("an event we cannot read is logged and still accepted, so Polar keeps the e
 
 test("a customer whose externalId and metadata.userId name different people is ignored and logged", async () => {
 	const { t, user } = await lapsedUser();
-	const other = await startUser(t, "renzo@correo.com", "Renzo Paz");
-	await setTrialEnd(t, other.userId, NOW - 1);
+	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
 	const error = vi.spyOn(console, "error").mockImplementation(() => {});
 	const event = customer(user.userId, { userId: other.userId });
 	expect((await deliver(t, "subscription.created", event)).status).toBe(202);

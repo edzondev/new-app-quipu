@@ -12,6 +12,11 @@ export const DAY = 24 * 60 * 60 * 1000;
 export const START = "2026-10-20T17:00:00.000Z";
 export const TODAY = "2026-10-20";
 
+/** A Polar subscription that runs for a year: some tests move the clock past 30 days. */
+export const YEAR_OF_PLUS = {
+	currentPeriodEnd: new Date(Date.parse(START) + 365 * DAY).toISOString(),
+};
+
 const modules = import.meta.glob("../convex/**/*.ts");
 const componentModules = import.meta.glob("../convex/betterAuth/**/*.ts");
 
@@ -107,10 +112,10 @@ export async function onboardUser(t: Harness, email: string, name: string) {
 	return user;
 }
 
-/** The same person after asking for the 14-day Plus trial. */
+/** The same person with a year of Polar Plus. */
 export async function startUser(t: Harness, email: string, name: string) {
 	const user = await onboardUser(t, email, name);
-	await user.as.mutation(api.profiles.startTrial, {});
+	await subscribe(t, user.userId, YEAR_OF_PLUS);
 	return user;
 }
 
@@ -137,18 +142,6 @@ export async function householdSpaceId(t: Harness) {
 		const space = (await ctx.db.query("spaces").take(10)).find((row) => row.kind === "household");
 		if (!space) throw new Error("missing household");
 		return space._id;
-	});
-}
-
-/** Gives one person Plus for another year (or takes it away with a past date). */
-export async function setTrialEnd(t: Harness, userId: string, trialEndsAt: number) {
-	await t.run(async (ctx) => {
-		const profile = await ctx.db
-			.query("profiles")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.unique();
-		if (!profile) throw new Error("missing profile");
-		await ctx.db.patch("profiles", profile._id, { trialEndsAt });
 	});
 }
 
@@ -182,6 +175,23 @@ export async function subscribe(t: Harness, userId: string, over: Partial<Subscr
 			...over,
 		},
 	});
+}
+
+/** Takes one person's Plus away: the subscription is canceled and its paid period closed a day ago. */
+export async function lapse(t: Harness, userId: string) {
+	await subscribe(t, userId, {
+		status: "canceled",
+		currentPeriodEnd: new Date(Date.now() - DAY).toISOString(),
+	});
+}
+
+/** For tests that sign in by hand and only know the email: the same year of Plus as startUser. */
+export async function subscribeByEmail(t: Harness, email: string) {
+	const user = await t.query(components.betterAuth.adapter.findOne, {
+		model: "user",
+		where: [{ field: "email", value: email }],
+	});
+	await subscribe(t, user._id, YEAR_OF_PLUS);
 }
 
 /** A product as the component stores it, for billing.offer. */

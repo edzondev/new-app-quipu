@@ -13,14 +13,12 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
 import { amountParts } from "@/features/home/today-spend";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
-import { trialStartedText } from "@/features/plus/plus";
 import {
 	goalNeedsPlus,
 	goalPercent,
@@ -283,12 +281,10 @@ function SavingsBody({
 	space,
 	today,
 	hasPlus,
-	onTrial,
 }: {
 	space: Space;
 	today: string;
 	hasPlus: boolean | undefined;
-	onTrial: (endsAt: number) => void;
 }) {
 	const insets = useSafeAreaInsets();
 	const [panel, setPanel] = useState<SavingsPanel | null>(null);
@@ -362,7 +358,6 @@ function SavingsBody({
 						savingsCents={home.savingsCents}
 						// An answer that comes after this sheet closed must not close the next one.
 						onDone={() => setPanel((current) => (current === shown ? null : current))}
-						onTrial={onTrial}
 					/>
 				) : null}
 			</BottomSheet>
@@ -375,7 +370,6 @@ export default function SavingsScreen() {
 	const { space } = useSpace();
 	const today = useLimaDate();
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
-	const toast = useToast();
 
 	return (
 		<View className="flex-1 bg-background">
@@ -395,12 +389,10 @@ export default function SavingsScreen() {
 							space={space}
 							today={today}
 							hasPlus={profile?.hasPlus}
-							onTrial={(endsAt) => toast.show(trialStartedText(endsAt))}
 						/>
 					</LoadBoundary>
 				)}
 			</View>
-			{toast.view}
 		</View>
 	);
 }

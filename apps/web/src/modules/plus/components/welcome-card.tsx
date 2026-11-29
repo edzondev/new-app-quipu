@@ -92,8 +92,7 @@ export function WelcomeCard({
 					<p className="mt-6 text-xs leading-relaxed text-muted-foreground md:text-[13px]">
 						<strong className="font-medium text-foreground">
 							Plus suma Nuestro espacio, más metas, más bancos en Android y Progreso completo.
-						</strong>{" "}
-						Pruébalo gratis 14 días cuando lo necesites.
+						</strong>
 					</p>
 				</>
 			)}

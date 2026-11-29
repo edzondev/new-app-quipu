@@ -51,7 +51,6 @@ export function PlusProvider({ children }: { children: ReactNode }) {
 						plusHistory={profile.data.plusHistory}
 						onPlans={() => setView("offer")}
 						onDismiss={close}
-						onTrialStarted={close}
 						// Swapped for PW1, focus stays with PW1.
 						finalFocus={() => view !== "offer" && backToOpener()}
 					/>

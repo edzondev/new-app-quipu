@@ -182,13 +182,11 @@ export function GoalSheet({
 	goal,
 	today,
 	onDone,
-	onTrial,
 }: {
 	space: "personal" | "household";
 	goal: Goal | null;
 	today: string;
 	onDone: () => void;
-	onTrial: (endsAt: number) => void;
 }) {
 	const [draft, setDraft] = useState(goalDraft(goal));
 	const [submitted, setSubmitted] = useState(false);
@@ -215,7 +213,7 @@ export function GoalSheet({
 	}
 
 	if (view === "plus") {
-		return <PlusContent feature="goals" onClose={() => setView("form")} onTrial={onTrial} />;
+		return <PlusContent feature="goals" onClose={() => setView("form")} />;
 	}
 
 	if (goal && view === "remove") {

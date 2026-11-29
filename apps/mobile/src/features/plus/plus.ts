@@ -1,6 +1,5 @@
-import { formatDay, getLimaDate } from "@quipu/backend/shared/dates";
 import { SAMPLE_PROFILE } from "@/features/settings/sample";
-import { SAMPLE_OFFERS, SAMPLE_TRIAL_ENDS_AT } from "./sample";
+import { SAMPLE_OFFERS } from "./sample";
 
 export type PlusFeature = "space" | "banks" | "goals" | "report";
 
@@ -48,15 +47,9 @@ export const FEATURE_OFFERS: Record<
 	},
 };
 
-export function trialStartedText(endsAt: number) {
-	return `Prueba de Plus activa. Termina el ${formatDay(getLimaDate(new Date(endsAt)))}.`;
-}
-
 export function usePlus() {
 	return {
 		offers: SAMPLE_OFFERS,
 		hasPlus: SAMPLE_PROFILE.hasPlus,
-		trialAvailable: SAMPLE_PROFILE.plusHistory === "none",
-		startTrial: () => SAMPLE_TRIAL_ENDS_AT,
 	};
 }

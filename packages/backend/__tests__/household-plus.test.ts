@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { couple, DAY, joinedCouple, setTrialEnd, signUp, START } from "./couple";
+import { couple, DAY, joinedCouple, lapse, signUp, START, subscribe } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -11,7 +11,7 @@ const LATER = "2026-11-04";
 const household = "household" as const;
 const monthly20 = { frequency: "monthly" as const, rule: { kind: "day" as const, day: 20 } };
 
-/** Rows written while the household still had Plus, then both trials expire. */
+/** Rows written while the household still had Plus, then both subscriptions end. */
 async function lapsedHousehold() {
 	const pair = await joinedCouple();
 	const { ana } = pair;
@@ -41,6 +41,8 @@ async function lapsedHousehold() {
 	if (!expenseId || !incomeId || !commitment || !goal) throw new Error("setup incomplete");
 
 	vi.setSystemTime(new Date(Date.parse(START) + 15 * DAY));
+	await lapse(pair.t, ana.userId);
+	await lapse(pair.t, pair.luis.userId);
 	return { ...pair, expenseId, incomeId, commitmentId: commitment.id, goalId: goal.id };
 }
 
@@ -199,7 +201,7 @@ test("the Personal space still writes with the Plus lapsed", async () => {
 
 test("the household writes while either of the two has Plus", async () => {
 	const s = await lapsedHousehold();
-	await setTrialEnd(s.t, s.luis.userId, Date.now() + 30 * DAY);
+	await subscribe(s.t, s.luis.userId);
 
 	await s.ana.as.mutation(api.transactions.addExpense, {
 		space: household,
@@ -208,7 +210,7 @@ test("the household writes while either of the two has Plus", async () => {
 	});
 	expect((await s.ana.as.query(api.household.get, {}))?.plus.active).toBe(true);
 
-	await setTrialEnd(s.t, s.luis.userId, Date.now() - DAY);
+	await lapse(s.t, s.luis.userId);
 	await expect(
 		s.ana.as.mutation(api.transactions.addExpense, {
 			space: household,
@@ -219,7 +221,12 @@ test("the household writes while either of the two has Plus", async () => {
 });
 
 test("the server decides at the moment of writing, with no reload", async () => {
-	const { ana } = await joinedCouple();
+	const { t, ana, luis } = await joinedCouple();
+	// Both cancelled: their paid period runs out 14 days in.
+	const periodEnd = new Date(Date.parse(START) + 14 * DAY).toISOString();
+	for (const person of [ana, luis]) {
+		await subscribe(t, person.userId, { status: "canceled", currentPeriodEnd: periodEnd });
+	}
 	const args = { space: household, amountCents: 100, envelope: "needs" as const };
 	await ana.as.mutation(api.transactions.addExpense, args);
 
@@ -243,17 +250,10 @@ test("household.get names who pays, the same for both, and tells each if it is t
 	});
 });
 
-test("if both have a trial on record, the owner pays; the one with a trial pays if the owner has none", async () => {
+test("if both have Plus, the owner pays; the one who still has it pays once the owner's ends", async () => {
 	const { t, ana, luis } = await joinedCouple();
 	expect((await luis.as.query(api.household.get, {}))?.plus.payerName).toBe("Camila");
-	await t.run(async (ctx) => {
-		const profile = await ctx.db
-			.query("profiles")
-			.withIndex("by_userId", (q) => q.eq("userId", ana.userId))
-			.unique();
-		if (!profile) throw new Error("missing profile");
-		await ctx.db.patch("profiles", profile._id, { trialEndsAt: undefined });
-	});
+	await lapse(t, ana.userId);
 	expect((await ana.as.query(api.household.get, {}))?.plus).toMatchObject({
 		payerName: "Renzo",
 		payerIsMe: false,
@@ -272,8 +272,12 @@ test("after the payer leaves, the new owner sees no false notice: nobody pays", 
 	expect(info?.plus).toEqual({ active: false, payerName: null, payerIsMe: false });
 });
 
-test("after the payer leaves, a partner whose own trial lapsed is the one named", async () => {
-	const { ana, luis } = await joinedCouple();
+test("after the payer leaves, a partner whose own Plus lapsed is the one named", async () => {
+	const { t, ana, luis } = await joinedCouple();
+	const periodEnd = new Date(Date.parse(START) + 14 * DAY).toISOString();
+	for (const person of [ana, luis]) {
+		await subscribe(t, person.userId, { status: "canceled", currentPeriodEnd: periodEnd });
+	}
 	vi.setSystemTime(new Date(Date.parse(START) + 15 * DAY));
 	await ana.as.mutation(api.household.leaveHousehold, {});
 	expect((await luis.as.query(api.household.get, {}))?.plus).toEqual({
@@ -284,10 +288,9 @@ test("after the payer leaves, a partner whose own trial lapsed is the one named"
 });
 
 test("the third goal of a household works with the Plus of the partner only", async () => {
-	const { t, ana, luis } = await joinedCouple();
-	// Camila's trial is over; Renzo's is not. Her own Plus is not what counts in the household.
-	await setTrialEnd(t, ana.userId, Date.now() - DAY);
-	await setTrialEnd(t, luis.userId, Date.now() + 30 * DAY);
+	const { t, ana } = await joinedCouple();
+	// Camila's Plus is over; Renzo's is not. Her own Plus is not what counts in the household.
+	await lapse(t, ana.userId);
 	for (const name of ["Uno", "Dos", "Tres"]) {
 		await ana.as.mutation(api.goals.add, { space: household, name, targetCents: 10_000 });
 	}
@@ -296,7 +299,7 @@ test("the third goal of a household works with the Plus of the partner only", as
 
 test("Personal still asks for Plus on the third goal", async () => {
 	const { t, ana } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() - DAY);
+	await lapse(t, ana.userId);
 	await ana.as.mutation(api.goals.add, { space: "personal", name: "Uno", targetCents: 10_000 });
 	await ana.as.mutation(api.goals.add, { space: "personal", name: "Dos", targetCents: 10_000 });
 	await expect(
@@ -306,7 +309,7 @@ test("Personal still asks for Plus on the third goal", async () => {
 
 test("an invalid third goal in Personal fails on its data before asking for Plus, and writes nothing", async () => {
 	const { t, ana } = await joinedCouple();
-	await setTrialEnd(t, ana.userId, Date.now() - DAY);
+	await lapse(t, ana.userId);
 	await ana.as.mutation(api.goals.add, { space: "personal", name: "Uno", targetCents: 10_000 });
 	await ana.as.mutation(api.goals.add, { space: "personal", name: "Dos", targetCents: 10_000 });
 	for (const bad of [

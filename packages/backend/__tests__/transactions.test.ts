@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { splitIncome } from "../shared/budget";
-import { type Harness, harness, joinedCouple, signIn } from "./couple";
+import { type Harness, harness, joinedCouple, signIn, subscribeByEmail } from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -460,7 +460,7 @@ test("list in household is newest first with mine and author who", async () => {
 
 	const ana = await signIn(t, "ana@correo.com", "Ana");
 	await ana.mutation(api.profiles.completeOnboarding, { ...onboard, name: "Ana" });
-	await ana.mutation(api.profiles.startTrial, {});
+	await subscribeByEmail(t, "ana@correo.com");
 	await ana.mutation(api.household.createHousehold, { name: "Casa" });
 	const { code } = await ana.mutation(api.household.createInvite, {});
 

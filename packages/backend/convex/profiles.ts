@@ -1,6 +1,5 @@
-import { ConvexError, type Infer, v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
-import { TRIAL_MS } from "../shared/billing";
 import { applyIncome, ZERO_AMOUNTS } from "../shared/budget";
 import { getLimaDate } from "../shared/dates";
 import { nameSchema } from "../shared/name";
@@ -30,11 +29,8 @@ export const myProfile = query({
 			nextPlan: v.union(plan, v.null()),
 			hasHousehold: v.boolean(),
 			hasPlus: v.boolean(),
-			plusHistory: v.union(v.literal("none"), v.literal("trial"), v.literal("paid")),
-			trialEndsAt: v.union(v.number(), v.null()),
+			plusHistory: v.union(v.literal("none"), v.literal("paid")),
 			welcomeSeen: v.boolean(),
-			trialEndedSeen: v.boolean(),
-			trialReminderSeen: v.boolean(),
 			// When the account will be deleted unless the person cancels; null when no deletion is pending.
 			deletionRunsAt: v.union(v.number(), v.null()),
 		}),
@@ -51,10 +47,7 @@ export const myProfile = query({
 			hasHousehold: (await getHousehold(ctx, user._id)) !== null,
 			hasPlus: await hasPlus(ctx, user._id),
 			plusHistory: await plusHistory(ctx, user._id),
-			trialEndsAt: profile.trialEndsAt ?? null,
 			welcomeSeen: profile.welcomeSeenAt !== undefined,
-			trialEndedSeen: profile.trialEndedSeenAt !== undefined,
-			trialReminderSeen: profile.trialReminderSeenAt !== undefined,
 			deletionRunsAt: profile.deletionRunsAt ?? null,
 		};
 	},
@@ -119,47 +112,15 @@ export const completeOnboarding = mutation({
 	},
 });
 
-const trialResult = v.union(
-	v.object({ status: v.literal("active"), trialEndsAt: v.number() }),
-	v.object({ status: v.literal("used") }),
-);
-
-/** One 14-day trial per person, only when they ask. A second call while it runs keeps its end. */
-export const startTrial = mutation({
+/** A notice closed on one device stays closed on all of them; the first close is the one kept. */
+export const markWelcomeSeen = mutation({
 	args: {},
-	returns: trialResult,
-	handler: async (ctx): Promise<Infer<typeof trialResult>> => {
-		const { user, profile } = await requireProfile(ctx);
-		const now = Date.now();
-		// The gift is already Plus: a trial now would start a clock nobody needs.
-		if (profile.giftEndsAt !== undefined && profile.giftEndsAt > now) {
-			throw new ConvexError("Ya tienes Plus de regalo.");
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { profile } = await requireProfile(ctx);
+		if (profile.welcomeSeenAt === undefined) {
+			await ctx.db.patch("profiles", profile._id, { welcomeSeenAt: Date.now() });
 		}
-		if (profile.trialEndsAt !== undefined && profile.trialEndsAt > now) {
-			return { status: "active", trialEndsAt: profile.trialEndsAt };
-		}
-		if ((await plusHistory(ctx, user._id)) !== "none") return { status: "used" };
-		const trialEndsAt = now + TRIAL_MS;
-		await ctx.db.patch("profiles", profile._id, { trialEndsAt });
-		return { status: "active", trialEndsAt };
+		return null;
 	},
 });
-
-/** A notice closed on one device stays closed on all of them; the first close is the one kept. */
-function markSeen(field: "welcomeSeenAt" | "trialEndedSeenAt" | "trialReminderSeenAt") {
-	return mutation({
-		args: {},
-		returns: v.null(),
-		handler: async (ctx) => {
-			const { profile } = await requireProfile(ctx);
-			if (profile[field] === undefined) {
-				await ctx.db.patch("profiles", profile._id, { [field]: Date.now() });
-			}
-			return null;
-		},
-	});
-}
-
-export const markWelcomeSeen = markSeen("welcomeSeenAt");
-export const markTrialEndedSeen = markSeen("trialEndedSeenAt");
-export const markTrialReminderSeen = markSeen("trialReminderSeenAt");

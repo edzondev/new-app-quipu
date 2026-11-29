@@ -1,11 +1,10 @@
 /**
- * The pure decisions behind the web's redirects, trial reminder, invite sharing and lists,
+ * The pure decisions behind the web's redirects, timers, invite sharing and lists,
  * without a DOM. NOT covered here: the real sign-in and its page reload, the share menu and the
  * clipboard of a real browser, the timers of a sleeping tab, and where the toast sits on screen.
  * Those are in the manual checklist of the PR.
  */
 import { describe, expect, test } from "vitest";
-import { showTrialReminder, trialReminderMoments } from "../shared/billing";
 import { type CommitmentStatus, groupCommitments } from "../shared/commitments";
 import { cycleNames, delayUntil, MAX_DELAY_MS, nextMoment } from "../shared/dates";
 import { safeRedirect, shareFailure } from "../shared/household";
@@ -44,24 +43,15 @@ describe("safeRedirect, as reloadTo and the auth routes use it", () => {
 	});
 });
 
-describe("trial reminder clock", () => {
+describe("clock timers", () => {
 	const END = Date.UTC(2026, 10, 3, 17);
 	const HOUR = 60 * 60 * 1000;
-	const profile = { trialEndsAt: END, plusHistory: "trial" as const, trialReminderSeen: false };
 
-	test("the clock wakes at the start of the last 48 hours and at the end, and then stops", () => {
-		const moments = trialReminderMoments(END);
+	test("the clock wakes at each moment ahead, and then stops", () => {
+		const moments = [END - 48 * HOUR, END];
 		expect(nextMoment(moments, END - 72 * HOUR)).toBe(END - 48 * HOUR);
 		expect(nextMoment(moments, END - 48 * HOUR)).toBe(END);
 		expect(nextMoment(moments, END)).toBeNull();
-	});
-
-	test("at each moment the clock wakes, the reminder changes", () => {
-		const [starts, ends] = trialReminderMoments(END);
-		expect(showTrialReminder(profile, starts - 1)).toBe(false);
-		expect(showTrialReminder(profile, starts)).toBe(true);
-		expect(showTrialReminder(profile, ends - 1)).toBe(true);
-		expect(showTrialReminder(profile, ends)).toBe(false);
 	});
 
 	test("the wait is measured from when it is scheduled, lands just after, and never passes the cap", () => {

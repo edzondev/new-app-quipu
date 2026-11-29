@@ -229,8 +229,7 @@ function Content({
 						<Text className="mt-5 text-[13px] text-muted-foreground">
 							<Text className="font-semibold text-foreground">
 								Plus suma Nuestro espacio, más metas, más bancos en Android y Progreso completo.
-							</Text>{" "}
-							Pruébalo gratis 14 días cuando lo necesites.
+							</Text>
 						</Text>
 						<View className="min-h-6 flex-1" />
 						<View className="gap-2">
