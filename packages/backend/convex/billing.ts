@@ -9,14 +9,27 @@ import {
 	intervalValidator,
 	type Offer,
 	offerValidator,
+	plusSourceValidator,
 	plusStatusValidator,
 	returnUrl,
 	toInterval,
 } from "../shared/billing";
-import { components } from "./_generated/api";
-import { type ActionCtx, action, query } from "./_generated/server";
+import { components, internal } from "./_generated/api";
+import {
+	type ActionCtx,
+	action,
+	internalMutation,
+	internalQuery,
+	query,
+} from "./_generated/server";
 import { siteUrl } from "./auth";
-import { getPlusStatus, getPlusSubscription } from "./model/plus";
+import {
+	activeEntitlements,
+	applyPlayChange,
+	getPlusStatus,
+	syncPolarEntitlement,
+} from "./model/plus";
+import { playChangeValidator } from "./model/revenueCatEvents";
 import { checkAccess, requireUser } from "./model/spaces";
 import { polar, polarCore } from "./polar";
 import { limitBilling } from "./rateLimits";
@@ -96,9 +109,11 @@ export const startCheckout = action({
 	handler: async (ctx, args) => {
 		const user = await requireUser(ctx);
 		await limitBilling(ctx, user._id);
-		if (await getPlusSubscription(ctx, user._id)) {
+		const sources = await ctx.runQuery(internal.billing.activeSources, { userId: user._id });
+		if (sources.includes("polar")) {
 			throw new ConvexError("Ya tienes Plus. Cambia de plan desde el portal.");
 		}
+		if (sources.includes("play")) throw new ConvexError("Ya tienes Plus con Google Play.");
 		const found = findOffer(toOffers(await polar.listProducts(ctx)), args.interval, args.currency);
 		if (!found) throw new ConvexError("Precio por confirmar.");
 		const checkout = await checkoutsCreate(polarCore, {
@@ -127,5 +142,42 @@ export const openPortal = action({
 		});
 		if (!session.ok) throw session.error;
 		return { url: session.value.customerPortalUrl };
+	},
+});
+
+/** The sources that give this person Plus now, for startCheckout (an action reads through a query). */
+export const activeSources = internalQuery({
+	args: { userId: v.string() },
+	returns: v.array(plusSourceValidator),
+	handler: async (ctx, { userId }) =>
+		(await activeEntitlements(ctx, userId)).map((row) => row.source),
+});
+
+/** Rewrites the person's Polar row from the component, after its webhook stored a subscription. */
+export const syncPolar = internalMutation({
+	args: { userId: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { userId }) => {
+		await syncPolarEntitlement(ctx, userId);
+		return null;
+	},
+});
+
+/**
+ * One RevenueCat event, atomically: an id already seen does nothing; otherwise it is kept and
+ * applied to the Play rows. RevenueCat retries and may send events twice or out of order.
+ */
+export const applyRevenueCatEvent = internalMutation({
+	args: { change: playChangeValidator },
+	returns: v.null(),
+	handler: async (ctx, { change }) => {
+		const seen = await ctx.db
+			.query("revenueCatEvents")
+			.withIndex("by_eventId", (q) => q.eq("eventId", change.eventId))
+			.unique();
+		if (seen) return null;
+		await ctx.db.insert("revenueCatEvents", { eventId: change.eventId, receivedAt: Date.now() });
+		await applyPlayChange(ctx, change);
+		return null;
 	},
 });

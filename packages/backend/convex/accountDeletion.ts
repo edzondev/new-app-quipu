@@ -116,6 +116,11 @@ async function purgeBatch(ctx: MutationCtx, user: Leaving) {
 		.withIndex("by_email", (q) => q.eq("email", normalizeEmail(user.email)))
 		.first();
 	if (imported) await ctx.db.delete("migrationImports", imported._id);
+	const entitlements = await ctx.db
+		.query("plusEntitlements")
+		.withIndex("by_userId_source", (q) => q.eq("userId", user._id))
+		.take(2);
+	for (const row of entitlements) await ctx.db.delete("plusEntitlements", row._id);
 	await internalAdapter.deleteUser(user._id);
 	return true;
 }

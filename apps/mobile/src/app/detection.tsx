@@ -383,7 +383,8 @@ export default function DetectionScreen() {
 			setNotifications(canPost);
 			setAccess(isAccessEnabled());
 			const connected = rows.filter((bank) => bank.chosen && bank.installed).length;
-			setPickerOpen(!hasPlus && connected > FREE_BANKS);
+			// Undefined while Convex loads: only a known Gratis asks to choose 2 banks.
+			setPickerOpen(hasPlus === false && connected > FREE_BANKS);
 			setReady(true);
 		});
 		return () => {
@@ -408,7 +409,8 @@ export default function DetectionScreen() {
 		picked ?? banks.filter((bank) => bank.chosen && bank.installed).map((bank) => bank.packageName);
 
 	const keptBanks = kept ?? selected.slice(0, FREE_BANKS);
-	const paused = hasPlus ? [] : selected.filter((packageName) => !keptBanks.includes(packageName));
+	const paused =
+		hasPlus === false ? selected.filter((packageName) => !keptBanks.includes(packageName)) : [];
 	const chosenBanks = banks.filter((bank) => selected.includes(bank.packageName));
 
 	function openSettings() {

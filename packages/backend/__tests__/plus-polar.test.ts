@@ -1,7 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import { NEED_PLUS } from "../shared/billing";
-import { addProduct, DAY, harness, joinedCouple, onboardUser, START, subscribe } from "./couple";
+import {
+	addProduct,
+	DAY,
+	harness,
+	joinedCouple,
+	lapse,
+	onboardUser,
+	START,
+	subscribe,
+} from "./couple";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -42,15 +51,17 @@ test("someone with no subscription has no Plus, even with trial and gift dates l
 	expect(await user.as.query(api.billing.status, {})).toEqual({ kind: "free" });
 });
 
+// By status alone: Polar's webhook moves it when a period ends, so no date is read.
 const states: [string, Parameters<typeof subscribe>[2], boolean][] = [
 	["active", { status: "active" }, true],
 	["trialing", { status: "trialing" }, true],
 	["past_due, the grace period", { status: "past_due" }, true],
 	["active but set to cancel at period end", { cancelAtPeriodEnd: true }, true],
+	["active with its period end already behind", { currentPeriodEnd: past }, true],
 	[
 		"canceled with the paid period still running",
 		{ status: "canceled", currentPeriodEnd: future },
-		true,
+		false,
 	],
 	["canceled and the paid period closed", { status: "canceled", currentPeriodEnd: past }, false],
 	[
@@ -70,11 +81,12 @@ test.each(states)("a subscription %s -> Plus %s", async (_name, over, plus) => {
 	expect(await hasPlus(user)).toBe(plus);
 });
 
-test("a subscription stops giving Plus once its end date passes", async () => {
+test("a subscription keeps Plus past its end date until the webhook revokes it", async () => {
 	const { t, user } = await singleUser();
 	await subscribe(t, user.userId, { endedAt: future });
-	expect(await hasPlus(user)).toBe(true);
 	vi.setSystemTime(NOW + 11 * DAY);
+	expect(await hasPlus(user)).toBe(true);
+	await lapse(t, user.userId);
 	expect(await hasPlus(user)).toBe(false);
 });
 
@@ -271,4 +283,48 @@ test("when nobody has Plus the household is read-only and names whose Plus ended
 	await expect(
 		ana.as.mutation(api.transactions.addIncome, { space: "household", amountCents: 100 }),
 	).rejects.toThrow(READ_ONLY);
+});
+
+test("the migration clears the trial and gift fields and writes the Polar row of who pays; again, nothing changes", async () => {
+	const { t, user } = await singleUser();
+	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
+	// As before this PR: a Polar subscription in the component and no Plus row yet.
+	await subscribe(t, user.userId);
+	await t.run(async (ctx) => {
+		for (const row of await ctx.db.query("plusEntitlements").take(5)) {
+			await ctx.db.delete("plusEntitlements", row._id);
+		}
+	});
+	const old = {
+		trialEndsAt: NOW,
+		giftEndsAt: NOW,
+		trialEndedSeenAt: NOW,
+		trialReminderSeenAt: NOW,
+	};
+	await t.run(async (ctx) => {
+		for (const profile of await ctx.db.query("profiles").take(5)) {
+			await ctx.db.patch("profiles", profile._id, old);
+		}
+	});
+	const snapshot = () =>
+		t.run(async (ctx) => ({
+			profiles: await ctx.db.query("profiles").take(5),
+			plus: await ctx.db.query("plusEntitlements").take(5),
+		}));
+	expect(await hasPlus(user)).toBe(false);
+
+	await t.mutation(internal.migration.clearTrialAndSyncPolar, {});
+	const first = await snapshot();
+	for (const profile of first.profiles) {
+		expect(profile).not.toHaveProperty("trialEndsAt");
+		expect(profile).not.toHaveProperty("giftEndsAt");
+		expect(profile).not.toHaveProperty("trialEndedSeenAt");
+		expect(profile).not.toHaveProperty("trialReminderSeenAt");
+	}
+	expect(await hasPlus(user)).toBe(true);
+	expect(await hasPlus(other)).toBe(false);
+
+	vi.setSystemTime(NOW + DAY);
+	await t.mutation(internal.migration.clearTrialAndSyncPolar, {});
+	expect(await snapshot()).toEqual(first);
 });

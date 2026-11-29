@@ -8,6 +8,8 @@ type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
 export const SAMPLE_CYCLE: Cycle = { cadence: "monthly", cycleStartDay: 15 };
 
 export const SAMPLE_PROFILE: Profile = {
+	// An id only the server makes: the sample needs one of the same type.
+	userId: "sample_user" as Profile["userId"],
 	name: "Edzon",
 	plan: SAMPLE_CYCLE,
 	nextPlan: null,

@@ -222,17 +222,13 @@ test("the household writes while either of the two has Plus", async () => {
 
 test("the server decides at the moment of writing, with no reload", async () => {
 	const { t, ana, luis } = await joinedCouple();
-	// Both cancelled: their paid period runs out 14 days in.
-	const periodEnd = new Date(Date.parse(START) + 14 * DAY).toISOString();
-	for (const person of [ana, luis]) {
-		await subscribe(t, person.userId, { status: "canceled", currentPeriodEnd: periodEnd });
-	}
 	const args = { space: household, amountCents: 100, envelope: "needs" as const };
 	await ana.as.mutation(api.transactions.addExpense, args);
 
-	vi.setSystemTime(new Date(Date.parse(START) + 14 * DAY - 1_000));
+	// Both subscriptions are revoked by the webhook: the next write is refused.
+	await lapse(t, ana.userId);
 	await ana.as.mutation(api.transactions.addExpense, args);
-	vi.setSystemTime(new Date(Date.parse(START) + 14 * DAY + 1_000));
+	await lapse(t, luis.userId);
 	await expect(ana.as.mutation(api.transactions.addExpense, args)).rejects.toThrow(READ_ONLY);
 });
 

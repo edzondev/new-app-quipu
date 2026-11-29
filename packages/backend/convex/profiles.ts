@@ -24,6 +24,8 @@ export const myProfile = query({
 	returns: v.union(
 		v.null(),
 		v.object({
+			// The id RevenueCat logs in with, so its webhook can find the person.
+			userId: v.string(),
 			name: v.string(),
 			plan: v.union(plan, v.null()),
 			nextPlan: v.union(plan, v.null()),
@@ -41,6 +43,7 @@ export const myProfile = query({
 		const profile = await getProfile(ctx, user._id);
 		if (!profile) return null;
 		return {
+			userId: user._id,
 			name: user.name,
 			plan: profile.plan ?? null,
 			nextPlan: profile.nextPlan ?? null,

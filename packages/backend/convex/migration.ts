@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { summarizeClose } from "./model/closeSummary";
 import { MAX_SUMMARY_ROWS } from "./model/cycles";
+import { syncPolarEntitlement } from "./model/plus";
 import { getPersonalSpace } from "./model/spaces";
 
 type Import = Doc<"migrationImports">;
@@ -16,6 +17,7 @@ type ImportedCycle = NonNullable<Import["open"]>;
 const OPENING_NOTE = "Saldo de la app anterior";
 const EXISTING_PAGE = 5;
 const STATUS_CAP = 5000;
+const PROFILES_PAGE = 50;
 
 async function insertCycle(
 	ctx: MutationCtx,
@@ -230,5 +232,43 @@ export const status = internalQuery({
 			claimed: await count("claimed"),
 			conflict: await count("conflict"),
 		};
+	},
+});
+
+/**
+ * For PR 2 of Plus: clears the four trial and gift fields nobody reads, and writes the Polar row
+ * of whoever pays now. Walks every profile, calling itself until done; a second run changes nothing.
+ * The fields leave the schema in the next PR, once no document has them.
+ */
+export const clearTrialAndSyncPolar = internalMutation({
+	args: { cursor: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { cursor }): Promise<null> => {
+		const page = await ctx.db
+			.query("profiles")
+			.withIndex("by_userId")
+			.paginate({ numItems: PROFILES_PAGE, cursor: cursor ?? null });
+		for (const profile of page.page) {
+			const { trialEndsAt, giftEndsAt, trialEndedSeenAt, trialReminderSeenAt } = profile;
+			if (
+				[trialEndsAt, giftEndsAt, trialEndedSeenAt, trialReminderSeenAt].some(
+					(at) => at !== undefined,
+				)
+			) {
+				await ctx.db.patch("profiles", profile._id, {
+					trialEndsAt: undefined,
+					giftEndsAt: undefined,
+					trialEndedSeenAt: undefined,
+					trialReminderSeenAt: undefined,
+				});
+			}
+			await syncPolarEntitlement(ctx, profile.userId);
+		}
+		if (!page.isDone) {
+			await ctx.scheduler.runAfter(0, internal.migration.clearTrialAndSyncPolar, {
+				cursor: page.continueCursor,
+			});
+		}
+		return null;
 	},
 });

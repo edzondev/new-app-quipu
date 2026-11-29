@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { EVENT_TYPES } from "../shared/activity";
+import { intervalValidator, plusSourceValidator } from "../shared/billing";
 
 export const plan = v.object({
 	cadence: v.union(v.literal("monthly"), v.literal("biweekly"), v.literal("weekly")),
@@ -169,6 +170,28 @@ export default defineSchema({
 		// The person asked to delete the account: everything goes at this time (ms) unless they cancel first.
 		deletionRunsAt: v.optional(v.number()),
 	}).index("by_userId", ["userId"]),
+
+	// Who has Plus, one row per person and source, written only by that source's webhook.
+	// Plus = any active row; the rest is only shown, never used to decide.
+	plusEntitlements: defineTable({
+		userId: v.string(),
+		source: plusSourceValidator,
+		active: v.boolean(),
+		willRenew: v.boolean(),
+		billingIssue: v.boolean(),
+		productId: v.union(v.string(), v.null()),
+		periodEndsAt: v.union(v.number(), v.null()),
+		interval: v.union(intervalValidator, v.null()),
+		amountCents: v.union(v.number(), v.null()),
+		// The time of the last event applied: an older one that arrives later is skipped.
+		lastEventAt: v.number(),
+	}).index("by_userId_source", ["userId", "source"]),
+
+	// RevenueCat event ids already received: it retries and may send one twice.
+	revenueCatEvents: defineTable({
+		eventId: v.string(),
+		receivedAt: v.number(),
+	}).index("by_eventId", ["eventId"]),
 
 	spaces: defineTable({
 		kind: spaceKind,

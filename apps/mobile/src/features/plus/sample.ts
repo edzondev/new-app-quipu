@@ -1,31 +1,24 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 
-type Offers = FunctionReturnType<typeof api.billing.offer>;
-
-export const SAMPLE_OFFERS: Offers = [
-	{
-		productId: "sample_year",
-		interval: "year",
-		prices: [{ currency: "pen", amountCents: 8_990 }],
-	},
-	{
-		productId: "sample_month",
-		interval: "month",
-		prices: [{ currency: "pen", amountCents: 1_290 }],
-	},
-];
-
 const SAMPLE_STATUSES = {
 	free: { kind: "free" },
 	paid: {
 		kind: "paid",
+		source: "play",
+		sku: "sample_plus",
 		interval: "year",
 		amountCents: 8_990,
 		renewsAt: Date.UTC(2027, 10, 10, 15),
 	},
-	ending: { kind: "ending", interval: "year", endsAt: Date.UTC(2026, 11, 10, 15) },
-	pastDue: { kind: "pastDue", interval: "year" },
+	ending: {
+		kind: "ending",
+		source: "play",
+		sku: "sample_plus",
+		interval: "year",
+		endsAt: Date.UTC(2026, 11, 10, 15),
+	},
+	pastDue: { kind: "pastDue", source: "play", sku: "sample_plus", interval: "year" },
 	household: { kind: "household", payerName: "Ana" },
 	lapsed: { kind: "lapsed", payerIsMe: true },
 	lapsedPartner: { kind: "lapsed", payerIsMe: false },
