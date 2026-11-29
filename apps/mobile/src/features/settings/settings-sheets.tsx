@@ -1,15 +1,25 @@
-import { NAME_MAX_LENGTH } from "@quipu/backend/shared/budget";
-import { type Cadence, type CycleStartDay, parseStartDay } from "@quipu/backend/shared/plan";
+import type { api } from "@quipu/backend/convex/_generated/api";
+import { formatCents, NAME_MAX_LENGTH } from "@quipu/backend/shared/budget";
+import {
+	type Cadence,
+	type CycleStartDay,
+	isValidSplit,
+	parseStartDay,
+	type Split,
+} from "@quipu/backend/shared/plan";
+import { getSplitPreview } from "@quipu/backend/shared/preview";
 import {
 	DEFAULT_START_DAY,
 	describeCycleChange,
 	getStartDayLabel,
 } from "@quipu/backend/shared/start-day";
+import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
+import { FieldError } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { SheetHeader } from "@/components/ui/sheet-header";
 import { TextField } from "@/components/ui/text-field";
@@ -22,6 +32,7 @@ import {
 } from "@/features/cycle/cycle-days";
 import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
+import { SplitFields } from "@/features/cycle/split-fields";
 import { DEFAULT_SPACE_NAME } from "@/features/household/invite";
 import { SUBSCRIPTIONS_URL } from "./links";
 
@@ -41,20 +52,30 @@ function CadenceChips({
 	);
 }
 
+function isSameCycle(a: Cycle, b: Cycle) {
+	return a.cadence === b.cadence && a.cycleStartDay === b.cycleStartDay;
+}
+
+type CycleProps = {
+	/** The cycle that applies now. */
+	cycle: Cycle;
+	/** A change saved for the next cycle, if there is one: the form starts from it. */
+	nextCycle: Cycle | null;
+	currentEndDate: string;
+	onSave: (cycle: Cycle) => void;
+};
+
 // The sheet unmounts its content when it closes: each opening starts from the saved cycle.
 function CycleForm({
 	cycle,
+	nextCycle,
 	currentEndDate,
 	onSave,
 	onClose,
-}: {
-	cycle: Cycle;
-	currentEndDate: string;
-	onSave: (cycle: Cycle) => void;
-	onClose: () => void;
-}) {
-	const [cadence, setCadence] = useState(cycle.cadence);
-	const [day, setDay] = useState<CycleStartDay>(cycle.cycleStartDay);
+}: CycleProps & { onClose: () => void }) {
+	const start = nextCycle ?? cycle;
+	const [cadence, setCadence] = useState(start.cadence);
+	const [day, setDay] = useState<CycleStartDay>(start.cycleStartDay);
 	const [picking, setPicking] = useState(false);
 
 	if (picking) {
@@ -71,7 +92,7 @@ function CycleForm({
 	}
 
 	const next = { cadence, cycleStartDay: day };
-	const unchanged = cadence === cycle.cadence && day === cycle.cycleStartDay;
+	const unchanged = isSameCycle(next, start);
 
 	return (
 		<View>
@@ -96,9 +117,12 @@ function CycleForm({
 					onPress={() => setPicking(true)}
 				/>
 			</View>
-			<View className="mt-3.5">
-				<Notice>{describeCycleChange(next, currentEndDate)}</Notice>
-			</View>
+			{/* Going back to the cycle that applies now clears the pending change: nothing to explain. */}
+			{isSameCycle(next, cycle) ? null : (
+				<View className="mt-3.5">
+					<Notice>{describeCycleChange(next, currentEndDate)}</Notice>
+				</View>
+			)}
 			<View className="mt-[18px] mb-2">
 				<Button
 					label="Guardar"
@@ -116,24 +140,77 @@ function CycleForm({
 export function CycleSheet({
 	isPresented,
 	onDismiss,
-	cycle,
-	currentEndDate,
-	onSave,
-}: {
-	isPresented: boolean;
-	onDismiss: () => void;
-	cycle: Cycle;
-	currentEndDate: string;
-	onSave: (cycle: Cycle) => void;
-}) {
+	...form
+}: CycleProps & { isPresented: boolean; onDismiss: () => void }) {
 	return (
 		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<CycleForm
-				cycle={cycle}
-				currentEndDate={currentEndDate}
-				onSave={onSave}
-				onClose={onDismiss}
-			/>
+			<CycleForm {...form} onClose={onDismiss} />
+		</BottomSheet>
+	);
+}
+
+type Home = FunctionReturnType<typeof api.balances.getHome>;
+
+type SplitProps = {
+	home: Home;
+	/** Nuestro espacio speaks to both: «les queda». */
+	space: "personal" | "household";
+	onSave: (split: Split) => void;
+};
+
+// The sheet unmounts its content when it closes: each opening starts from the saved split.
+function SplitForm({ home, space, onSave, onClose }: SplitProps & { onClose: () => void }) {
+	const [split, setSplit] = useState<Split>(home.split);
+	// The same function the server runs, so what is promised here is what Inicio shows after saving.
+	const preview = isValidSplit(split)
+		? getSplitPreview({
+				envelopes: home,
+				reserved: home.reserved,
+				split,
+				spentTodayCents: home.spentTodayCents,
+				daysLeft: home.daysLeft,
+			})
+		: null;
+
+	return (
+		<View>
+			<SheetHeader title="Editar reparto" />
+			<SplitFields split={split} amounts={preview?.envelopes ?? home} onChange={setSplit} />
+			{preview ? (
+				<Text className="mt-4 text-sm text-foreground">
+					Con este reparto, {space === "household" ? "les" : "te"} queda hoy{" "}
+					<Text className="font-mono font-semibold">S/ {formatCents(preview.leftCents)}</Text>.
+				</Text>
+			) : (
+				<View className="mt-2.5">
+					<FieldError>Los tres sobres tienen que sumar 100%.</FieldError>
+				</View>
+			)}
+			<Text className="mt-2 text-[13px] text-muted-foreground">
+				Aplica desde hoy. Lo ya gastado no cambia.
+			</Text>
+			<View className="mt-[18px] mb-2">
+				<Button
+					label="Guardar reparto"
+					disabled={!preview}
+					onPress={() => {
+						onSave(split);
+						onClose();
+					}}
+				/>
+			</View>
+		</View>
+	);
+}
+
+export function SplitSheet({
+	isPresented,
+	onDismiss,
+	...form
+}: SplitProps & { isPresented: boolean; onDismiss: () => void }) {
+	return (
+		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
+			<SplitForm {...form} onClose={onDismiss} />
 		</BottomSheet>
 	);
 }

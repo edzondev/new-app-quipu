@@ -1,26 +1,3 @@
-import type { api } from "@quipu/backend/convex/_generated/api";
-import type { FunctionReturnType } from "convex/server";
-import type { Cycle } from "@/features/cycle/cycle-days";
-
-type Profile = NonNullable<FunctionReturnType<typeof api.profiles.myProfile>>;
-
-export const SAMPLE_CYCLE: Cycle = { cadence: "monthly", cycleStartDay: 15 };
-
-export const SAMPLE_PROFILE: Profile = {
-	// An id only the server makes: the sample needs one of the same type.
-	userId: "sample_user" as Profile["userId"],
-	name: "Edzon",
-	plan: SAMPLE_CYCLE,
-	nextPlan: null,
-	hasHousehold: true,
-	hasPlus: false,
-	plusHistory: "none",
-	welcomeSeen: false,
-	deletionRunsAt: null,
-};
-
-export const SAMPLE_EMAIL = "edzon@correo.pe";
-
 export type Device = { id: string; name: string; detail: string };
 
 export const SAMPLE_PASSKEYS: Device[] = [

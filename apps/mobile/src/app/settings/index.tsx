@@ -7,8 +7,9 @@ import {
 	type PlusHistory,
 	type PlusStatus,
 } from "@quipu/backend/shared/billing";
-import { formatDay, getLimaDate } from "@quipu/backend/shared/dates";
+import { addDays, formatDay, getLimaDate } from "@quipu/backend/shared/dates";
 import { runsAtFor } from "@quipu/backend/shared/deletion";
+import type { Plan } from "@quipu/backend/shared/plan";
 import { queryOptions, useMutation, useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { router, useFocusEffect } from "expo-router";
@@ -24,6 +25,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { SectionLabel } from "@/components/ui/section-label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { type Cycle, cycleRowValue, splitRowValue } from "@/features/cycle/cycle-days";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
@@ -32,15 +34,18 @@ import {
 	askPostNotifications,
 	canPostNotifications,
 } from "@/features/detection/notification-permission";
-import { SAMPLE_HOME, SAMPLE_TODAY } from "@/features/home/sample";
 import { useSendInvite } from "@/features/household/empty-household";
 import { DEFAULT_SPACE_NAME, limaDay } from "@/features/household/invite";
-import { SAMPLE_STATUS } from "@/features/plus/sample";
 import { ConfirmSheet } from "@/features/settings/confirm-sheet";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
-import { SAMPLE_CYCLE, SAMPLE_EMAIL, SAMPLE_PROFILE } from "@/features/settings/sample";
-import { CycleSheet, DeleteSheet, SpaceNameSheet } from "@/features/settings/settings-sheets";
+import {
+	CycleSheet,
+	DeleteSheet,
+	SpaceNameSheet,
+	SplitSheet,
+} from "@/features/settings/settings-sheets";
 import { signOut } from "@/features/settings/sign-out";
+import { authClient } from "@/lib/auth-client";
 import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
 import { useThemeColor } from "@/lib/use-theme-color";
@@ -62,6 +67,7 @@ function Appearance() {
 			options={["Sistema", "Claro", "Oscuro"]}
 			selectedIndex={selected}
 			onChange={(index) => Uniwind.setTheme(MODES[index])}
+			optionTestIDs={[undefined, "settings-appearance-light", "settings-appearance-dark"]}
 		/>
 	);
 }
@@ -184,34 +190,95 @@ function ReminderRow() {
 }
 
 type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
+type CycleSheetKind = "cycle" | "split";
 
 /** Ciclo and Reparto read the open cycle of the space, so they wait for it; the rest of the group does not. */
-function SpaceCycleRows({ household }: { household: Household }) {
+function CycleRows({
+	space,
+	cycle,
+	nextCycle,
+	locked,
+}: {
+	space: "personal" | "household";
+	/** The cycle that applies now: the personal plan, or the household cycle. */
+	cycle: Plan;
+	/** Personal only: the change saved for the next cycle. */
+	nextCycle: Plan | null;
+	/** Nuestro espacio without Plus is read-only: the rows open the paywall. */
+	locked: boolean;
+}) {
 	const today = useLimaDate();
-	useEnsureOpen("household", today);
+	useEnsureOpen(space, today);
 	const [{ data: home }] = useSuspenseQueries({
-		queries: [queryOptions(convexQuery(api.balances.getHome, { space: "household", today }))],
+		queries: [queryOptions(convexQuery(api.balances.getHome, { space, today }))],
 	});
-	const [open, setOpen] = useState(false);
-	const update = useMutation({ mutationFn: useConvexMutation(api.household.updateCycle) });
+	const [sheet, setSheet] = useState<CycleSheetKind | null>(null);
+	const updatePlan = useConvexMutation(api.settings.updatePlan);
+	const updateCycle = useConvexMutation(api.household.updateCycle);
+	const saveCycle = useMutation({
+		mutationFn: (next: Cycle) =>
+			space === "household"
+				? updateCycle(next)
+				: // The pay amount is edited apart (Sueldo): a cycle change keeps it.
+					updatePlan({ ...next, incomeCents: (nextCycle ?? cycle).incomeCents }),
+	});
+	const saveSplit = useMutation({ mutationFn: useConvexMutation(api.settings.updateSplit) });
+	const error = saveCycle.error ?? saveSplit.error;
+	const personal = space === "personal";
+	const edit = (kind: CycleSheetKind) =>
+		locked ? router.push("/plus?feature=space") : setSheet(kind);
+	const close = () => setSheet(null);
 
 	return (
 		<>
 			<ListRow
 				label="Ciclo"
-				value={cycleRowValue(household.cycle)}
-				onPress={() => (household.plus.active ? setOpen(true) : router.push("/plus?feature=space"))}
+				value={cycleRowValue(cycle)}
+				sub={
+					nextCycle
+						? `Desde el ${formatDay(addDays(home.endDate, 1))}: ${cycleRowValue(nextCycle)}.`
+						: undefined
+				}
+				onPress={() => edit("cycle")}
+				testID={personal ? "settings-cycle" : undefined}
 			/>
-			<ListRow label="Reparto" value={splitRowValue(home.split)} />
-			<FieldError>{update.error ? readError(update.error) : null}</FieldError>
+			<ListRow
+				label="Reparto"
+				value={splitRowValue(home.split)}
+				onPress={() => edit("split")}
+				testID={personal ? "settings-split" : undefined}
+			/>
+			<FieldError>{error ? readError(error) : null}</FieldError>
 			<CycleSheet
-				isPresented={open}
-				onDismiss={() => setOpen(false)}
-				cycle={household.cycle}
+				isPresented={sheet === "cycle"}
+				onDismiss={close}
+				cycle={cycle}
+				nextCycle={nextCycle}
 				currentEndDate={home.endDate}
-				onSave={(cycle) => update.mutate(cycle)}
+				onSave={(next) => saveCycle.mutate(next)}
+			/>
+			<SplitSheet
+				isPresented={sheet === "split"}
+				onDismiss={close}
+				home={home}
+				space={space}
+				onSave={(split) => saveSplit.mutate({ space, split })}
 			/>
 		</>
+	);
+}
+
+function PlanRow({ today }: { today: string }) {
+	const [{ data: status }] = useSuspenseQueries({
+		queries: [queryOptions(convexQuery(api.billing.status, {}))],
+	});
+
+	return (
+		<ListRow
+			label="Tu plan"
+			value={status ? planRowLine(status, today) : undefined}
+			onPress={() => router.push("/plan")}
+		/>
 	);
 }
 
@@ -289,7 +356,12 @@ function SpaceGroup({ household }: { household: Household }) {
 					</>
 				}
 			>
-				<SpaceCycleRows household={household} />
+				<CycleRows
+					space="household"
+					cycle={household.cycle}
+					nextCycle={null}
+					locked={!household.plus.active}
+				/>
 			</LoadBoundary>
 			<Text className="mt-3 text-[13px] text-muted-foreground">
 				Los dos pueden cambiar el nombre, el ciclo y el reparto del espacio.
@@ -363,7 +435,7 @@ function deletionLines({
 	return { lines, stillPaying: isOwnPurchase(status) };
 }
 
-type Sheet = "cycle" | "signOut" | "delete";
+type Sheet = "signOut" | "delete";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -378,23 +450,25 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 export default function SettingsScreen() {
 	const insets = useSafeAreaInsets();
+	const today = useLimaDate();
 	const [sheet, setSheet] = useState<Sheet | null>(null);
-	const [cycle, setCycle] = useState<Cycle>(SAMPLE_CYCLE);
+	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
 	const { data: household } = useQuery(convexQuery(api.household.get, {}));
+	const { data: status } = useQuery(convexQuery(api.billing.status, {}));
+	const email = authClient.useSession().data?.user.email ?? "";
+	const name = profile?.name ?? "";
 	const muted = useThemeColor("--color-muted-foreground");
 	const external = <ArrowUpRightSquare size={18} color={muted} />;
-	const status = SAMPLE_STATUS;
 	const close = () => setSheet(null);
 	function leave() {
 		close();
 		void signOut();
 	}
-	const { lines, stillPaying } = deletionLines({
-		space: household ?? null,
-		plusHistory: SAMPLE_PROFILE.plusHistory,
-		status,
-		today: SAMPLE_TODAY,
-	});
+	// A warning before deleting the account: it waits for the real plan instead of assuming one.
+	const deletion =
+		profile && status
+			? deletionLines({ space: household ?? null, plusHistory: profile.plusHistory, status, today })
+			: null;
 
 	return (
 		<View className="flex-1 bg-background">
@@ -405,13 +479,13 @@ export default function SettingsScreen() {
 				<ScreenHeader title="Ajustes" />
 
 				<View className="mt-2 flex-row items-center gap-3.5">
-					<Avatar name={SAMPLE_PROFILE.name} large />
+					<Avatar name={name} large />
 					<View className="min-w-0 flex-1">
 						<Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
-							{SAMPLE_PROFILE.name}
+							{name}
 						</Text>
 						<Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
-							{SAMPLE_EMAIL}
+							{email}
 						</Text>
 					</View>
 				</View>
@@ -423,33 +497,43 @@ export default function SettingsScreen() {
 					<Appearance />
 				</View>
 
-				<Group title="Tu ciclo">
-					<ListRow label="Ciclo" value={cycleRowValue(cycle)} onPress={() => setSheet("cycle")} />
-					<ListRow label="Reparto" value={splitRowValue(SAMPLE_HOME.split)} />
-				</Group>
+				{profile?.plan ? (
+					<Group title="Tu ciclo">
+						<LoadBoundary
+							message="No pudimos cargar tu ciclo."
+							fallback={
+								<>
+									<ListRow label="Ciclo" value={cycleRowValue(profile.plan)} />
+									<ListRow label="Reparto" />
+								</>
+							}
+						>
+							<CycleRows
+								space="personal"
+								cycle={profile.plan}
+								nextCycle={profile.nextPlan}
+								locked={false}
+							/>
+						</LoadBoundary>
+					</Group>
+				) : null}
 
 				{household ? <SpaceGroup household={household} /> : null}
 
-				<Group title="Celular">
-					{Platform.OS === "android" ? (
-						<>
-							<DetectionRow onOpen={() => router.push("/detection")} />
-							<ReminderRow />
-						</>
-					) : null}
-					<ListRow
-						label="Seguridad"
-						value="Huella o rostro y sesiones"
-						onPress={() => router.push("/settings/security")}
-					/>
-				</Group>
+				{Platform.OS === "android" ? (
+					<Group title="Celular">
+						<DetectionRow onOpen={() => router.push("/detection")} />
+						<ReminderRow />
+					</Group>
+				) : null}
 
 				<Group title="Suscripción">
-					<ListRow
-						label="Tu plan"
-						value={planRowLine(status, SAMPLE_TODAY)}
-						onPress={() => router.push("/plan")}
-					/>
+					<LoadBoundary
+						message="No pudimos cargar tu plan."
+						fallback={<ListRow label="Tu plan" right={<Skeleton className="h-4 w-32" />} />}
+					>
+						<PlanRow today={today} />
+					</LoadBoundary>
 				</Group>
 
 				<Group title="Sesión">
@@ -478,13 +562,6 @@ export default function SettingsScreen() {
 				</View>
 			</ScrollView>
 
-			<CycleSheet
-				isPresented={sheet === "cycle"}
-				onDismiss={close}
-				cycle={cycle}
-				currentEndDate={SAMPLE_HOME.endDate}
-				onSave={setCycle}
-			/>
 			<ConfirmSheet
 				isPresented={sheet === "signOut"}
 				onDismiss={close}
@@ -494,15 +571,16 @@ export default function SettingsScreen() {
 				confirmLabel="Cerrar sesión"
 				onConfirm={leave}
 			/>
-			<DeleteSheet
-				isPresented={sheet === "delete"}
-				onDismiss={close}
-				email={SAMPLE_EMAIL}
-				date={deletionDate(SAMPLE_TODAY)}
-				lines={lines}
-				stillPaying={stillPaying}
-				onConfirm={leave}
-			/>
+			{deletion ? (
+				<DeleteSheet
+					isPresented={sheet === "delete"}
+					onDismiss={close}
+					email={email}
+					date={deletionDate(today)}
+					{...deletion}
+					onConfirm={leave}
+				/>
+			) : null}
 		</View>
 	);
 }
