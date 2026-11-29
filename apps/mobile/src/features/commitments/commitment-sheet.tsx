@@ -64,9 +64,11 @@ export function RemoveConfirm({
 					variant="warning"
 					loading={actions.pending}
 					onPress={() => void remove()}
+					testID="commitment-delete-confirm"
 				/>
 				<Button
 					label="Mantener compromiso"
+					testID="commitment-delete-keep"
 					variant="secondary"
 					disabled={actions.pending}
 					onPress={onCancel}

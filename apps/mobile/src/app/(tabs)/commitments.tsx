@@ -324,7 +324,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 						<Pressable
 							accessibilityRole="button"
 							accessibilityState={{ expanded: paidBeforeOpen }}
-						testID="commitments-paid-toggle"
+							testID="commitments-paid-toggle"
 							onPress={() => setPaidBeforeOpen(!paidBeforeOpen)}
 							className="min-h-11 flex-row items-center justify-between gap-2.5 active:opacity-60"
 						>

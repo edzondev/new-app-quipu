@@ -202,6 +202,7 @@ function CommitmentForm({
 					loading={actions.pending}
 					disabled={item !== null && !changed}
 					onPress={() => void save()}
+					testID="commitment-save"
 				/>
 			}
 		>
@@ -220,6 +221,7 @@ function CommitmentForm({
 					placeholder="ej. Luz del Sur"
 					maxLength={NAME_MAX_LENGTH}
 					accessibilityLabel="Nombre"
+					testID="commitment-name"
 				/>
 				<FieldError>{errors.name}</FieldError>
 			</Field>
@@ -227,6 +229,7 @@ function CommitmentForm({
 			<View className="mt-2">
 				<MoneyField
 					label="Monto"
+					testID="commitment-amount"
 					value={draft.amount}
 					onChange={(amount) => change({ amount })}
 					invalid={Boolean(errors.amount)}
@@ -241,6 +244,8 @@ function CommitmentForm({
 							options={RULE_LABELS}
 							selectedIndex={RULE_KINDS.indexOf(draft.ruleKind)}
 							onChange={(index) => change({ ruleKind: RULE_KINDS[index], ruleAmount: "" })}
+							testID="commitment-due-kind"
+							optionTestIDs={RULE_KINDS.map((kind) => `commitment-due-kind-${kind}`)}
 						/>
 					</View>
 					{amountKind ? (
@@ -252,6 +257,7 @@ function CommitmentForm({
 							}
 							accessibilityLabel={`${AMOUNT_TITLES[amountKind]}. Cambiar`}
 							onPress={() => open(amountKind)}
+							testID="commitment-due-day"
 						/>
 					) : null}
 					{monthLine ? (
@@ -283,7 +289,13 @@ function CommitmentForm({
 
 			<FieldError>{actions.error}</FieldError>
 
-			{item ? <WarningTextButton label="Borrar compromiso" onPress={() => open("remove")} /> : null}
+			{item ? (
+				<WarningTextButton
+					label="Borrar compromiso"
+					testID="commitment-delete"
+					onPress={() => open("remove")}
+				/>
+			) : null}
 
 			<BottomSheet isPresented={picking === "day"} onDismiss={close}>
 				{picking === "day" ? (
