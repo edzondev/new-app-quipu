@@ -1,4 +1,5 @@
-import type { api } from "@quipu/backend/convex/_generated/api";
+import { convexQuery } from "@convex-dev/react-query";
+import { api } from "@quipu/backend/convex/_generated/api";
 import {
 	AMOUNT_KEYS,
 	type Envelope,
@@ -6,15 +7,20 @@ import {
 	wholeSoles,
 } from "@quipu/backend/shared/budget";
 import { formatPastDay } from "@quipu/backend/shared/dates";
+import { queryOptions, useSuspenseQueries } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
-import { SAMPLE_TODAY } from "@/features/home/sample";
+import { LoadBoundary } from "@/components/ui/load-boundary";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
+import { useLimaDate } from "@/features/cycle/use-lima-date";
+import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
-import { SAMPLE_CYCLES, SAMPLE_STREAK } from "@/features/progress/sample";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { enter, exit, layout } from "@/lib/motion";
 
@@ -38,7 +44,9 @@ function leftText(cents: number) {
 		: { text: `Sobró S/ ${wholeSoles(cents)}`, over: false };
 }
 
-type Cycle = FunctionReturnType<typeof api.progress.list>["cycles"][number];
+type Space = "personal" | "household";
+type Page = FunctionReturnType<typeof api.progress.list>;
+type Cycle = Page["cycles"][number];
 
 const MARGIN_TEXT = {
 	default: "text-foreground",
@@ -48,7 +56,7 @@ const MARGIN_TEXT = {
 
 const SPENDABLE = ["needs", "wants"] as const;
 
-function Summary({ cycle, icon }: { cycle: Cycle; icon: ReactNode }) {
+function Summary({ cycle, today, icon }: { cycle: Cycle; today: string; icon: ReactNode }) {
 	const margin = marginText(cycle.marginCents);
 
 	return (
@@ -61,7 +69,7 @@ function Summary({ cycle, icon }: { cycle: Cycle; icon: ReactNode }) {
 					className="min-w-0 flex-1 text-[15px] font-semibold text-foreground"
 					numberOfLines={1}
 				>
-					{cycleTitle(cycle.startDate, cycle.endDate, SAMPLE_TODAY)}
+					{cycleTitle(cycle.startDate, cycle.endDate, today)}
 				</Text>
 			</View>
 			<Text className={`shrink-0 text-sm ${MARGIN_TEXT[margin.tone]}`}>{margin.text}</Text>
@@ -103,14 +111,22 @@ function Line({
 	);
 }
 
-function CycleRow({ cycle, defaultOpen }: { cycle: Cycle; defaultOpen: boolean }) {
+function CycleRow({
+	cycle,
+	today,
+	defaultOpen,
+}: {
+	cycle: Cycle;
+	today: string;
+	defaultOpen: boolean;
+}) {
 	const [open, setOpen] = useState(defaultOpen);
 	const { detail } = cycle;
 
 	if (detail.kind === "unavailable") {
 		return (
 			<Animated.View layout={layout} className="border-b border-border">
-				<Summary cycle={cycle} icon={null} />
+				<Summary cycle={cycle} today={today} icon={null} />
 				<Text className="pb-3 pl-5 text-[13px] text-muted-foreground">
 					Detalle no disponible para este ciclo
 				</Text>
@@ -126,7 +142,7 @@ function CycleRow({ cycle, defaultOpen }: { cycle: Cycle; defaultOpen: boolean }
 				onPress={() => setOpen(!open)}
 				className="active:opacity-60"
 			>
-				<Summary cycle={cycle} icon={<ExpandChevron open={open} />} />
+				<Summary cycle={cycle} today={today} icon={<ExpandChevron open={open} />} />
 			</Pressable>
 			{open ? (
 				<Animated.View entering={enter} exiting={exit} className="pb-3 pl-5">
@@ -161,9 +177,7 @@ function Title() {
 	return <Text className="text-3xl font-semibold text-foreground">Progreso</Text>;
 }
 
-function Streak() {
-	const { streak, exact } = SAMPLE_STREAK;
-
+function Streak({ streak, exact }: { streak: number; exact: boolean }) {
 	if (streak === 0) {
 		return (
 			<Text className="mt-3.5 text-[13px] text-muted-foreground">
@@ -186,52 +200,155 @@ function Streak() {
 	);
 }
 
-export default function ProgressScreen() {
-	const insets = useSafeAreaInsets();
-	const paddingTop = insets.top + 22;
-	const { cycles } = SAMPLE_CYCLES;
+function RowsSkeleton() {
+	return (
+		<View accessibilityLabel="Cargando" accessibilityState={{ busy: true }} className="gap-3 pt-6">
+			<Skeleton className="h-11" />
+			<Skeleton className="h-11" />
+			<Skeleton className="h-11" />
+		</View>
+	);
+}
 
-	if (cycles.length === 0) {
-		return (
-			<View
-				className="flex-1 bg-background px-6"
-				style={{ paddingTop, paddingBottom: insets.bottom + TAB_BAR_SPACE }}
-			>
-				<Title />
-				<View className="flex-1 justify-center">
+function EmptyHistory({ hidden }: { hidden: number }) {
+	return (
+		<View testID="progress-empty" className="flex-1 justify-center">
+			{hidden > 0 ? (
+				<Text className="text-[26px] leading-tight font-semibold text-foreground">
+					Aún no hay ciclos con actividad para mostrar
+				</Text>
+			) : (
+				<>
 					<Text className="text-[26px] leading-tight font-semibold text-foreground">
 						Aún no cierras un ciclo.
 					</Text>
 					<Text className="mt-2.5 text-sm text-muted-foreground">Tu historial aparecerá aquí.</Text>
-				</View>
-			</View>
+				</>
+			)}
+		</View>
+	);
+}
+
+const LOAD_ERROR = "No pudimos cargar tu progreso.";
+
+// An empty page with more behind it is skipped on its own, at most this many in a row.
+const MAX_EMPTY_SKIPS = 3;
+
+type PageProps = { space: Space; today: string; first: boolean; skips: number };
+
+/** A page of closed cycles after the first one, read from the `before` cursor. The first page comes with the streak, in one wait. */
+function OlderPage({ before, ...props }: PageProps & { before: string }) {
+	const [{ data: page }] = useSuspenseQueries({
+		queries: [queryOptions(convexQuery(api.progress.list, { space: props.space, before }))],
+	});
+	return <CyclesPage page={page} {...props} />;
+}
+
+/**
+ * One page of closed cycles; «Ver ciclos anteriores» mounts the next one from the `next` cursor.
+ * `first`: nothing is listed above this page, so it carries the heading and the empty state.
+ */
+function CyclesPage({ page, space, today, first, skips }: PageProps & { page: Page }) {
+	const [showNext, setShowNext] = useState(false);
+	const { cycles, hidden, next } = page;
+
+	if (cycles.length === 0 && next !== null && skips < MAX_EMPTY_SKIPS) {
+		return <OlderPage space={space} today={today} before={next} first={first} skips={skips + 1} />;
+	}
+	if (cycles.length === 0 && next === null) {
+		return first ? (
+			<EmptyHistory hidden={hidden} />
+		) : (
+			<Text className="mt-4 text-[13px] text-muted-foreground">
+				No hay más ciclos con actividad.
+			</Text>
 		);
 	}
 
-	const openId = cycles.find(({ detail }) => detail.kind === "ok")?.id;
+	const openId = first ? cycles.find(({ detail }) => detail.kind === "ok")?.id : undefined;
+	const rows = (
+		<>
+			{/* The cycle open by default is there from the start: only opening and closing animate. */}
+			<LayoutAnimationConfig skipEntering>
+				{cycles.map((cycle) => (
+					<CycleRow key={cycle.id} cycle={cycle} today={today} defaultOpen={cycle.id === openId} />
+				))}
+			</LayoutAnimationConfig>
+			{next === null ? null : showNext ? (
+				<LoadBoundary message={LOAD_ERROR} fallback={<RowsSkeleton />}>
+					<OlderPage space={space} today={today} before={next} first={false} skips={0} />
+				</LoadBoundary>
+			) : (
+				<View className="mt-4">
+					<Button
+						label="Ver ciclos anteriores"
+						variant="secondary"
+						onPress={() => setShowNext(true)}
+					/>
+				</View>
+			)}
+		</>
+	);
+	if (!first) return rows;
 
 	return (
-		<ScrollView
-			className="flex-1 bg-background"
-			contentContainerClassName="px-6"
-			contentContainerStyle={{ paddingTop, paddingBottom: insets.bottom + TAB_BAR_SPACE }}
-		>
-			<Title />
-			{SAMPLE_STREAK.hasActive ? <Streak /> : null}
-			{cycles[0].marginCents > 0 ? (
+		<>
+			{cycles.length > 0 && cycles[0].marginCents > 0 ? (
 				<Text className="mt-2.5 text-[13px] text-muted-foreground">
 					Lo que sobró ya está en tus sobres de este ciclo.
 				</Text>
 			) : null}
-			<Text className="mt-[22px] text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
-				Ciclos
-			</Text>
-			{/* The cycle open by default is there from the start: only opening and closing animate. */}
-			<LayoutAnimationConfig skipEntering>
-				{cycles.map((cycle) => (
-					<CycleRow key={cycle.id} cycle={cycle} defaultOpen={cycle.id === openId} />
-				))}
-			</LayoutAnimationConfig>
+			<View testID="progress-history">
+				<Text className="mt-[22px] text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
+					Ciclos
+				</Text>
+				{rows}
+			</View>
+		</>
+	);
+}
+
+/** Progreso's data. Today's cycle is opened first, so a cycle that just ended is already in the list. */
+function ProgressBody({ space, today }: { space: Space; today: string }) {
+	useEnsureOpen(space, today);
+	const [{ data: streak }, { data: page }] = useSuspenseQueries({
+		queries: [
+			queryOptions(convexQuery(api.progress.streak, { space })),
+			queryOptions(convexQuery(api.progress.list, { space })),
+		],
+	});
+
+	return (
+		<>
+			{streak.hasActive ? (
+				<View testID="progress-streak">
+					<Streak streak={streak.streak} exact={streak.exact} />
+				</View>
+			) : null}
+			<CyclesPage page={page} space={space} today={today} first skips={0} />
+		</>
+	);
+}
+
+export default function ProgressScreen() {
+	const insets = useSafeAreaInsets();
+	const { space } = useSpace();
+	const today = useLimaDate();
+
+	return (
+		<ScrollView
+			className="flex-1 bg-background"
+			contentContainerClassName="grow px-6"
+			contentContainerStyle={{
+				paddingTop: insets.top + 22,
+				paddingBottom: insets.bottom + TAB_BAR_SPACE,
+			}}
+		>
+			<Title />
+			{/* key: another space starts again from its first page. */}
+			<LoadBoundary key={space} message={LOAD_ERROR} fallback={<RowsSkeleton />}>
+				<ProgressBody space={space} today={today} />
+			</LoadBoundary>
 		</ScrollView>
 	);
 }

@@ -1,6 +1,7 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { AMOUNT_KEYS, ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
+import { closeNoticeText } from "@quipu/backend/shared/close-notice";
 import { daysBetween, formatDay, formatDaysLeft, formatRange } from "@quipu/backend/shared/dates";
 import { queryOptions, useMutation, useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
@@ -13,6 +14,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { LoadBoundary } from "@/components/ui/load-boundary";
+import { Notice } from "@/components/ui/notice";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Segmented } from "@/components/ui/segmented";
@@ -379,9 +381,30 @@ function HomeHeader({ name, hasHousehold }: { name: string; hasHousehold: boolea
 	);
 }
 
+type Closed = NonNullable<FunctionReturnType<typeof api.cycles.getUnseenClosed>>;
+
+/** The cycle that closed since the last visit. «X» marks it seen; «Ver en Progreso» leaves it for later. */
+function CloseNotice({ closed }: { closed: Closed }) {
+	const markSeen = useMutation({ mutationFn: useConvexMutation(api.cycles.markClosedSeen) });
+
+	return (
+		<View className="mt-4">
+			<Notice
+				tone={closed.carriedCents < 0 ? "warning" : "primary"}
+				onDismiss={() => markSeen.mutate({ cycleId: closed.cycleId })}
+				action={{ label: "Ver en Progreso", onPress: () => router.navigate("/progress") }}
+			>
+				{closeNoticeText(closed)}
+			</Notice>
+		</View>
+	);
+}
+
 /** Inicio's personal content. Its data lives here, so a failure remounts only this part. */
 function PersonalBody({ today }: { today: string }) {
 	useEnsureOpen("personal", today);
+	// Not suspended: if it fails there is just no notice, and Inicio loads as usual.
+	const { data: closed } = useQuery(convexQuery(api.cycles.getUnseenClosed, { space: "personal" }));
 	const [{ data: home }, { data: commitments }] = useSuspenseQueries({
 		queries: [
 			queryOptions(convexQuery(api.balances.getHome, { space: "personal", today })),
@@ -392,6 +415,7 @@ function PersonalBody({ today }: { today: string }) {
 	// The skeleton leaves at once: fading it out would keep both in the layout for a moment.
 	return (
 		<Animated.View entering={enter}>
+			{closed ? <CloseNotice closed={closed} /> : null}
 			<PersonalHome home={home} items={commitments.items} today={today} />
 		</Animated.View>
 	);
@@ -433,18 +457,6 @@ export default function HomeScreen() {
 						<PersonalBody today={today} />
 					</LoadBoundary>
 				)}
-
-				{/* TEMPORAL: enlace de prueba; se quita al conectar el informe del ciclo. */}
-				<Pressable
-					accessibilityRole="link"
-					testID="home-report-link"
-					className="mt-6 min-h-11 justify-center active:opacity-60"
-					onPress={() => router.push("/report")}
-				>
-					<Text className="text-[13px] text-muted-foreground underline">
-						Probar: Informe del ciclo
-					</Text>
-				</Pressable>
 			</ScrollView>
 
 			<WelcomeModal
