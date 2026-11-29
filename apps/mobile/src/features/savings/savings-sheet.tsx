@@ -14,7 +14,7 @@ import { MoneyField } from "@/features/onboarding/money-field";
 import { PlusContent } from "@/features/plus/plus-sheet";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { ConfirmView, WarningText } from "./confirm-view";
-import { FundGoalSheet, GoalSheet } from "./goal-sheet";
+import { FundGoalSheet } from "./goal-sheet";
 import {
 	contributeAvailable,
 	contributeCents,
@@ -285,15 +285,14 @@ export function EditSavingSheet({
 	);
 }
 
-/** What the one sheet of Ahorros shows. `goalId: null` is the fund (contribute) or a new goal. */
+/** What the one sheet of Ahorros shows. `goalId: null` is the fund. */
 export type SavingsPanel =
-	| { kind: "contribute" | "goal"; goalId: Goal["id"] | null }
+	| { kind: "contribute"; goalId: Goal["id"] | null }
 	| { kind: "withdraw" | "fundGoal" | "plus" };
 
 /** The content of the sheet for `panel`. `goal` is the one the panel points to, read from the live list. */
 export function SavingsSheet({
 	space,
-	today,
 	panel,
 	goal,
 	fund,
@@ -301,7 +300,6 @@ export function SavingsSheet({
 	onDone,
 }: {
 	space: "personal" | "household";
-	today: string;
 	panel: SavingsPanel;
 	goal: Goal | null;
 	fund: Fund;
@@ -333,8 +331,6 @@ export function SavingsSheet({
 					onDone={onDone}
 				/>
 			);
-		case "goal":
-			return <GoalSheet space={space} goal={goal} today={today} onDone={onDone} />;
 		case "plus":
 			return <PlusContent feature="goals" onClose={onDone} />;
 	}

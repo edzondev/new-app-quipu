@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CommitmentSheet, PaidSheet, PaySheet } from "@/features/commitments/commitment-sheet";
+import { PaidSheet, PaySheet } from "@/features/commitments/commitment-sheet";
 import {
 	backToRuleLabel,
 	dueLine,
@@ -127,7 +127,7 @@ function CommitmentRow({
 
 type Space = "personal" | "household";
 type Item = FunctionReturnType<typeof api.commitments.list>["items"][number];
-type Sheet = { kind: "new" } | { kind: "edit" | "pay"; id: Item["id"] } | null;
+type Sheet = { kind: "pay" | "paid"; id: Item["id"] } | null;
 
 function Eyebrow({ children }: { children: ReactNode }) {
 	return (
@@ -201,12 +201,17 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 	const { items, payments, payableCents, paidCents } = list;
 	const readOnly = space === "household" && household?.plus.active === false;
 	// The sheet looks its commitment up in the live list: gone (deleted elsewhere), it has nothing to show.
-	const target = sheet && sheet.kind !== "new" ? items.find((item) => item.id === sheet.id) : null;
+	const target = sheet ? items.find((item) => item.id === sheet.id) : null;
 	const close = () => setSheet(null);
 
 	function open(next: NonNullable<Sheet>) {
 		if (readOnly) router.push("/plus?feature=space");
 		else setSheet(next);
+	}
+
+	function openForm(id?: Item["id"]) {
+		if (readOnly) router.push("/plus?feature=space");
+		else router.push({ pathname: "/commitment", params: id ? { space, edit: id } : { space } });
 	}
 
 	const renderItem = (item: Item, line: string) => {
@@ -219,7 +224,9 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 				amountCents={item.amountCents}
 				line={line}
 				status={item.status}
-				onPress={() => open({ kind: "edit", id: item.id })}
+				onPress={() =>
+					item.status === "paid" ? open({ kind: "paid", id: item.id }) : openForm(item.id)
+				}
 				pay={pay ? { label: pay, onPress: () => open({ kind: "pay", id: item.id }) } : null}
 				below={
 					backTo ? (
@@ -244,7 +251,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 					Añade tus pagos fijos y Quipu los reserva por ti.
 				</Text>
 				<View className="mt-4 self-start">
-					<Button label="Añadir compromiso" onPress={() => open({ kind: "new" })} />
+					<Button label="Añadir compromiso" onPress={() => openForm()} />
 				</View>
 			</View>
 		);
@@ -263,7 +270,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 					<Pressable
 						accessibilityRole="button"
 						accessibilityLabel="Añadir compromiso"
-						onPress={() => open({ kind: "new" })}
+						onPress={() => openForm()}
 						className="size-11 shrink-0 items-center justify-center rounded-full bg-secondary active:opacity-60"
 					>
 						<Plus size={18} color={foreground} />
@@ -324,15 +331,11 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 	return (
 		<>
 			{content}
-			<BottomSheet isPresented={sheet?.kind === "new" || Boolean(target)} onDismiss={close}>
-				{sheet?.kind === "new" ? (
-					<CommitmentSheet space={space} item={null} today={today} onDone={close} />
-				) : target && sheet?.kind === "pay" ? (
+			<BottomSheet isPresented={Boolean(target)} onDismiss={close}>
+				{target && sheet?.kind === "pay" ? (
 					<PaySheet space={space} item={target} today={today} onDone={close} />
 				) : target?.status === "paid" ? (
 					<PaidSheet space={space} item={target} today={today} onDone={close} />
-				) : target ? (
-					<CommitmentSheet space={space} item={target} today={today} onDone={close} />
 				) : null}
 			</BottomSheet>
 		</>
