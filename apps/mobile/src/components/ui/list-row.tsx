@@ -10,6 +10,7 @@ export function ListRow({
 	right,
 	onPress,
 	warning = false,
+	chevron = true,
 	testID,
 }: {
 	label: string;
@@ -18,6 +19,8 @@ export function ListRow({
 	right?: ReactNode;
 	onPress?: () => void;
 	warning?: boolean;
+	/** Off for a row that must not look like it opens a screen (Salir del espacio, J18a). */
+	chevron?: boolean;
 	testID?: string;
 }) {
 	const muted = useThemeColor("--color-muted-foreground");
@@ -39,7 +42,7 @@ export function ListRow({
 				</Text>
 			) : null}
 			{right}
-			{onPress && !right ? <AngleRight size={16} color={muted} /> : null}
+			{onPress && !right && chevron ? <AngleRight size={16} color={muted} /> : null}
 		</>
 	);
 

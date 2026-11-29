@@ -28,6 +28,7 @@ import { useCommitmentActions } from "@/features/commitments/use-commitment-acti
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
+import { EmptyHousehold } from "@/features/household/empty-household";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
 import { enter, exit } from "@/lib/motion";
@@ -336,7 +337,7 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 
 export default function CommitmentsScreen() {
 	const insets = useSafeAreaInsets();
-	const { space } = useSpace();
+	const { space, needsHousehold } = useSpace();
 	const today = useLimaDate();
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
 
@@ -344,7 +345,9 @@ export default function CommitmentsScreen() {
 		<View className="flex-1 bg-background px-6" style={{ paddingTop: insets.top + 22 }}>
 			<Text className="text-3xl font-semibold text-foreground">Compromisos</Text>
 			{/* Without a personal plan its cycle cannot open: Primeros pasos first, like Inicio. */}
-			{space === "personal" && profile && !profile.plan ? (
+			{needsHousehold ? (
+				<EmptyHousehold />
+			) : space === "personal" && profile && !profile.plan ? (
 				<EmptyPersonal />
 			) : (
 				<LoadBoundary

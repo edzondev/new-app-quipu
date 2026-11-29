@@ -1,21 +1,45 @@
+import { convexQuery } from "@convex-dev/react-query";
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, use, useState } from "react";
-import { SAMPLE_HOUSEHOLD } from "@/features/settings/sample";
 
 type Space = "personal" | "household";
 
 type SpaceState = {
 	space: Space;
 	setSpace: (space: Space) => void;
+	/** «Nuestro espacio» is picked but does not exist yet: the tabs show J1 in its place. */
+	needsHousehold: boolean;
 	readOnly: boolean;
 };
 
 const SpaceContext = createContext<SpaceState | null>(null);
 
-export function SpaceProvider({ children }: { children: ReactNode }) {
-	const [space, setSpace] = useState<Space>("personal");
-	const readOnly = space === "household" && !SAMPLE_HOUSEHOLD.plus.active;
+export function SpaceProvider({
+	initialSpace,
+	hasHousehold,
+	children,
+}: {
+	initialSpace: Space;
+	hasHousehold: boolean;
+	children: ReactNode;
+}) {
+	const [space, setSpace] = useState(initialSpace);
+	const [hadHousehold, setHadHousehold] = useState(hasHousehold);
+	const { data: household } = useQuery(convexQuery(api.household.get, {}));
 
-	return <SpaceContext value={{ space, setSpace, readOnly }}>{children}</SpaceContext>;
+	// Left Nuestro espacio (here or on another device): back to Personal, set during render.
+	if (hadHousehold !== hasHousehold) {
+		setHadHousehold(hasHousehold);
+		if (!hasHousehold && space === "household") setSpace("personal");
+	}
+
+	const readOnly = space === "household" && household?.plus.active === false;
+	const needsHousehold = space === "household" && !hasHousehold;
+
+	return (
+		<SpaceContext value={{ space, setSpace, needsHousehold, readOnly }}>{children}</SpaceContext>
+	);
 }
 
 export function useSpace() {

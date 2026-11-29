@@ -1,5 +1,6 @@
 import DateTimePicker from "@expo/ui/community/datetime-picker";
-import type { api } from "@quipu/backend/convex/_generated/api";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { api } from "@quipu/backend/convex/_generated/api";
 import {
 	isOwnPurchase,
 	planRowLine,
@@ -8,7 +9,7 @@ import {
 } from "@quipu/backend/shared/billing";
 import { formatDay, getLimaDate } from "@quipu/backend/shared/dates";
 import { runsAtFor } from "@quipu/backend/shared/deletion";
-import type { Split } from "@quipu/backend/shared/plan";
+import { queryOptions, useMutation, useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { router, useFocusEffect } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
@@ -18,28 +19,30 @@ import ArrowUpRightSquare from "reicon-react-native/icons/ArrowUpRightSquare";
 import { Uniwind, useUniwind } from "uniwind";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { ListRow } from "@/components/ui/list-row";
+import { LoadBoundary } from "@/components/ui/load-boundary";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Segmented } from "@/components/ui/segmented";
 import { type Cycle, cycleRowValue, splitRowValue } from "@/features/cycle/cycle-days";
+import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
+import { useLimaDate } from "@/features/cycle/use-lima-date";
 import {
 	askPostNotifications,
 	canPostNotifications,
 } from "@/features/detection/notification-permission";
 import { SAMPLE_HOME, SAMPLE_TODAY } from "@/features/home/sample";
-import { SAMPLE_HOUSEHOLD_HOME } from "@/features/household/sample";
+import { useSendInvite } from "@/features/household/empty-household";
+import { DEFAULT_SPACE_NAME, limaDay } from "@/features/household/invite";
 import { SAMPLE_STATUS } from "@/features/plus/sample";
 import { ConfirmSheet } from "@/features/settings/confirm-sheet";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
-import {
-	SAMPLE_CYCLE,
-	SAMPLE_EMAIL,
-	SAMPLE_HOUSEHOLD,
-	SAMPLE_PROFILE,
-} from "@/features/settings/sample";
+import { SAMPLE_CYCLE, SAMPLE_EMAIL, SAMPLE_PROFILE } from "@/features/settings/sample";
 import { CycleSheet, DeleteSheet, SpaceNameSheet } from "@/features/settings/settings-sheets";
 import { signOut } from "@/features/settings/sign-out";
+import { readError } from "@/lib/read-error";
+import { useSingleFlight } from "@/lib/use-single-flight";
 import { useThemeColor } from "@/lib/use-theme-color";
 import {
 	DEFAULT_REMINDER,
@@ -182,36 +185,76 @@ function ReminderRow() {
 
 type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
 
-const limaDay = (ms: number) => formatDay(getLimaDate(new Date(ms)));
+/** Ciclo and Reparto read the open cycle of the space, so they wait for it; the rest of the group does not. */
+function SpaceCycleRows({ household }: { household: Household }) {
+	const today = useLimaDate();
+	useEnsureOpen("household", today);
+	const [{ data: home }] = useSuspenseQueries({
+		queries: [queryOptions(convexQuery(api.balances.getHome, { space: "household", today }))],
+	});
+	const [open, setOpen] = useState(false);
+	const update = useMutation({ mutationFn: useConvexMutation(api.household.updateCycle) });
 
-function SpaceGroup({
-	household,
-	name,
-	cycle,
-	split,
-	myName,
-	onName,
-	onCycle,
-}: {
-	household: Household;
-	name: string | null;
-	cycle: Cycle;
-	split: Split;
-	myName: string;
-	onName: () => void;
-	onCycle: () => void;
-}) {
-	const { partnerName, partnerJoinedAt, invite } = household;
+	return (
+		<>
+			<ListRow
+				label="Ciclo"
+				value={cycleRowValue(household.cycle)}
+				onPress={() => (household.plus.active ? setOpen(true) : router.push("/plus?feature=space"))}
+			/>
+			<ListRow label="Reparto" value={splitRowValue(home.split)} />
+			<FieldError>{update.error ? readError(update.error) : null}</FieldError>
+			<CycleSheet
+				isPresented={open}
+				onDismiss={() => setOpen(false)}
+				cycle={household.cycle}
+				currentEndDate={home.endDate}
+				onSave={(cycle) => update.mutate(cycle)}
+			/>
+		</>
+	);
+}
+
+type SpaceSheet = "name" | "leave";
+
+/** L1c and J18a: Nuestro espacio, with real data. Only shown once the household exists. */
+function SpaceGroup({ household }: { household: Household }) {
+	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
+	const myName = profile?.name ?? "";
+	const { share, pending, error: inviteError } = useSendInvite(myName);
+	const [sheet, setSheet] = useState<SpaceSheet | null>(null);
+	const rename = useMutation({ mutationFn: useConvexMutation(api.household.rename) });
+	const leave = useMutation({ mutationFn: useConvexMutation(api.household.leaveHousehold) });
+	const leaveOnce = useSingleFlight(leave.mutateAsync);
+	const { name, partnerName, partnerJoinedAt, invite, isOwner, plus } = household;
+	const error = rename.error ?? leave.error;
+	const close = () => setSheet(null);
+
+	async function confirmLeave() {
+		close();
+		if (await leaveOnce({})) router.back();
+	}
 
 	return (
 		<View>
 			<View className="mt-8">
 				<SectionLabel>Nuestro espacio</SectionLabel>
 			</View>
-			<ListRow label="Nombre" value={name ?? "Nuestro espacio"} onPress={onName} />
+			<ListRow
+				label="Nombre"
+				value={name ?? DEFAULT_SPACE_NAME}
+				onPress={() => (plus.active ? setSheet("name") : router.push("/plus?feature=space"))}
+				testID="settings-space-name"
+			/>
 			<ListRow label={myName} sub="Tú" />
-			{partnerName && partnerJoinedAt ? (
-				<ListRow label={`${partnerName} · se unió el ${limaDay(partnerJoinedAt)}`} />
+			{partnerName !== null ? (
+				<ListRow
+					label={
+						partnerJoinedAt
+							? `${partnerName} · se unió el ${limaDay(partnerJoinedAt)}`
+							: partnerName
+					}
+				/>
 			) : (
 				<>
 					<ListRow
@@ -220,19 +263,70 @@ function SpaceGroup({
 							invite ? `Invitación pendiente · vence el ${limaDay(invite.expiresAt)}` : undefined
 						}
 					/>
-					<View className="mt-3">
-						<Button label="Volver a enviar invitación" variant="secondary" onPress={() => {}} />
-					</View>
+					{isOwner ? (
+						<View className="mt-3">
+							<Button
+								label="Volver a enviar invitación"
+								variant="secondary"
+								loading={pending}
+								onPress={share}
+								testID="settings-space-resend"
+							/>
+						</View>
+					) : null}
+					<FieldError>{inviteError}</FieldError>
 				</>
 			)}
 			<View className="mt-8">
 				<SectionLabel>Ciclo del espacio</SectionLabel>
 			</View>
-			<ListRow label="Ciclo" value={cycleRowValue(cycle)} onPress={onCycle} />
-			<ListRow label="Reparto" value={splitRowValue(split)} />
+			<LoadBoundary
+				message="No pudimos cargar el ciclo del espacio."
+				fallback={
+					<>
+						<ListRow label="Ciclo" value={cycleRowValue(household.cycle)} />
+						<ListRow label="Reparto" />
+					</>
+				}
+			>
+				<SpaceCycleRows household={household} />
+			</LoadBoundary>
 			<Text className="mt-3 text-[13px] text-muted-foreground">
 				Los dos pueden cambiar el nombre, el ciclo y el reparto del espacio.
 			</Text>
+			<FieldError>{error ? readError(error) : null}</FieldError>
+			{/* Apart from the rest, so it is not tapped by mistake. */}
+			{partnerName !== null ? (
+				<View className="mt-8">
+					<ListRow
+						label="Salir del espacio"
+						warning
+						chevron={false}
+						onPress={() => setSheet("leave")}
+						testID="settings-space-leave"
+					/>
+				</View>
+			) : null}
+
+			<SpaceNameSheet
+				isPresented={sheet === "name"}
+				onDismiss={close}
+				name={name}
+				partnerName={partnerName}
+				myName={myName}
+				onSave={(next) => rename.mutate({ name: next ?? DEFAULT_SPACE_NAME })}
+			/>
+			<ConfirmSheet
+				isPresented={sheet === "leave"}
+				onDismiss={close}
+				title="¿Salir de Nuestro espacio?"
+				body={`Dejarás de verlo. El historial y el fondo se quedan con ${partnerName}. Quipu no mueve dinero: lo del fondo acuérdenlo entre ustedes.`}
+				confirmLabel="Salir"
+				confirmVariant="warning"
+				confirmTestID="settings-space-leave-confirm"
+				cancelTestID="settings-space-leave-cancel"
+				onConfirm={() => void confirmLeave()}
+			/>
 		</View>
 	);
 }
@@ -269,7 +363,7 @@ function deletionLines({
 	return { lines, stillPaying: isOwnPurchase(status) };
 }
 
-type Sheet = "cycle" | "spaceCycle" | "spaceName" | "signOut" | "delete";
+type Sheet = "cycle" | "signOut" | "delete";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -286,8 +380,7 @@ export default function SettingsScreen() {
 	const insets = useSafeAreaInsets();
 	const [sheet, setSheet] = useState<Sheet | null>(null);
 	const [cycle, setCycle] = useState<Cycle>(SAMPLE_CYCLE);
-	const [spaceCycle, setSpaceCycle] = useState<Cycle>(SAMPLE_HOUSEHOLD.cycle);
-	const [spaceName, setSpaceName] = useState(SAMPLE_HOUSEHOLD.name);
+	const { data: household } = useQuery(convexQuery(api.household.get, {}));
 	const muted = useThemeColor("--color-muted-foreground");
 	const external = <ArrowUpRightSquare size={18} color={muted} />;
 	const status = SAMPLE_STATUS;
@@ -297,7 +390,7 @@ export default function SettingsScreen() {
 		void signOut();
 	}
 	const { lines, stillPaying } = deletionLines({
-		space: SAMPLE_PROFILE.hasHousehold ? SAMPLE_HOUSEHOLD : null,
+		space: household ?? null,
 		plusHistory: SAMPLE_PROFILE.plusHistory,
 		status,
 		today: SAMPLE_TODAY,
@@ -335,17 +428,7 @@ export default function SettingsScreen() {
 					<ListRow label="Reparto" value={splitRowValue(SAMPLE_HOME.split)} />
 				</Group>
 
-				{SAMPLE_PROFILE.hasHousehold ? (
-					<SpaceGroup
-						household={SAMPLE_HOUSEHOLD}
-						name={spaceName}
-						cycle={spaceCycle}
-						split={SAMPLE_HOME.split}
-						myName={SAMPLE_PROFILE.name}
-						onName={() => setSheet("spaceName")}
-						onCycle={() => setSheet("spaceCycle")}
-					/>
-				) : null}
+				{household ? <SpaceGroup household={household} /> : null}
 
 				<Group title="Celular">
 					{Platform.OS === "android" ? (
@@ -401,21 +484,6 @@ export default function SettingsScreen() {
 				cycle={cycle}
 				currentEndDate={SAMPLE_HOME.endDate}
 				onSave={setCycle}
-			/>
-			<CycleSheet
-				isPresented={sheet === "spaceCycle"}
-				onDismiss={close}
-				cycle={spaceCycle}
-				currentEndDate={SAMPLE_HOUSEHOLD_HOME.endDate}
-				onSave={setSpaceCycle}
-			/>
-			<SpaceNameSheet
-				isPresented={sheet === "spaceName"}
-				onDismiss={close}
-				name={spaceName}
-				partnerName={SAMPLE_HOUSEHOLD.partnerName}
-				myName={SAMPLE_PROFILE.name}
-				onSave={setSpaceName}
 			/>
 			<ConfirmSheet
 				isPresented={sheet === "signOut"}

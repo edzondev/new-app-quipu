@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
+import { EmptyHousehold } from "@/features/household/empty-household";
 import { useSpace } from "@/features/household/space-context";
 import {
 	dayTotalCents,
@@ -219,7 +220,7 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 
 export default function MovementsScreen() {
 	const insets = useSafeAreaInsets();
-	const { space } = useSpace();
+	const { space, needsHousehold } = useSpace();
 	const today = useLimaDate();
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
 
@@ -227,7 +228,9 @@ export default function MovementsScreen() {
 		<View className="flex-1 bg-background px-6" style={{ paddingTop: insets.top + 22 }}>
 			<Text className="text-3xl font-semibold text-foreground">Movimientos</Text>
 			{/* Without a personal plan its cycle cannot open: Primeros pasos first, like Inicio. */}
-			{space === "personal" && profile && !profile.plan ? (
+			{needsHousehold ? (
+				<EmptyHousehold />
+			) : space === "personal" && profile && !profile.plan ? (
 				<EmptyPersonal />
 			) : (
 				<LoadBoundary message="No pudimos cargar tus movimientos." fallback={<MovementsSkeleton />}>

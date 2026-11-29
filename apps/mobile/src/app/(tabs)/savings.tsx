@@ -17,6 +17,7 @@ import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
 import { amountParts } from "@/features/home/today-spend";
+import { EmptyHousehold } from "@/features/household/empty-household";
 import { useSpace } from "@/features/household/space-context";
 import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
 import {
@@ -384,7 +385,7 @@ function SavingsBody({
 
 export default function SavingsScreen() {
 	const insets = useSafeAreaInsets();
-	const { space } = useSpace();
+	const { space, needsHousehold } = useSpace();
 	const today = useLimaDate();
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
 
@@ -396,7 +397,9 @@ export default function SavingsScreen() {
 					Lo que separas hoy cuida tu mes de mañana.
 				</Text>
 				{/* Without a personal plan its cycle cannot open: Primeros pasos first, like Inicio. */}
-				{space === "personal" && profile && !profile.plan ? (
+				{needsHousehold ? (
+					<EmptyHousehold />
+				) : space === "personal" && profile && !profile.plan ? (
 					<EmptyPersonal />
 				) : (
 					<LoadBoundary message="No pudimos cargar tus ahorros." fallback={<SavingsSkeleton />}>

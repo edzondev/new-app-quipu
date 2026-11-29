@@ -36,7 +36,8 @@ export function Segmented({
 				const selected = index === selectedIndex;
 				return (
 					<Pressable
-						key={label}
+						// By position: an option can be a name the person typed, equal to another one.
+						key={index}
 						accessibilityRole="button"
 						accessibilityState={{ selected }}
 						accessibilityLabel={label}

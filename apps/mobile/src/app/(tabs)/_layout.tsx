@@ -13,6 +13,7 @@ import Plus from "reicon-react-native/icons/Plus";
 import ShieldCheck from "reicon-react-native/icons/ShieldCheck";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { HomeLoading } from "@/features/home/home-skeleton";
+import { NameScreen } from "@/features/household/name-screen";
 import { SpaceProvider, useSpace } from "@/features/household/space-context";
 import { FLOATING_ACTIONS_OFFSET, TabBar } from "@/features/navigation/tab-bar";
 import { useThemeColor } from "@/lib/use-theme-color";
@@ -22,7 +23,10 @@ const PLUS_SIZE = 44;
 function FloatingActions() {
 	const insets = useSafeAreaInsets();
 	const foreground = useThemeColor("--color-foreground");
-	const { readOnly } = useSpace();
+	const { needsHousehold, readOnly } = useSpace();
+
+	// J1: Nuestro espacio does not exist yet, so it has no envelopes to write to.
+	if (needsHousehold) return null;
 
 	return (
 		<View
@@ -67,9 +71,15 @@ export default function TabsLayout() {
 	if (profile === null || (!profile.plan && !profile.hasHousehold)) {
 		return <Redirect href="/onboarding" />;
 	}
+	// Who joined without Primeros pasos says their name before anything else: the partner would see «Alguien».
+	if (profile.hasHousehold && profile.name.trim() === "") return <NameScreen />;
 
 	return (
-		<SpaceProvider>
+		// J8: without a personal plan, the app opens in Nuestro espacio.
+		<SpaceProvider
+			initialSpace={profile.hasHousehold && !profile.plan ? "household" : "personal"}
+			hasHousehold={profile.hasHousehold}
+		>
 			<Tabs
 				tabBar={(props) => <TabBar {...props} />}
 				screenOptions={{

@@ -3,7 +3,6 @@ import type { FunctionReturnType } from "convex/server";
 import type { Cycle } from "@/features/cycle/cycle-days";
 
 type Profile = NonNullable<FunctionReturnType<typeof api.profiles.myProfile>>;
-type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
 
 export const SAMPLE_CYCLE: Cycle = { cadence: "monthly", cycleStartDay: 15 };
 
@@ -21,18 +20,6 @@ export const SAMPLE_PROFILE: Profile = {
 };
 
 export const SAMPLE_EMAIL = "edzon@correo.pe";
-
-export const SAMPLE_HOUSEHOLD: Household = {
-	name: null,
-	isOwner: true,
-	partnerName: null,
-	partnerJoinedAt: null,
-	cycle: SAMPLE_CYCLE,
-	partnerLeft: null,
-	withdrawalNotice: null,
-	invite: { code: "K7P4QM", expiresAt: Date.UTC(2026, 10, 20, 15) },
-	plus: { active: false, payerName: null, payerIsMe: false },
-};
 
 export type Device = { id: string; name: string; detail: string };
 
