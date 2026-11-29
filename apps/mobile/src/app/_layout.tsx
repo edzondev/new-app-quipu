@@ -55,6 +55,8 @@ function Screens() {
 				<Stack.Screen name="(tabs)" />
 				<Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
 				<Stack.Screen name="register" options={fullScreenFormOptions} />
+				<Stack.Screen name="commitment" options={fullScreenFormOptions} />
+				<Stack.Screen name="goal" options={fullScreenFormOptions} />
 				<Stack.Screen name="plus" options={sheetOptions} />
 				<Stack.Screen name="detection" />
 				<Stack.Screen name="settings/index" />

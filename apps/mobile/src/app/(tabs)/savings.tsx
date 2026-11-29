@@ -305,7 +305,7 @@ function SavingsBody({
 	// The sheet looks its goal up in the live list: gone (deleted elsewhere), it has nothing to show.
 	const goalId = panel && "goalId" in panel ? panel.goalId : null;
 	const goal = goalId === null ? null : (goals.find((item) => item.id === goalId) ?? null);
-	// While it slides away the sheet shows nothing: a goal that is gone must not turn into the fund or a new goal.
+	// While it slides away the sheet shows nothing: a goal that is gone must not turn into the fund.
 	const shown = panel && (goalId === null || goal !== null) ? panel : null;
 	const savedCents = goals.reduce((sum, item) => sum + item.savedCents, fund.fundCents);
 
@@ -314,10 +314,12 @@ function SavingsBody({
 		else setPanel(next);
 	}
 
-	function newGoal() {
-		// goalNeedsPlus is never true in Nuestro espacio, so the read-only offer still comes from open().
-		if (goalNeedsPlus({ space, goalCount: goals.length, hasPlus })) setPanel({ kind: "plus" });
-		else open({ kind: "goal", goalId: null });
+	/** G4 without `id`, G4e with it. goalNeedsPlus is never true in Nuestro espacio, so its offer comes next. */
+	function openGoal(id?: Goal["id"]) {
+		if (!id && goalNeedsPlus({ space, goalCount: goals.length, hasPlus }))
+			setPanel({ kind: "plus" });
+		else if (readOnly) router.push("/plus?feature=space");
+		else router.push({ pathname: "/goal", params: id ? { space, edit: id } : { space } });
 	}
 
 	return (
@@ -341,9 +343,9 @@ function SavingsBody({
 				/>
 				<Goals
 					goals={goals}
-					onNewGoal={newGoal}
+					onNewGoal={() => openGoal()}
 					onContribute={(id) => open({ kind: "contribute", goalId: id })}
-					onEdit={(id) => open({ kind: "goal", goalId: id })}
+					onEdit={openGoal}
 				/>
 			</ScrollView>
 			<BottomSheet isPresented={shown !== null} onDismiss={() => setPanel(null)}>
@@ -351,7 +353,6 @@ function SavingsBody({
 					<SavingsSheet
 						key={`${shown.kind}-${goalId}`}
 						space={space}
-						today={today}
 						panel={shown}
 						goal={goal}
 						fund={fund}
