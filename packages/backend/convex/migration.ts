@@ -236,9 +236,8 @@ export const status = internalQuery({
 });
 
 /**
- * For PR 2 of Plus: clears the four trial and gift fields nobody reads, and writes the Polar row
- * of whoever pays now. Walks every profile, calling itself until done; a second run changes nothing.
- * The fields leave the schema in the next PR, once no document has them.
+ * For PR 2 of Plus: writes the Polar row of whoever pays now. Walks every profile, calling itself
+ * until done; a second run changes nothing. Its name stays so it can still run in prod.
  */
 export const clearTrialAndSyncPolar = internalMutation({
 	args: { cursor: v.optional(v.string()) },
@@ -249,19 +248,6 @@ export const clearTrialAndSyncPolar = internalMutation({
 			.withIndex("by_userId")
 			.paginate({ numItems: PROFILES_PAGE, cursor: cursor ?? null });
 		for (const profile of page.page) {
-			const { trialEndsAt, giftEndsAt, trialEndedSeenAt, trialReminderSeenAt } = profile;
-			if (
-				[trialEndsAt, giftEndsAt, trialEndedSeenAt, trialReminderSeenAt].some(
-					(at) => at !== undefined,
-				)
-			) {
-				await ctx.db.patch("profiles", profile._id, {
-					trialEndsAt: undefined,
-					giftEndsAt: undefined,
-					trialEndedSeenAt: undefined,
-					trialReminderSeenAt: undefined,
-				});
-			}
 			await syncPolarEntitlement(ctx, profile.userId);
 		}
 		if (!page.isDone) {

@@ -157,16 +157,8 @@ export default defineSchema({
 		lastSeenHouseholdClosedCycleId: v.optional(v.id("cycles")),
 		// Withdrawals from the household fund by the other person up to this time were already seen.
 		seenWithdrawalAt: v.optional(v.number()),
-		// Deprecated: no longer read or written; kept so existing documents validate.
-		trialEndsAt: v.optional(v.number()),
-		// Deprecated: no longer read or written; kept so existing documents validate.
-		giftEndsAt: v.optional(v.number()),
 		// The B1 welcome was closed. On the server so another device does not show it again.
 		welcomeSeenAt: v.optional(v.number()),
-		// Deprecated: no longer read or written; kept so existing documents validate.
-		trialEndedSeenAt: v.optional(v.number()),
-		// Deprecated: no longer read or written; kept so existing documents validate.
-		trialReminderSeenAt: v.optional(v.number()),
 		// The person asked to delete the account: everything goes at this time (ms) unless they cancel first.
 		deletionRunsAt: v.optional(v.number()),
 	}).index("by_userId", ["userId"]),

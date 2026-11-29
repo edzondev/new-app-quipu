@@ -31,19 +31,8 @@ async function hasPlus(user: Awaited<ReturnType<typeof onboardUser>>) {
 	return (await user.as.query(api.profiles.myProfile, {}))?.hasPlus;
 }
 
-test("someone with no subscription has no Plus, even with trial and gift dates left in the profile", async () => {
-	const { t, user } = await singleUser();
-	await t.run(async (ctx) => {
-		const profile = await ctx.db
-			.query("profiles")
-			.withIndex("by_userId", (q) => q.eq("userId", user.userId))
-			.unique();
-		if (!profile) throw new Error("missing profile");
-		await ctx.db.patch("profiles", profile._id, {
-			trialEndsAt: NOW + 10 * DAY,
-			giftEndsAt: NOW + 90 * DAY,
-		});
-	});
+test("someone with no subscription has no Plus", async () => {
+	const { user } = await singleUser();
 	expect(await user.as.query(api.profiles.myProfile, {})).toMatchObject({
 		hasPlus: false,
 		plusHistory: "none",
@@ -285,7 +274,7 @@ test("when nobody has Plus the household is read-only and names whose Plus ended
 	).rejects.toThrow(READ_ONLY);
 });
 
-test("the migration clears the trial and gift fields and writes the Polar row of who pays; again, nothing changes", async () => {
+test("the migration writes the Polar row of who pays; again, nothing changes", async () => {
 	const { t, user } = await singleUser();
 	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
 	// As before this PR: a Polar subscription in the component and no Plus row yet.
@@ -293,17 +282,6 @@ test("the migration clears the trial and gift fields and writes the Polar row of
 	await t.run(async (ctx) => {
 		for (const row of await ctx.db.query("plusEntitlements").take(5)) {
 			await ctx.db.delete("plusEntitlements", row._id);
-		}
-	});
-	const old = {
-		trialEndsAt: NOW,
-		giftEndsAt: NOW,
-		trialEndedSeenAt: NOW,
-		trialReminderSeenAt: NOW,
-	};
-	await t.run(async (ctx) => {
-		for (const profile of await ctx.db.query("profiles").take(5)) {
-			await ctx.db.patch("profiles", profile._id, old);
 		}
 	});
 	const snapshot = () =>
@@ -315,12 +293,6 @@ test("the migration clears the trial and gift fields and writes the Polar row of
 
 	await t.mutation(internal.migration.clearTrialAndSyncPolar, {});
 	const first = await snapshot();
-	for (const profile of first.profiles) {
-		expect(profile).not.toHaveProperty("trialEndsAt");
-		expect(profile).not.toHaveProperty("giftEndsAt");
-		expect(profile).not.toHaveProperty("trialEndedSeenAt");
-		expect(profile).not.toHaveProperty("trialReminderSeenAt");
-	}
 	expect(await hasPlus(user)).toBe(true);
 	expect(await hasPlus(other)).toBe(false);
 
