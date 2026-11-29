@@ -1,5 +1,11 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
-import { ENVELOPE_LABELS, formatCents, toCents } from "@quipu/backend/shared/budget";
+import {
+	ENVELOPE_LABELS,
+	formatCents,
+	hasTooManyDecimals,
+	TOO_MANY_DECIMALS,
+	toCents,
+} from "@quipu/backend/shared/budget";
 import {
 	canPay,
 	choiceOfRule,
@@ -155,7 +161,11 @@ export function commitmentFields(
 		ok: false,
 		errors: {
 			name: name ? undefined : "Ponle un nombre.",
-			amount: amountCents > 0 ? undefined : "Escribe el monto de cada pago.",
+			amount: hasTooManyDecimals(draft.amount)
+				? TOO_MANY_DECIMALS
+				: amountCents > 0
+					? undefined
+					: "Escribe el monto de cada pago.",
 			due: schedule ? undefined : "Elige la fecha de vencimiento.",
 		},
 	};

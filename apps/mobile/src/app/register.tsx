@@ -4,6 +4,8 @@ import {
 	type Envelope,
 	ENVELOPE_LABELS,
 	formatCents,
+	hasTooManyDecimals,
+	TOO_MANY_DECIMALS,
 	toCents,
 	wholeSoles,
 } from "@quipu/backend/shared/budget";
@@ -225,6 +227,7 @@ function RegisterForm({
 	const actions = useMovementActions();
 	const muted = useThemeColor("--color-muted-foreground");
 	const amountCents = toCents(amount);
+	const tooManyDecimals = hasTooManyDecimals(amount);
 	const draft = { kind, amount, note, envelope, toEnvelope, income };
 	// The first render's draft: what the form opened with.
 	const [initial] = useState(draft);
@@ -317,7 +320,9 @@ function RegisterForm({
 				</View>
 			)}
 
-			<View className="mt-5 flex-row items-baseline gap-2 border-b border-input pb-2">
+			<View
+				className={`mt-5 flex-row items-baseline gap-2 border-b pb-2 ${tooManyDecimals ? "border-warning" : "border-input"}`}
+			>
 				<Text className="font-mono text-[22px] text-muted-foreground">S/</Text>
 				<TextInput
 					className="min-w-0 flex-1 font-mono text-[46px] leading-none text-foreground"
@@ -330,6 +335,11 @@ function RegisterForm({
 					accessibilityLabel="Monto"
 				/>
 			</View>
+			{tooManyDecimals ? (
+				<Text accessibilityRole="alert" className="mt-1.5 text-[13px] text-warning-foreground">
+					{TOO_MANY_DECIMALS}
+				</Text>
+			) : null}
 
 			{kind === "contribution" ? null : (
 				<NoteField

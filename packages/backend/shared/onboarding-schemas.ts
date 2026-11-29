@@ -1,20 +1,26 @@
-import { toCents } from "@quipu/backend/shared/budget";
+import {
+	hasTooManyDecimals,
+	parseCents,
+	TOO_MANY_DECIMALS,
+	toCents,
+} from "@quipu/backend/shared/budget";
 import { nameSchema } from "@quipu/backend/shared/name";
 import { isValidSplit, isValidStartDay, parseStartDay } from "@quipu/backend/shared/plan";
 import { FREQUENCIES, isFrequency } from "@quipu/backend/shared/start-day";
 import * as z from "zod/mini";
 
-// Optional: empty is fine, anything typed must be a positive amount.
+// Optional: empty is fine, anything typed must be a positive amount with at most 2 decimals.
 const optionalPositiveMoney = (message: string) =>
-	z.string().check(z.refine((v) => v.trim() === "" || toCents(v) > 0, message));
+	z.string().check(
+		z.refine((v) => !hasTooManyDecimals(v), { error: TOO_MANY_DECIMALS, abort: true }),
+		z.refine((v) => v.trim() === "" || toCents(v) > 0, message),
+	);
 
-// Empty or invalid strings become 0 via toCents; require a typed non-negative amount.
+// Require a typed non-negative amount with at most 2 decimals; "0" is valid.
 const nonNegativeMoney = (message: string) =>
 	z.string().check(
-		z.refine((v) => {
-			const n = Number(v.replace(/,/g, ""));
-			return v.trim() !== "" && Number.isFinite(n) && n >= 0;
-		}, message),
+		z.refine((v) => !hasTooManyDecimals(v), { error: TOO_MANY_DECIMALS, abort: true }),
+		z.refine((v) => parseCents(v) !== null, message),
 	);
 
 export const nameStepSchema = z.object({ name: nameSchema });

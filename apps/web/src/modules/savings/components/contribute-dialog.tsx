@@ -1,6 +1,11 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, toCents } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	TOO_MANY_DECIMALS,
+	toCents,
+} from "@quipu/backend/shared/budget";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
 import type { FunctionArgs } from "convex/server";
@@ -84,8 +89,11 @@ export function ContributeForm({
 		: { label: "Todo el Ahorro", cents: available };
 
 	const canSave = schema.safeParse({ amount }).success && !pending;
-	const error =
-		over || available === 0 ? `Solo tienes S/ ${formatCents(available)} en Ahorro.` : undefined;
+	const error = hasTooManyDecimals(amount)
+		? TOO_MANY_DECIMALS
+		: over || available === 0
+			? `Solo tienes S/ ${formatCents(available)} en Ahorro.`
+			: undefined;
 
 	return (
 		<FormSheetPopup>

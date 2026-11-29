@@ -1,3 +1,4 @@
+import { TOO_MANY_DECIMALS } from "@quipu/backend/shared/budget";
 import { describe, expect, it } from "vitest";
 import {
 	contributeAvailable,
@@ -60,6 +61,12 @@ describe("goalFields", () => {
 	it("with a month it goes along", () => {
 		const result = goalFields({ ...draft, month: "2027-03" });
 		expect(result.ok && result.fields.targetMonth).toBe("2027-03");
+	});
+
+	it("an amount with 3 decimals says so instead of asking for the goal", () => {
+		const result = goalFields({ ...draft, amount: "12.345" });
+		expect(!result.ok && result.errors.amount).toBe(TOO_MANY_DECIMALS);
+		expect(!goalFields({ ...draft, amount: "" }).ok).toBe(true);
 	});
 
 	it("reads thousands in the amount", () => {
@@ -156,6 +163,11 @@ describe("contributeAvailable", () => {
 });
 
 describe("contributeCents", () => {
+	it("an amount with 3 decimals cannot be sent and 2.99 is exact", () => {
+		expect(contributeCents("12.345", 40_000)).toBeNull();
+		expect(contributeCents("2.99", 40_000)).toBe(299);
+	});
+
 	it("takes up to the last cent of Ahorro and not one more", () => {
 		expect(contributeCents("400", 40_000)).toBe(40_000);
 		expect(contributeCents("400.01", 40_000)).toBeNull();
@@ -186,6 +198,11 @@ describe("overAhorroText", () => {
 
 	it("with Ahorro at 0 it shows even before typing", () => {
 		expect(overAhorroText("", 0)).toBe("Solo tienes S/ 0.00 en Ahorro.");
+	});
+
+	it("3 decimals show the decimals line first, even with Ahorro at 0", () => {
+		expect(overAhorroText("12.345", 40_000)).toBe(TOO_MANY_DECIMALS);
+		expect(overAhorroText("12.345", 0)).toBe(TOO_MANY_DECIMALS);
 	});
 });
 
@@ -219,6 +236,11 @@ const withdrawDraft = (patch: Partial<WithdrawDraft>): WithdrawDraft => ({
 });
 
 describe("withdrawFields", () => {
+	it("an amount with 3 decimals cannot be sent and 2.99 is exact", () => {
+		expect(withdrawFields(withdrawDraft({ amount: "12.345" }), 305_200)).toBeNull();
+		expect(withdrawFields(withdrawDraft({ amount: "2.99" }), 305_200)?.amountCents).toBe(299);
+	});
+
 	it("takes up to the last cent of the fund and not one more", () => {
 		expect(withdrawFields(withdrawDraft({ amount: "3052" }), 305_200)?.amountCents).toBe(305_200);
 		expect(withdrawFields(withdrawDraft({ amount: "3052.01" }), 305_200)).toBeNull();
@@ -274,5 +296,9 @@ describe("withdrawAvailable and overFundText", () => {
 	it("says what the fund has once the amount does not fit", () => {
 		expect(overFundText("3052.01", 305_200)).toBe("Tu fondo tiene S/ 3,052.");
 		expect(overFundText("3052", 305_200)).toBeNull();
+	});
+
+	it("3 decimals show the decimals line first", () => {
+		expect(overFundText("12.345", 305_200)).toBe(TOO_MANY_DECIMALS);
 	});
 });

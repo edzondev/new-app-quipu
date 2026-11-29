@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TOO_MANY_DECIMALS } from "../shared/budget";
 import { cycleStepSchema, todayStepSchema } from "../shared/onboarding-schemas";
 import { type Cadence, isValidStartDay, parseStartDay } from "../shared/plan";
 import {
@@ -182,11 +183,35 @@ describe("cycleStepSchema", () => {
 		expect(cycleStepSchema.safeParse({ ...chosen, cycleIncome: "0" }).success).toBe(false);
 		expect(cycleStepSchema.safeParse({ ...chosen, cycleIncome: "1500" }).success).toBe(true);
 	});
+
+	test("an empty income passes", () => {
+		expect(cycleStepSchema.safeParse(chosen).success).toBe(true);
+	});
+
+	test("income with 3 decimals fails with the decimals message alone", () => {
+		const result = cycleStepSchema.safeParse({ ...chosen, cycleIncome: "12.345" });
+		expect(result.success).toBe(false);
+		expect(result.error?.issues).toMatchObject([
+			{ path: ["cycleIncome"], message: TOO_MANY_DECIMALS },
+		]);
+	});
 });
 
 describe("todayStepSchema", () => {
 	test("needs a typed amount", () => {
 		expect(todayStepSchema.safeParse({ todayAmount: "" }).success).toBe(false);
 		expect(todayStepSchema.safeParse({ todayAmount: "0" }).success).toBe(true);
+	});
+
+	test("an empty amount says what to write", () => {
+		const result = todayStepSchema.safeParse({ todayAmount: "" });
+		expect(result.error?.issues).toMatchObject([{ message: "Escribe cuánto tienes hoy." }]);
+	});
+
+	test("3 decimals fail with the decimals message alone", () => {
+		const result = todayStepSchema.safeParse({ todayAmount: "10.505" });
+		expect(result.error?.issues).toMatchObject([
+			{ path: ["todayAmount"], message: TOO_MANY_DECIMALS },
+		]);
 	});
 });

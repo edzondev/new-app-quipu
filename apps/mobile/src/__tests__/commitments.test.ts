@@ -1,3 +1,4 @@
+import { TOO_MANY_DECIMALS } from "@quipu/backend/shared/budget";
 import { describe, expect, it } from "vitest";
 import {
 	backToRuleLabel,
@@ -112,6 +113,15 @@ describe("commitmentFields", () => {
 				envelope: "needs",
 				schedule: { frequency: "monthly", rule: { kind: "day", day: 28 } },
 			},
+		});
+	});
+
+	it("an amount with 3 decimals says so instead of asking for the amount", () => {
+		const result = commitmentFields({ ...monthly, amount: "64.505" });
+		expect(!result.ok && result.errors.amount).toBe(TOO_MANY_DECIMALS);
+		expect(commitmentFields({ ...monthly, amount: "" })).toMatchObject({
+			ok: false,
+			errors: { amount: "Escribe el monto de cada pago." },
 		});
 	});
 
