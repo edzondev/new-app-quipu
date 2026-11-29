@@ -9,6 +9,8 @@ export function ConfirmSheet({
 	confirmLabel,
 	onConfirm,
 	onDismiss,
+	confirmTestID,
+	cancelTestID,
 }: {
 	isPresented: boolean;
 	title: string;
@@ -16,14 +18,16 @@ export function ConfirmSheet({
 	confirmLabel: string;
 	onConfirm: () => void;
 	onDismiss: () => void;
+	confirmTestID?: string;
+	cancelTestID?: string;
 }) {
 	return (
 		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
 			<Text className="text-3xl leading-9 font-semibold text-foreground">{title}</Text>
 			{body ? <Text className="mt-2 text-sm text-muted-foreground">{body}</Text> : null}
 			<View className="mt-6 gap-2">
-				<Button label={confirmLabel} onPress={onConfirm} />
-				<Button label="Cancelar" variant="secondary" onPress={onDismiss} />
+				<Button label={confirmLabel} testID={confirmTestID} onPress={onConfirm} />
+				<Button label="Cancelar" variant="secondary" testID={cancelTestID} onPress={onDismiss} />
 			</View>
 		</BottomSheet>
 	);

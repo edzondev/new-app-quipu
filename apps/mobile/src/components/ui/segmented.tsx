@@ -19,11 +19,14 @@ export function Segmented({
 	selectedIndex,
 	onChange,
 	size = "md",
+	optionTestIDs,
 }: {
 	options: readonly string[];
 	selectedIndex: number;
 	onChange: (index: number) => void;
 	size?: keyof typeof SIZES;
+	/** One per option, in the order of `options`. */
+	optionTestIDs?: readonly (string | undefined)[];
 }) {
 	const classes = SIZES[size];
 
@@ -37,6 +40,7 @@ export function Segmented({
 						accessibilityRole="button"
 						accessibilityState={{ selected }}
 						accessibilityLabel={label}
+						testID={optionTestIDs?.[index]}
 						hitSlop={4}
 						onPress={() => {
 							if (selected) return;

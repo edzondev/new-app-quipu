@@ -1,8 +1,11 @@
 import { Text } from "react-native";
 
-export function SectionLabel({ children }: { children: string }) {
+export function SectionLabel({ children, testID }: { children: string; testID?: string }) {
 	return (
-		<Text className="text-[11px] font-bold tracking-[1.76px] text-muted-foreground uppercase">
+		<Text
+			testID={testID}
+			className="text-[11px] font-bold tracking-[1.76px] text-muted-foreground uppercase"
+		>
 			{children}
 		</Text>
 	);

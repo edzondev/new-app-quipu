@@ -74,6 +74,7 @@ function FundCard({
 				<Pressable
 					accessibilityRole="button"
 					hitSlop={8}
+					testID="fund-goal-edit"
 					onPress={onEditGoal}
 					className="min-h-8 shrink-0 justify-center active:opacity-60"
 				>
@@ -84,7 +85,10 @@ function FundCard({
 			</View>
 			<View className="mt-1 flex-row items-start">
 				<Text className="mt-2 mr-1 text-lg text-muted-foreground">S/</Text>
-				<Text className="font-mono text-[44px] leading-none tracking-tight text-foreground">
+				<Text
+					testID="savings-fund-balance"
+					className="font-mono text-[44px] leading-none tracking-tight text-foreground"
+				>
 					{whole}
 					<Text className="text-[19px] text-muted-foreground">.{decimals}</Text>
 				</Text>
@@ -99,7 +103,7 @@ function FundCard({
 					<View className="mt-2.5">
 						<ProgressBar percent={percent} height="h-1.5" fill="bg-envelope-savings" />
 					</View>
-					<Text className="mt-1.5 text-xs text-muted-foreground">
+					<Text testID="fund-progress" className="mt-1.5 text-xs text-muted-foreground">
 						{percent >= 100 ? "Meta alcanzada" : `${percent} % de tu meta`}
 					</Text>
 				</>
@@ -107,11 +111,16 @@ function FundCard({
 			<View className="mt-3 flex-row gap-2">
 				{fundCents > 0 ? (
 					<View className="flex-1">
-						<Button label="Retirar" variant="secondary" onPress={onWithdraw} />
+						<Button
+							label="Retirar"
+							variant="secondary"
+							testID="savings-withdraw"
+							onPress={onWithdraw}
+						/>
 					</View>
 				) : null}
 				<View className="flex-1">
-					<Button label="Aportar" onPress={onContribute} />
+					<Button label="Aportar" testID="savings-contribute" onPress={onContribute} />
 				</View>
 			</View>
 		</View>
@@ -146,6 +155,7 @@ function GoalCard({
 		<Pressable
 			accessibilityRole="button"
 			accessibilityLabel={`Editar meta ${goal.name}`}
+			testID={`goal-row-${goal.id}`}
 			// TalkBack reads the card as one button, so its «Aportar» is offered as an action of it.
 			accessibilityActions={done ? [] : [{ name: "contribute", label: "Aportar" }]}
 			onAccessibilityAction={(event) => {
@@ -178,6 +188,7 @@ function GoalCard({
 					<Pressable
 						accessibilityRole="button"
 						accessibilityLabel={`Aportar a ${goal.name}`}
+						testID={`goal-contribute-${goal.id}`}
 						onPress={onContribute}
 						className="min-h-11 shrink-0 flex-row items-center gap-1 active:opacity-60"
 					>
@@ -229,7 +240,7 @@ function Goals({
 						Un viaje, una laptop, un curso. Cada meta junta su propio saldo.
 					</Text>
 					<View className="mt-3 self-start">
-						<Button label="Crear meta" onPress={onNewGoal} />
+						<Button label="Crear meta" testID="savings-new-goal" onPress={onNewGoal} />
 					</View>
 				</View>
 			) : (
@@ -245,7 +256,12 @@ function Goals({
 			)}
 			{goals.length === 0 ? null : (
 				<View className="mt-3.5">
-					<Button label="Nueva meta" variant="secondary" onPress={onNewGoal} />
+					<Button
+						label="Nueva meta"
+						variant="secondary"
+						testID="savings-new-goal"
+						onPress={onNewGoal}
+					/>
 				</View>
 			)}
 		</View>
@@ -305,7 +321,7 @@ function SavingsBody({
 	// The sheet looks its goal up in the live list: gone (deleted elsewhere), it has nothing to show.
 	const goalId = panel && "goalId" in panel ? panel.goalId : null;
 	const goal = goalId === null ? null : (goals.find((item) => item.id === goalId) ?? null);
-	// While it slides away the sheet shows nothing: a goal that is gone must not turn into the fund or a new goal.
+	// While it slides away the sheet shows nothing: a goal that is gone must not turn into the fund.
 	const shown = panel && (goalId === null || goal !== null) ? panel : null;
 	const savedCents = goals.reduce((sum, item) => sum + item.savedCents, fund.fundCents);
 
@@ -314,10 +330,12 @@ function SavingsBody({
 		else setPanel(next);
 	}
 
-	function newGoal() {
-		// goalNeedsPlus is never true in Nuestro espacio, so the read-only offer still comes from open().
-		if (goalNeedsPlus({ space, goalCount: goals.length, hasPlus })) setPanel({ kind: "plus" });
-		else open({ kind: "goal", goalId: null });
+	/** G4 without `id`, G4e with it. goalNeedsPlus is never true in Nuestro espacio, so its offer comes next. */
+	function openGoal(id?: Goal["id"]) {
+		if (!id && goalNeedsPlus({ space, goalCount: goals.length, hasPlus }))
+			setPanel({ kind: "plus" });
+		else if (readOnly) router.push("/plus?feature=space");
+		else router.push({ pathname: "/goal", params: id ? { space, edit: id } : { space } });
 	}
 
 	return (
@@ -341,9 +359,9 @@ function SavingsBody({
 				/>
 				<Goals
 					goals={goals}
-					onNewGoal={newGoal}
+					onNewGoal={() => openGoal()}
 					onContribute={(id) => open({ kind: "contribute", goalId: id })}
-					onEdit={(id) => open({ kind: "goal", goalId: id })}
+					onEdit={openGoal}
 				/>
 			</ScrollView>
 			<BottomSheet isPresented={shown !== null} onDismiss={() => setPanel(null)}>
@@ -351,7 +369,6 @@ function SavingsBody({
 					<SavingsSheet
 						key={`${shown.kind}-${goalId}`}
 						space={space}
-						today={today}
 						panel={shown}
 						goal={goal}
 						fund={fund}

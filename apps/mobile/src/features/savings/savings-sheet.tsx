@@ -14,7 +14,7 @@ import { MoneyField } from "@/features/onboarding/money-field";
 import { PlusContent } from "@/features/plus/plus-sheet";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { ConfirmView, WarningText } from "./confirm-view";
-import { FundGoalSheet, GoalSheet } from "./goal-sheet";
+import { FundGoalSheet } from "./goal-sheet";
 import {
 	contributeAvailable,
 	contributeCents,
@@ -106,6 +106,7 @@ function ContributeSheet({
 				<MoneyField
 					large
 					label="Monto"
+					testID="savings-sheet-amount"
 					value={amount}
 					onChange={setAmount}
 					invalid={over !== null}
@@ -138,8 +139,15 @@ function ContributeSheet({
 					loading={actions.pending}
 					disabled={cents === null}
 					onPress={() => void save()}
+					testID="savings-sheet-save"
 				/>
-				{editing ? <WarningTextButton label="Eliminar" onPress={() => setDeleting(true)} /> : null}
+				{editing ? (
+					<WarningTextButton
+						label="Eliminar"
+						testID="savings-sheet-delete"
+						onPress={() => setDeleting(true)}
+					/>
+				) : null}
 			</View>
 		</View>
 	);
@@ -206,6 +214,7 @@ function WithdrawSheet({
 			<MoneyField
 				large
 				label="Monto a retirar"
+				testID="savings-withdraw-amount"
 				value={draft.amount}
 				onChange={(amount) => change({ amount })}
 				invalid={over !== null}
@@ -218,6 +227,8 @@ function WithdrawSheet({
 						options={REASON_OPTIONS}
 						selectedIndex={REASONS.indexOf(draft.reason)}
 						onChange={(index) => change({ reason: REASONS[index] })}
+						testID="savings-withdraw-reason"
+						optionTestIDs={REASONS.map((reason) => `savings-withdraw-reason-${reason}`)}
 					/>
 				</View>
 			</View>
@@ -245,6 +256,7 @@ function WithdrawSheet({
 					loading={actions.pending}
 					disabled={!fields}
 					onPress={() => void save()}
+					testID="savings-withdraw-save"
 				/>
 				{editing ? <WarningTextButton label="Eliminar" onPress={() => setDeleting(true)} /> : null}
 			</View>
@@ -285,15 +297,14 @@ export function EditSavingSheet({
 	);
 }
 
-/** What the one sheet of Ahorros shows. `goalId: null` is the fund (contribute) or a new goal. */
+/** What the one sheet of Ahorros shows. `goalId: null` is the fund. */
 export type SavingsPanel =
-	| { kind: "contribute" | "goal"; goalId: Goal["id"] | null }
+	| { kind: "contribute"; goalId: Goal["id"] | null }
 	| { kind: "withdraw" | "fundGoal" | "plus" };
 
 /** The content of the sheet for `panel`. `goal` is the one the panel points to, read from the live list. */
 export function SavingsSheet({
 	space,
-	today,
 	panel,
 	goal,
 	fund,
@@ -301,7 +312,6 @@ export function SavingsSheet({
 	onDone,
 }: {
 	space: "personal" | "household";
-	today: string;
 	panel: SavingsPanel;
 	goal: Goal | null;
 	fund: Fund;
@@ -333,8 +343,6 @@ export function SavingsSheet({
 					onDone={onDone}
 				/>
 			);
-		case "goal":
-			return <GoalSheet space={space} goal={goal} today={today} onDone={onDone} />;
 		case "plus":
 			return <PlusContent feature="goals" onClose={onDone} />;
 	}

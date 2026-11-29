@@ -8,11 +8,13 @@ export function DayRow({
 	value,
 	accessibilityLabel,
 	onPress,
+	testID,
 }: {
 	label: string;
 	value: string;
 	accessibilityLabel: string;
 	onPress: () => void;
+	testID?: string;
 }) {
 	const muted = useThemeColor("--color-muted-foreground");
 
@@ -20,6 +22,7 @@ export function DayRow({
 		<Pressable
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel}
+			testID={testID}
 			onPress={onPress}
 			className="min-h-14 flex-row items-center justify-between gap-3 py-3 active:opacity-60"
 		>

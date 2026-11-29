@@ -30,7 +30,7 @@ function OfferView({
 	const offer = FEATURE_OFFERS[feature];
 
 	return (
-		<View>
+		<View testID="plus-offer">
 			<View className="self-start rounded-full bg-primary/10 px-2.5 py-1">
 				<Text className="text-xs font-semibold text-primary">Plus</Text>
 			</View>

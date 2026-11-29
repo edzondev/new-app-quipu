@@ -83,8 +83,20 @@ function DeleteFlow({
 				</Text>
 			) : null}
 			<View className="mt-6 gap-2">
-				<Button label="Eliminar" variant="warning" loading={pending} onPress={onConfirm} />
-				<Button label="Cancelar" variant="secondary" disabled={pending} onPress={onCancel} />
+				<Button
+					label="Eliminar"
+					variant="warning"
+					loading={pending}
+					testID="confirm-delete"
+					onPress={onConfirm}
+				/>
+				<Button
+					label="Cancelar"
+					variant="secondary"
+					disabled={pending}
+					testID="confirm-cancel"
+					onPress={onCancel}
+				/>
 			</View>
 		</View>
 	);
@@ -292,6 +304,7 @@ function RegisterForm({
 			sub={detected?.bank}
 			changed={changed}
 			onClose={onClose}
+			closeTestID="register-close"
 			footer={
 				<Button
 					label={
@@ -307,6 +320,7 @@ function RegisterForm({
 						!canSaveAmount(amountCents) || (isNewIncome && !home) || (editing !== null && !changed)
 					}
 					onPress={() => void save()}
+					testID="register-save"
 				/>
 			}
 		>
@@ -316,6 +330,8 @@ function RegisterForm({
 						options={kinds.map((name) => KIND_LABELS[name])}
 						selectedIndex={kinds.indexOf(kind)}
 						onChange={(index) => setKind(kinds[index])}
+						// «Aporte», third and only in Nuestro espacio, has no id yet.
+						optionTestIDs={["register-kind-expense", "register-kind-income"]}
 					/>
 				</View>
 			)}
@@ -333,10 +349,15 @@ function RegisterForm({
 					placeholder="0.00"
 					placeholderTextColor={muted}
 					accessibilityLabel="Monto"
+					testID="register-amount"
 				/>
 			</View>
 			{tooManyDecimals ? (
-				<Text accessibilityRole="alert" className="mt-1.5 text-[13px] text-warning-foreground">
+				<Text
+					accessibilityRole="alert"
+					testID="register-error"
+					className="mt-1.5 text-[13px] text-warning-foreground"
+				>
 					{TOO_MANY_DECIMALS}
 				</Text>
 			) : null}
@@ -363,6 +384,7 @@ function RegisterForm({
 									key={name}
 									accessibilityRole="button"
 									accessibilityState={{ selected }}
+									testID={`register-envelope-${name}`}
 									accessibilityLabel={
 										balance === null
 											? EXPENSE_ENVELOPE_LABELS[index]
@@ -397,7 +419,10 @@ function RegisterForm({
 						})}
 					</View>
 					{expenseLine ? (
-						<Text className="mt-3.5 text-[13px] leading-[19px] text-muted-foreground">
+						<Text
+							testID="register-today-line"
+							className="mt-3.5 text-[13px] leading-[19px] text-muted-foreground"
+						>
 							{expenseLine}
 						</Text>
 					) : null}
@@ -432,7 +457,11 @@ function RegisterForm({
 
 			{editing ? (
 				<>
-					<WarningTextButton label={`Eliminar ${NOUNS[kind]}`} onPress={() => setDeleting(true)} />
+					<WarningTextButton
+						label={`Eliminar ${NOUNS[kind]}`}
+						testID="register-delete"
+						onPress={() => setDeleting(true)}
+					/>
 					<BottomSheet isPresented={deleting} onDismiss={() => setDeleting(false)}>
 						<DeleteFlow
 							row={editing}

@@ -49,7 +49,11 @@ function Envelopes({ home }: { home: Home }) {
 				const cents = home[key];
 				const fill = envelopeFillPercent(cents, home.assigned[key]);
 				return (
-					<View key={envelope} className="border-b border-border py-3">
+					<View
+						key={envelope}
+						testID={`home-envelope-${envelope}`}
+						className="border-b border-border py-3"
+					>
 						<View className="flex-row items-baseline justify-between gap-2.5">
 							<View className="min-w-0 flex-1 flex-row items-center gap-2.5">
 								<View className={`size-2 shrink-0 rounded-full ${ENVELOPE_DOT[envelope]}`} />
@@ -100,11 +104,13 @@ function DayNumber({
 	decimals,
 	over = false,
 	size = "lg",
+	testID,
 }: {
 	whole: string;
 	decimals: string;
 	over?: boolean;
 	size?: keyof typeof SIZES;
+	testID?: string;
 }) {
 	const classes = SIZES[size];
 
@@ -112,6 +118,7 @@ function DayNumber({
 		<View
 			accessible
 			accessibilityLabel={`S/ ${whole}.${decimals}`}
+			testID={testID}
 			className="flex-row items-start gap-1"
 		>
 			<Text className={`font-mono text-muted-foreground ${classes.currency}`}>S/</Text>
@@ -149,11 +156,12 @@ function DueSoon({ items, today }: { items: Item[]; today: string }) {
 	if (dueSoon.length === 0) return null;
 
 	return (
-		<View className="mt-[18px]">
+		<View testID="home-due-section" className="mt-[18px]">
 			<SectionLabel>Por pagar</SectionLabel>
 			{dueSoon.map((item, index) => (
 				<View
 					key={item.id}
+					testID={`home-due-item-${item.id}`}
 					className={`min-h-14 flex-row items-center justify-between gap-3 py-3 ${index < dueSoon.length - 1 ? "border-b border-border" : ""}`}
 				>
 					<View className="min-w-0 flex-1">
@@ -177,13 +185,16 @@ function Line({
 	label,
 	value,
 	strong = false,
+	testID,
 }: {
 	label: string;
 	value: string;
 	strong?: boolean;
+	testID?: string;
 }) {
 	return (
 		<View
+			testID={testID}
 			className={`flex-row items-baseline justify-between gap-3 py-2 ${strong ? "border-t border-border" : ""}`}
 		>
 			<Text
@@ -213,18 +224,28 @@ function FormulaSheet({
 				Lo libre, dividido entre los días que faltan para el cierre.
 			</Text>
 			<View className="mt-4">
-				<Line label="Libre en Necesidades + Gustos" value={`S/ ${formatCents(freeCents(home))}`} />
+				<Line
+					label="Libre en Necesidades + Gustos"
+					value={`S/ ${formatCents(freeCents(home))}`}
+					testID="home-formula-free"
+				/>
 				<Line
 					label={`÷ días hasta el cierre (${formatDay(home.endDate)})`}
 					value={String(home.daysLeft)}
+					testID="home-formula-days"
 				/>
-				<Line label="= puedes gastar hoy" value={`S/ ${formatCents(home.dailyCents)}`} strong />
+				<Line
+					label="= puedes gastar hoy"
+					value={`S/ ${formatCents(home.dailyCents)}`}
+					strong
+					testID="home-formula-daily"
+				/>
 			</View>
 			<Text className="mt-3 text-[13px] leading-[19px] text-muted-foreground">
 				Lo libre ya no incluye tus compromisos por pagar ni tu ahorro.
 			</Text>
 			<View className="mt-5">
-				<Button label="Entendido" onPress={onDismiss} />
+				<Button label="Entendido" testID="home-formula-close" onPress={onDismiss} />
 			</View>
 		</BottomSheet>
 	);
@@ -258,10 +279,11 @@ function PersonalHome({
 	return (
 		<>
 			<View className="mt-[22px] flex-row items-center gap-2">
-				<SectionLabel>{hero.label}</SectionLabel>
+				<SectionLabel testID="home-daily-label">{hero.label}</SectionLabel>
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel="Cómo se calcula"
+					testID="home-formula-open"
 					hitSlop={12}
 					onPress={() => setFormulaOpen(true)}
 					className="size-6 items-center justify-center rounded-full border-[1.5px] border-input active:opacity-60"
@@ -270,7 +292,12 @@ function PersonalHome({
 				</Pressable>
 			</View>
 			<View className="mt-2">
-				<DayNumber whole={hero.whole} decimals={hero.decimals} over={hero.over} />
+				<DayNumber
+					whole={hero.whole}
+					decimals={hero.decimals}
+					over={hero.over}
+					testID="home-daily-amount"
+				/>
 			</View>
 			<Text className="mt-2.5 text-[13px] text-muted-foreground">{subtitle}</Text>
 
@@ -384,7 +411,7 @@ export default function HomeScreen() {
 	if (!profile) return <HomeLoading />;
 
 	return (
-		<View className="flex-1 bg-background">
+		<View testID="home-screen" className="flex-1 bg-background">
 			<ScrollView
 				className="flex-1"
 				contentContainerClassName="px-6"
@@ -410,6 +437,7 @@ export default function HomeScreen() {
 				{/* TEMPORAL: enlace de prueba; se quita al conectar el informe del ciclo. */}
 				<Pressable
 					accessibilityRole="link"
+					testID="home-report-link"
 					className="mt-6 min-h-11 justify-center active:opacity-60"
 					onPress={() => router.push("/report")}
 				>

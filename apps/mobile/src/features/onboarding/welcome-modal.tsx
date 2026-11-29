@@ -150,6 +150,7 @@ function Content({
 	return (
 		<View
 			className="mx-4 overflow-hidden rounded-[28px] bg-popover"
+			testID="welcome-modal"
 			style={{ minHeight: height * 0.7 }}
 		>
 			<View className="h-[104px] items-center justify-center bg-secondary">
@@ -160,6 +161,7 @@ function Content({
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel="Cerrar"
+					testID="welcome-close"
 					onPress={onClose}
 					className="absolute top-2.5 left-2.5 size-11 items-center justify-center rounded-full border border-border bg-background active:opacity-60"
 				>
@@ -211,7 +213,7 @@ function Content({
 							/>
 						</View>
 						<View className="min-h-6 flex-1" />
-						<Button label="Siguiente" onPress={() => setStep(2)} />
+						<Button label="Siguiente" testID="welcome-next" onPress={() => setStep(2)} />
 					</>
 				) : (
 					<>

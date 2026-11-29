@@ -148,6 +148,7 @@ export default function OtpScreen() {
 						value={code}
 						onChangeText={onCodeChange}
 						accessibilityLabel="Código de 6 dígitos"
+						testID="verify-code-input"
 					/>
 				</View>
 
@@ -156,6 +157,7 @@ export default function OtpScreen() {
 						entering={enter}
 						exiting={exit}
 						accessibilityRole="alert"
+						testID="verify-error"
 						className="mt-3 text-[13px] text-warning-foreground"
 					>
 						{message}
@@ -169,6 +171,7 @@ export default function OtpScreen() {
 						<Pressable
 							accessibilityRole="button"
 							accessibilityState={{ disabled: resending }}
+							testID="verify-resend"
 							disabled={resending}
 							onPress={() => void resendCode()}
 							className={`min-h-11 justify-center ${resending ? "opacity-50" : ""} active:opacity-60`}
@@ -178,12 +181,16 @@ export default function OtpScreen() {
 							</Text>
 						</Pressable>
 					) : (
-						<Text className="min-h-11 py-3 font-mono text-[13px] text-muted-foreground">
+						<Text
+							testID="verify-resend-clock"
+							className="min-h-11 py-3 font-mono text-[13px] text-muted-foreground"
+						>
 							Reenviar en {formatClock(resend.left)}
 						</Text>
 					)}
 					<Pressable
 						accessibilityRole="button"
+						testID="verify-change-email"
 						onPress={() => router.back()}
 						className="min-h-11 justify-center active:opacity-60"
 					>
