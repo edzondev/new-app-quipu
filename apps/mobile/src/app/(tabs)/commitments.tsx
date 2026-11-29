@@ -14,6 +14,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
 import { LoadBoundary } from "@/components/ui/load-boundary";
+import { RowLink } from "@/components/ui/row-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaidSheet, PaySheet } from "@/features/commitments/commitment-sheet";
 import {
@@ -45,31 +46,6 @@ const PILL = {
 } as const satisfies Record<CommitmentStatus, { label: string; box: string; text: string } | null>;
 
 type Link = { label: string; onPress: () => void; testID?: string };
-
-function RowLink({
-	label,
-	onPress,
-	warning = false,
-	disabled = false,
-	testID,
-}: Link & { warning?: boolean; disabled?: boolean }) {
-	return (
-		<Pressable
-			accessibilityRole="button"
-			accessibilityState={{ disabled }}
-			testID={testID}
-			disabled={disabled}
-			onPress={onPress}
-			className="min-h-11 justify-center self-start active:opacity-60"
-		>
-			<Text
-				className={`text-[13px] font-semibold underline ${warning ? "text-warning-foreground" : "text-foreground"}`}
-			>
-				{label}
-			</Text>
-		</Pressable>
-	);
-}
 
 /** `onPress` opens the commitment; `pay` is the link under it and `below` what goes after it. */
 function CommitmentRow({
