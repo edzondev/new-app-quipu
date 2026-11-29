@@ -1,11 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import {
-	AMOUNT_KEYS,
-	ENVELOPE_LABELS,
-	type EnvelopeAmounts,
-	wholeSoles,
-} from "@quipu/backend/shared/budget";
+import type { EnvelopeAmounts } from "@quipu/backend/shared/budget";
 import { NAME_MAX } from "@quipu/backend/shared/name";
 import type { Split } from "@quipu/backend/shared/plan";
 import {
@@ -20,14 +15,12 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AngleLeft from "reicon-react-native/icons/AngleLeft";
 import Check from "reicon-react-native/icons/Check";
-import Minus from "reicon-react-native/icons/Minus";
-import Plus from "reicon-react-native/icons/Plus";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { KeyboardAvoidingView } from "@/components/ui/keyboard-avoiding-view";
@@ -35,9 +28,9 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
+import { SplitFields } from "@/features/cycle/split-fields";
 import { MoneyField } from "@/features/onboarding/money-field";
-import { SPLIT_STEP, stepSplit, useOnboarding } from "@/features/onboarding/use-onboarding";
-import { ENVELOPE_DOT } from "@/lib/envelope-dot";
+import { useOnboarding } from "@/features/onboarding/use-onboarding";
 import { enter } from "@/lib/motion";
 import { useThemeColor } from "@/lib/use-theme-color";
 
@@ -280,29 +273,6 @@ function StepCycle({
 	);
 }
 
-const ORDER = ["needs", "wants", "savings"] as const;
-
-function StepButton({
-	label,
-	onPress,
-	children,
-}: {
-	label: string;
-	onPress: () => void;
-	children: ReactNode;
-}) {
-	return (
-		<Pressable
-			accessibilityRole="button"
-			accessibilityLabel={label}
-			onPress={onPress}
-			className="size-11 items-center justify-center rounded-full bg-muted active:opacity-60"
-		>
-			{children}
-		</Pressable>
-	);
-}
-
 function StepSplit({
 	split,
 	amounts,
@@ -314,53 +284,12 @@ function StepSplit({
 	onChange: (split: Split) => void;
 	error: string | null;
 }) {
-	const foreground = useThemeColor("--color-foreground");
-
 	return (
 		<View>
 			<Text className="mb-1 text-4xl leading-[40px] font-semibold text-foreground">
 				Así se reparte
 			</Text>
-			{ORDER.map((envelope) => (
-				<View key={envelope} className="border-b border-border py-4">
-					<View className="flex-row items-center justify-between">
-						<View className="flex-row items-center gap-2.5">
-							<View className={`size-2 shrink-0 rounded-full ${ENVELOPE_DOT[envelope]}`} />
-							<Text className="text-[15px] font-semibold text-foreground">
-								{ENVELOPE_LABELS[envelope]}
-							</Text>
-						</View>
-						<View className="flex-row items-center gap-1.5">
-							<StepButton
-								label={`Bajar ${ENVELOPE_LABELS[envelope]}`}
-								onPress={() => onChange(stepSplit(split, envelope, -SPLIT_STEP))}
-							>
-								<Minus size={16} color={foreground} />
-							</StepButton>
-							<Text className="w-[52px] text-center font-mono text-[17px] text-foreground">
-								{split[envelope]}%
-							</Text>
-							<StepButton
-								label={`Subir ${ENVELOPE_LABELS[envelope]}`}
-								onPress={() => onChange(stepSplit(split, envelope, SPLIT_STEP))}
-							>
-								<Plus size={16} color={foreground} />
-							</StepButton>
-						</View>
-					</View>
-					<View className="mt-2.5 flex-row items-center gap-3">
-						<View className="h-[5px] flex-1 overflow-hidden rounded-full bg-muted">
-							<View
-								className={`h-full rounded-full ${ENVELOPE_DOT[envelope]}`}
-								style={{ width: `${split[envelope]}%` }}
-							/>
-						</View>
-						<Text className="w-[84px] text-right font-mono text-[13px] text-foreground">
-							S/ {wholeSoles(amounts[AMOUNT_KEYS[envelope]])}
-						</Text>
-					</View>
-				</View>
-			))}
+			<SplitFields split={split} amounts={amounts} onChange={onChange} />
 			<Text className="mt-3 text-[13px] text-muted-foreground">
 				Puedes cambiarlo cuando quieras en tus sobres.
 			</Text>
