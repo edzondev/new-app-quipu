@@ -5,7 +5,11 @@ import { convexTest } from "convex-test";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import authSchema from "../convex/betterAuth/schema";
-import { parsePlayProduct, playAmountCents } from "../convex/model/revenueCatEvents";
+import {
+	parsePlayProduct,
+	parseRevenueCatEvent,
+	playAmountCents,
+} from "../convex/model/revenueCatEvents";
 import { verifyAuthorization } from "../convex/model/revenueCatWebhook";
 import schema from "../convex/schema";
 import { DAY, onboardUser, START, subscribe } from "./couple";
@@ -45,7 +49,7 @@ function rcEvent(type: string, userId: string, over: Record<string, unknown> = {
 		type,
 		app_user_id: userId,
 		event_timestamp_ms: Date.parse(START) + sequence,
-		entitlement_ids: ["plus"],
+		entitlement_ids: ["quipu_plus"],
 		product_id: "quipu_plus:anual",
 		expiration_at_ms: RENEWS,
 		price: 24.5,
@@ -74,6 +78,36 @@ const hasPlus = async (person: Person) =>
 	(await person.as.query(api.profiles.myProfile, {}))?.hasPlus;
 const status = (person: Person) => person.as.query(api.billing.status, {});
 const plusRows = (t: Harness) => t.run((ctx) => ctx.db.query("plusEntitlements").take(5));
+
+// The body RevenueCat's sandbox sent for a real purchase: the entitlement is named as in the dashboard.
+test("a sandbox INITIAL_PURCHASE of quipu_plus is read, not ignored", () => {
+	const body = JSON.stringify({
+		api_version: "1.0",
+		event: {
+			id: "FA30284E-409A-4B64-BB78-FCA7D927C5DD",
+			type: "INITIAL_PURCHASE",
+			app_user_id: "jh79ygn9621rkpxgqgr1427etx8jgxx2",
+			entitlement_ids: ["quipu_plus"],
+			environment: "SANDBOX",
+			event_timestamp_ms: 1795917968988,
+			expiration_at_ms: 1795918268805,
+			price: 9.99,
+			price_in_purchased_currency: 9.99,
+			currency: "USD",
+			product_id: "monthly",
+			store: "TEST_STORE",
+		},
+	});
+	expect(parseRevenueCatEvent(body)).toMatchObject({
+		kind: "change",
+		change: {
+			eventId: "FA30284E-409A-4B64-BB78-FCA7D927C5DD",
+			type: "INITIAL_PURCHASE",
+			userIds: ["jh79ygn9621rkpxgqgr1427etx8jgxx2"],
+			productId: "monthly",
+		},
+	});
+});
 
 test("without Authorization, or with another secret, it answers 401 and writes nothing", async () => {
 	const { t, user } = await buyer();

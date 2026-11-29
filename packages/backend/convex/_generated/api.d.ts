@@ -32,6 +32,8 @@ import type * as model_polarEvents from "../model/polarEvents.js";
 import type * as model_polarWebhook from "../model/polarWebhook.js";
 import type * as model_progress from "../model/progress.js";
 import type * as model_purge from "../model/purge.js";
+import type * as model_revenueCatEvents from "../model/revenueCatEvents.js";
+import type * as model_revenueCatWebhook from "../model/revenueCatWebhook.js";
 import type * as model_spaces from "../model/spaces.js";
 import type * as polar from "../polar.js";
 import type * as profiles from "../profiles.js";
@@ -71,6 +73,8 @@ declare const fullApi: ApiFromModules<{
   "model/polarWebhook": typeof model_polarWebhook;
   "model/progress": typeof model_progress;
   "model/purge": typeof model_purge;
+  "model/revenueCatEvents": typeof model_revenueCatEvents;
+  "model/revenueCatWebhook": typeof model_revenueCatWebhook;
   "model/spaces": typeof model_spaces;
   polar: typeof polar;
   profiles: typeof profiles;

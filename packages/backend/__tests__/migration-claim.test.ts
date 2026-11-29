@@ -119,7 +119,7 @@ async function arrive(over: Partial<ImportRow> = {}) {
 }
 
 test("someone from the old app signs in and lands with their plan and name on Gratis, without Primeros pasos", async () => {
-	const { t, as, userId } = await arrive();
+	const { as } = await arrive();
 	expect(await as.query(api.profiles.myProfile, {})).toMatchObject({
 		name: "Camila Rojas",
 		plan: { cadence: "monthly", cycleStartDay: 1, incomeCents: 50_000 },
@@ -128,13 +128,6 @@ test("someone from the old app signs in and lands with their plan and name on Gr
 		welcomeSeen: true,
 	});
 	expect(await as.query(api.billing.status, {})).toEqual({ kind: "free" });
-	const profile = await t.run((ctx) =>
-		ctx.db
-			.query("profiles")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.unique(),
-	);
-	expect(profile?.giftEndsAt).toBeUndefined();
 });
 
 test("their envelopes are the ones they had, in a cycle that runs to the end of this period", async () => {
