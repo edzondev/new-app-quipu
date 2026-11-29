@@ -3,8 +3,8 @@ import { z } from "zod";
 import { type Interval, solesToCents } from "../../shared/billing";
 import { issuePaths } from "./polarEvents";
 
-/** The RevenueCat entitlement that is Quipu Plus. */
-const PLUS_ENTITLEMENT = "plus";
+/** The RevenueCat entitlement that is Quipu Plus, as named in the RevenueCat dashboard. */
+const PLUS_ENTITLEMENT = "quipu_plus";
 
 /**
  * Play base plans and the interval each one bills. EXAMPLE ids: replace them with the real base
