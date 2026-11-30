@@ -3,11 +3,15 @@ import { logOutPurchases } from "@/features/plus/purchases";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/lib/query-client";
 
-// The session change moves the guard in _layout.tsx to sign-in by itself.
+// The Expo plugin empties the session before sending the request, so the guard in _layout.tsx moves
+// to sign-in by itself. Better Auth's refetch after it would mark that empty session as pending:
+// Convex reports isLoading again and _layout.tsx swaps sign-in for the loader and back.
+const endSession = () => authClient.signOut({ fetchOptions: { disableSignal: true } });
+
 export async function signOut() {
 	try {
 		await logOutPurchases();
-		const { error } = await authClient.signOut();
+		const { error } = await endSession();
 		if (error) throw error;
 	} catch {
 		// RevenueCat may be logged out already: the next Plus sheet must log it in again.
@@ -23,5 +27,5 @@ export async function signOut() {
  */
 export async function finishDeletionSignOut() {
 	await logOutPurchases();
-	await authClient.signOut().catch(() => undefined);
+	await endSession().catch(() => undefined);
 }
