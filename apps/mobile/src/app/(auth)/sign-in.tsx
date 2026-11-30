@@ -5,11 +5,9 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Fingerprint from "reicon-react-native/icons/Fingerprint";
 import { QuipuLogo } from "@/components/quipu-logo";
 import { Button } from "@/components/ui/button";
 import { KeyboardAvoidingView } from "@/components/ui/keyboard-avoiding-view";
-import { PressableScale } from "@/components/ui/pressable-scale";
 import { emailError } from "@/features/auth/validation";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
 import { sendSignInCode } from "@/lib/auth-client";
@@ -22,7 +20,6 @@ export default function SignInScreen() {
 	const [email, setEmail] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [sending, setSending] = useState(false);
-	const foreground = useThemeColor("--color-foreground");
 	const muted = useThemeColor("--color-muted-foreground");
 	async function submit() {
 		if (sending) return;
@@ -110,27 +107,6 @@ export default function SignInScreen() {
 							onPress={() => void submit()}
 						/>
 					</View>
-
-					<View className="my-5 flex-row items-center gap-3.5">
-						<View className="h-px flex-1 bg-input" />
-						<Text className="text-xs text-muted-foreground">o</Text>
-						<View className="h-px flex-1 bg-input" />
-					</View>
-
-					<PressableScale
-						accessibilityRole="button"
-						testID="signin-passkey"
-						// Luego: diálogo del sistema (passkey) al conectar Convex.
-						className="h-[52px] flex-row items-center justify-center gap-2 rounded-full border border-input px-[26px]"
-					>
-						<Fingerprint size={20} color={foreground} />
-						<Text className="text-[15px] font-semibold text-foreground">
-							Entrar con huella o rostro
-						</Text>
-					</PressableScale>
-					<Text className="mt-2.5 text-center text-xs text-muted-foreground">
-						Usa el desbloqueo de tu celular.
-					</Text>
 				</View>
 
 				<View className="flex-row justify-center gap-7 pb-1.5">

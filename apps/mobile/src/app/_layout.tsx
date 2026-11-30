@@ -58,7 +58,6 @@ function Screens() {
 				/>
 				<Stack.Screen name="detection" />
 				<Stack.Screen name="settings/index" />
-				<Stack.Screen name="settings/security" />
 				<Stack.Screen name="plan" />
 			</Stack.Protected>
 		</Stack>

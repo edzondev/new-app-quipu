@@ -1,23 +1,56 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
+import { formatLimaTime } from "@quipu/backend/shared/dates";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, router, Tabs } from "expo-router";
-import type { ComponentType } from "react";
-import { type ColorValue, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { ComponentType, ReactNode } from "react";
+import { type ColorValue, Text, View } from "react-native";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import Calendar from "reicon-react-native/icons/Calendar";
 import ChartBar from "reicon-react-native/icons/ChartBar";
 import Home from "reicon-react-native/icons/Home";
 import List from "reicon-react-native/icons/List";
 import Plus from "reicon-react-native/icons/Plus";
 import ShieldCheck from "reicon-react-native/icons/ShieldCheck";
+import WifiOff from "reicon-react-native/icons/WifiOff";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { HomeLoading } from "@/features/home/home-skeleton";
 import { NameScreen } from "@/features/household/name-screen";
 import { SpaceProvider, useSpace } from "@/features/household/space-context";
 import { FAB_PLUS_SIZE, FLOATING_ACTIONS_OFFSET, TabBar } from "@/features/navigation/tab-bar";
 import { DeletionPending } from "@/features/settings/deletion-pending";
+import { useOfflineSince } from "@/lib/connection";
 import { useThemeColor } from "@/lib/use-theme-color";
+
+/** O2: without a connection, a neutral strip over every tab says how old the data on screen is. */
+function OfflineFrame({ children }: { children: ReactNode }) {
+	const insets = useSafeAreaInsets();
+	const foreground = useThemeColor("--color-foreground");
+	const since = useOfflineSince();
+
+	// Same tree either way, so the tabs keep their state when the strip comes and goes.
+	return (
+		<View className="flex-1 bg-background">
+			{since !== null ? (
+				<View className="px-6" style={{ paddingTop: insets.top + 12 }}>
+					<View
+						accessibilityLiveRegion="polite"
+						className="flex-row items-center gap-2.5 rounded-[18px] bg-muted px-3.5 py-2.5"
+					>
+						<WifiOff size={16} color={foreground} />
+						<Text className="min-w-0 flex-1 text-[12.5px] font-semibold text-foreground">
+							{`Sin conexión · datos de las ${formatLimaTime(since)}`}
+						</Text>
+					</View>
+				</View>
+			) : null}
+			{/* The strip already sits below the status bar: the screens under it start without the top inset. */}
+			<SafeAreaInsetsContext.Provider value={since !== null ? { ...insets, top: 0 } : insets}>
+				{children}
+			</SafeAreaInsetsContext.Provider>
+		</View>
+	);
+}
 
 function FloatingActions() {
 	const insets = useSafeAreaInsets();
@@ -83,31 +116,33 @@ export default function TabsLayout() {
 			initialSpace={profile.hasHousehold && !profile.plan ? "household" : "personal"}
 			hasHousehold={profile.hasHousehold}
 		>
-			<Tabs
-				tabBar={(props) => <TabBar {...props} />}
-				screenOptions={{
-					headerShown: false,
-					animation: "none",
-				}}
-			>
-				<Tabs.Screen name="index" options={{ title: "Inicio", tabBarIcon: tabIcon(Home) }} />
-				<Tabs.Screen
-					name="movements"
-					options={{ title: "Movimientos", tabBarIcon: tabIcon(List) }}
-				/>
-				<Tabs.Screen
-					name="progress"
-					options={{ title: "Progreso", tabBarIcon: tabIcon(ChartBar) }}
-				/>
-				<Tabs.Screen
-					name="savings"
-					options={{ title: "Ahorros", tabBarIcon: tabIcon(ShieldCheck) }}
-				/>
-				<Tabs.Screen
-					name="commitments"
-					options={{ title: "Compromisos", tabBarIcon: tabIcon(Calendar) }}
-				/>
-			</Tabs>
+			<OfflineFrame>
+				<Tabs
+					tabBar={(props) => <TabBar {...props} />}
+					screenOptions={{
+						headerShown: false,
+						animation: "none",
+					}}
+				>
+					<Tabs.Screen name="index" options={{ title: "Inicio", tabBarIcon: tabIcon(Home) }} />
+					<Tabs.Screen
+						name="movements"
+						options={{ title: "Movimientos", tabBarIcon: tabIcon(List) }}
+					/>
+					<Tabs.Screen
+						name="progress"
+						options={{ title: "Progreso", tabBarIcon: tabIcon(ChartBar) }}
+					/>
+					<Tabs.Screen
+						name="savings"
+						options={{ title: "Ahorros", tabBarIcon: tabIcon(ShieldCheck) }}
+					/>
+					<Tabs.Screen
+						name="commitments"
+						options={{ title: "Compromisos", tabBarIcon: tabIcon(Calendar) }}
+					/>
+				</Tabs>
+			</OfflineFrame>
 			<FloatingActions />
 		</SpaceProvider>
 	);
