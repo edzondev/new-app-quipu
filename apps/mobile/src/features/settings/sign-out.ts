@@ -15,3 +15,13 @@ export async function signOut() {
 		Alert.alert("No pudimos cerrar tu sesión. Intenta de nuevo.");
 	}
 }
+
+/**
+ * After confirming a deletion the server has already ended every session, so the sign-out request
+ * may fail: it changes nothing, because the client forgets its session before sending it.
+ * The query cache goes with the session, in _layout.tsx.
+ */
+export async function finishDeletionSignOut() {
+	await logOutPurchases();
+	await authClient.signOut().catch(() => undefined);
+}

@@ -1,5 +1,6 @@
-import type { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, NAME_MAX_LENGTH } from "@quipu/backend/shared/budget";
+import { useConvexMutation } from "@convex-dev/react-query";
+import { api } from "@quipu/backend/convex/_generated/api";
+import { formatCents, NAME_MAX_LENGTH, sumAmounts, wholeSoles } from "@quipu/backend/shared/budget";
 import {
 	type Cadence,
 	type CycleStartDay,
@@ -13,9 +14,12 @@ import {
 	describeCycleChange,
 	getStartDayLabel,
 } from "@quipu/backend/shared/start-day";
+import { useMutation } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import { router } from "expo-router";
 import { useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
@@ -34,7 +38,9 @@ import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
 import { SplitFields } from "@/features/cycle/split-fields";
 import { DEFAULT_SPACE_NAME } from "@/features/household/invite";
-import { SUBSCRIPTIONS_URL } from "./links";
+import { readError } from "@/lib/read-error";
+import { useSingleFlight } from "@/lib/use-single-flight";
+import { finishDeletionSignOut } from "./sign-out";
 
 function CadenceChips({
 	cadence,
@@ -174,7 +180,10 @@ function SplitForm({ home, space, onSave, onClose }: SplitProps & { onClose: () 
 
 	return (
 		<View>
-			<SheetHeader title="Editar reparto" />
+			<SheetHeader
+				title="Editar reparto"
+				sub={`Ingreso a repartir: S/ ${wholeSoles(sumAmounts(home))}`}
+			/>
 			<SplitFields split={split} amounts={preview?.envelopes ?? home} onChange={setSplit} />
 			{preview ? (
 				<Text className="mt-4 text-sm text-foreground">
@@ -220,14 +229,33 @@ type Content = {
 	date: string;
 	lines: string[];
 	stillPaying: boolean;
-	onConfirm: () => void;
 	onClose: () => void;
 };
 
 // The sheet unmounts its content when it closes: each opening starts at the notice.
-function DeleteContent({ email, date, lines, stillPaying, onConfirm, onClose }: Content) {
+function DeleteContent({ email, date, lines, stillPaying, onClose }: Content) {
 	const [step, setStep] = useState<"notice" | "code">("notice");
 	const [code, setCode] = useState("");
+	const send = useMutation({ mutationFn: useConvexMutation(api.accountDeletion.requestCode) });
+	const sendOnce = useSingleFlight(send.mutateAsync);
+	const confirmCode = useConvexMutation(api.accountDeletion.confirm);
+	const confirm = useMutation({
+		// Signing out in here keeps «Eliminando…» until the app goes back to sign-in.
+		mutationFn: async (otp: string) => {
+			const result = await confirmCode({ code: otp });
+			// A wrong or expired code comes back as a result: an error shows it like any other.
+			if (!result.ok) throw new ConvexError(result.error);
+			await finishDeletionSignOut();
+		},
+	});
+	const confirmOnce = useSingleFlight(confirm.mutateAsync);
+	const codeError = confirm.error
+		? readError(confirm.error, "No pudimos eliminar tu cuenta. Intenta de nuevo.")
+		: null;
+
+	async function sendCode() {
+		if (await sendOnce({})) setStep("code");
+	}
 
 	if (step === "code") {
 		return (
@@ -240,19 +268,25 @@ function DeleteContent({ email, date, lines, stillPaying, onConfirm, onClose }: 
 				<Text className="mt-5 text-xs text-muted-foreground">Código</Text>
 				<TextField
 					value={code}
-					onChangeText={(text) => setCode(otpDigits(text))}
+					onChangeText={(text) => {
+						setCode(otpDigits(text));
+						confirm.reset();
+					}}
 					keyboardType="number-pad"
 					autoComplete="one-time-code"
 					autoFocus
 					accessibilityLabel="Código de 6 dígitos"
+					testID="delete-code-input"
 				/>
+				<FieldError>{codeError}</FieldError>
 				<Text className="mt-2 text-[13px] text-muted-foreground">Vence en 5 minutos.</Text>
 				<View className="mt-5 gap-2">
 					<Button
-						label="Eliminar cuenta"
+						label={confirm.isPending ? "Eliminando…" : "Eliminar cuenta"}
 						variant="warning"
-						disabled={code.length < CODE_LENGTH}
-						onPress={onConfirm}
+						disabled={code.length < CODE_LENGTH || confirm.isPending}
+						onPress={() => void confirmOnce(code)}
+						testID="delete-confirm"
 					/>
 					<Button label="Cancelar" variant="secondary" onPress={onClose} />
 				</View>
@@ -283,13 +317,26 @@ function DeleteContent({ email, date, lines, stillPaying, onConfirm, onClose }: 
 						<Button
 							label="Administrar suscripción"
 							variant="secondary"
-							onPress={() => void Linking.openURL(SUBSCRIPTIONS_URL)}
+							onPress={() => {
+								onClose();
+								router.push("/plan");
+							}}
 						/>
 					</View>
 				</View>
 			) : null}
+			<FieldError>
+				{send.error
+					? readError(send.error, "No pudimos enviar el código. Intenta de nuevo.")
+					: null}
+			</FieldError>
 			<View className="mt-6 gap-2">
-				<Button label="Enviar código" variant="warning" onPress={() => setStep("code")} />
+				<Button
+					label={send.isPending ? "Enviando…" : "Enviar código"}
+					variant="warning"
+					disabled={send.isPending}
+					onPress={() => void sendCode()}
+				/>
 				<Button label="Cancelar" variant="secondary" onPress={onClose} />
 			</View>
 		</View>
