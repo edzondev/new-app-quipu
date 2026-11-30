@@ -12,7 +12,7 @@ import Plus from "reicon-react-native/icons/Plus";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { LoadBoundary } from "@/components/ui/load-boundary";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonGroup } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
@@ -280,20 +280,6 @@ function Stat({ label, value }: { label: string; value: string }) {
 	);
 }
 
-function SavingsSkeleton() {
-	return (
-		<View
-			accessibilityLabel="Cargando"
-			accessibilityState={{ busy: true }}
-			className="gap-3.5 pt-3.5"
-		>
-			<Skeleton className="h-9" />
-			<Skeleton className="h-44" />
-			<Skeleton className="h-24" />
-		</View>
-	);
-}
-
 function SavingsBody({
 	space,
 	today,
@@ -305,20 +291,17 @@ function SavingsBody({
 }) {
 	const insets = useSafeAreaInsets();
 	const [panel, setPanel] = useState<SavingsPanel | null>(null);
+	// Without Plus, Nuestro espacio is read-only: every write opens the offer instead, like the web.
+	const { readOnly } = useSpace();
 	useEnsureOpen(space, today);
-	const [{ data: fund }, { data: goals }, { data: home }, { data: household }] = useSuspenseQueries(
-		{
-			queries: [
-				queryOptions(convexQuery(api.goals.fund, { space, today })),
-				queryOptions(convexQuery(api.goals.list, { space })),
-				// The same Ahorro as getBalances (cycle.envelopes), already cached by Inicio and Registrar.
-				queryOptions(convexQuery(api.balances.getHome, { space, today })),
-				// Without Plus, Nuestro espacio is read-only: every write opens the offer instead, like the web.
-				queryOptions(convexQuery(api.household.get, {})),
-			],
-		},
-	);
-	const readOnly = space === "household" && household?.plus.active === false;
+	const [{ data: fund }, { data: goals }, { data: home }] = useSuspenseQueries({
+		queries: [
+			queryOptions(convexQuery(api.goals.fund, { space, today })),
+			queryOptions(convexQuery(api.goals.list, { space })),
+			// The same Ahorro as getBalances (cycle.envelopes), already cached by Inicio and Registrar.
+			queryOptions(convexQuery(api.balances.getHome, { space, today })),
+		],
+	});
 	// The sheet looks its goal up in the live list: gone (deleted elsewhere), it has nothing to show.
 	const goalId = panel && "goalId" in panel ? panel.goalId : null;
 	const goal = goalId === null ? null : (goals.find((item) => item.id === goalId) ?? null);
@@ -402,7 +385,10 @@ export default function SavingsScreen() {
 				) : space === "personal" && profile && !profile.plan ? (
 					<EmptyPersonal />
 				) : (
-					<LoadBoundary message="No pudimos cargar tus ahorros." fallback={<SavingsSkeleton />}>
+					<LoadBoundary
+						message="No pudimos cargar tus ahorros."
+						fallback={<SkeletonGroup className="gap-3.5 pt-3.5" blocks={["h-9", "h-44", "h-24"]} />}
+					>
 						{/* A new space or day remounts the body: an open sheet never writes to the wrong one. */}
 						<SavingsBody
 							key={`${space}-${today}`}

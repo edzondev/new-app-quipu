@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
 import { LoadBoundary } from "@/components/ui/load-boundary";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonGroup } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyHousehold } from "@/features/household/empty-household";
@@ -25,18 +25,17 @@ import { TAB_BAR_SPACE } from "@/features/navigation/tab-bar";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { enter, exit, layout } from "@/lib/motion";
 
-type MarginTone = "default" | "over" | "muted";
-
-function cycleTitle(startDate: string, endDate: string, today: string) {
-	return `${formatPastDay(startDate, today)} – ${formatPastDay(endDate, today)}`;
-}
-
-function marginText(marginCents: number): { text: string; tone: MarginTone } {
-	if (marginCents > 0) return { text: `Sobró S/ ${wholeSoles(marginCents)}`, tone: "default" };
-	if (marginCents < 0) {
-		return { text: `Te pasaste por S/ ${wholeSoles(-marginCents)}`, tone: "over" };
+function marginText(marginCents: number) {
+	if (marginCents > 0) {
+		return { text: `Sobró S/ ${wholeSoles(marginCents)}`, className: "text-foreground" };
 	}
-	return { text: "Cerraste sin sobrante", tone: "muted" };
+	if (marginCents < 0) {
+		return {
+			text: `Te pasaste por S/ ${wholeSoles(-marginCents)}`,
+			className: "text-warning-foreground",
+		};
+	}
+	return { text: "Cerraste sin sobrante", className: "text-muted-foreground" };
 }
 
 function leftText(cents: number) {
@@ -48,12 +47,6 @@ function leftText(cents: number) {
 type Space = "personal" | "household";
 type Page = FunctionReturnType<typeof api.progress.list>;
 type Cycle = Page["cycles"][number];
-
-const MARGIN_TEXT = {
-	default: "text-foreground",
-	over: "text-warning-foreground",
-	muted: "text-muted-foreground",
-} as const satisfies Record<MarginTone, string>;
 
 const SPENDABLE = ["needs", "wants"] as const;
 
@@ -70,10 +63,10 @@ function Summary({ cycle, today, icon }: { cycle: Cycle; today: string; icon: Re
 					className="min-w-0 flex-1 text-[15px] font-semibold text-foreground"
 					numberOfLines={1}
 				>
-					{cycleTitle(cycle.startDate, cycle.endDate, today)}
+					{`${formatPastDay(cycle.startDate, today)} – ${formatPastDay(cycle.endDate, today)}`}
 				</Text>
 			</View>
-			<Text className={`shrink-0 text-sm ${MARGIN_TEXT[margin.tone]}`}>{margin.text}</Text>
+			<Text className={`shrink-0 text-sm ${margin.className}`}>{margin.text}</Text>
 			{icon}
 		</View>
 	);
@@ -174,10 +167,6 @@ function CycleRow({
 	);
 }
 
-function Title() {
-	return <Text className="text-3xl font-semibold text-foreground">Progreso</Text>;
-}
-
 function Streak({ streak, exact }: { streak: number; exact: boolean }) {
 	if (streak === 0) {
 		return (
@@ -201,15 +190,7 @@ function Streak({ streak, exact }: { streak: number; exact: boolean }) {
 	);
 }
 
-function RowsSkeleton() {
-	return (
-		<View accessibilityLabel="Cargando" accessibilityState={{ busy: true }} className="gap-3 pt-6">
-			<Skeleton className="h-11" />
-			<Skeleton className="h-11" />
-			<Skeleton className="h-11" />
-		</View>
-	);
-}
+const ROWS_SKELETON = <SkeletonGroup className="gap-3 pt-6" blocks={["h-11", "h-11", "h-11"]} />;
 
 function EmptyHistory({ hidden }: { hidden: number }) {
 	return (
@@ -276,7 +257,7 @@ function CyclesPage({ page, space, today, first, skips }: PageProps & { page: Pa
 				))}
 			</LayoutAnimationConfig>
 			{next === null ? null : showNext ? (
-				<LoadBoundary message={LOAD_ERROR} fallback={<RowsSkeleton />}>
+				<LoadBoundary message={LOAD_ERROR} fallback={ROWS_SKELETON}>
 					<OlderPage space={space} today={today} before={next} first={false} skips={0} />
 				</LoadBoundary>
 			) : (
@@ -345,12 +326,12 @@ export default function ProgressScreen() {
 				paddingBottom: insets.bottom + TAB_BAR_SPACE,
 			}}
 		>
-			<Title />
+			<Text className="text-3xl font-semibold text-foreground">Progreso</Text>
 			{needsHousehold ? (
 				<EmptyHousehold />
 			) : (
 				// key: another space starts again from its first page.
-				<LoadBoundary key={space} message={LOAD_ERROR} fallback={<RowsSkeleton />}>
+				<LoadBoundary key={space} message={LOAD_ERROR} fallback={ROWS_SKELETON}>
 					<ProgressBody space={space} today={today} />
 				</LoadBoundary>
 			)}

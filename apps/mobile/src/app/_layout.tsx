@@ -16,11 +16,6 @@ import { ensureReminder } from "../../modules/quipu-detection";
 // (tabs) siempre queda debajo: un enlace directo a /register o /detection tiene a dónde volver.
 export const unstable_settings = { anchor: "(tabs)" };
 
-const sheetOptions = {
-	presentation: "transparentModal",
-	animation: "none",
-} as const;
-
 // A long form covers the tabs and rises from below. On iOS only ✕ closes it, so unsaved changes always ask.
 const fullScreenFormOptions = {
 	presentation: "fullScreenModal",
@@ -57,7 +52,10 @@ function Screens() {
 				<Stack.Screen name="register" options={fullScreenFormOptions} />
 				<Stack.Screen name="commitment" options={fullScreenFormOptions} />
 				<Stack.Screen name="goal" options={fullScreenFormOptions} />
-				<Stack.Screen name="plus" options={sheetOptions} />
+				<Stack.Screen
+					name="plus"
+					options={{ presentation: "transparentModal", animation: "none" }}
+				/>
 				<Stack.Screen name="detection" />
 				<Stack.Screen name="settings/index" />
 				<Stack.Screen name="settings/security" />

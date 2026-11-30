@@ -10,6 +10,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
+import { ConfirmView } from "@/components/ui/confirm-view";
 import { FieldError } from "@/components/ui/field";
 import { SheetHeader } from "@/components/ui/sheet-header";
 import { WarningTextButton } from "@/components/ui/warning-text-button";
@@ -21,15 +22,6 @@ import { useCommitmentActions } from "./use-commitment-actions";
 
 type Space = "personal" | "household";
 type Item = FunctionReturnType<typeof api.commitments.list>["items"][number];
-
-function ErrorLine({ error }: { error: string | null }) {
-	if (!error) return null;
-	return (
-		<Text accessibilityRole="alert" className="mt-3 text-[13px] text-warning-foreground">
-			{error}
-		</Text>
-	);
-}
 
 /** The web's confirmation, in the same sheet like D4. */
 export function RemoveConfirm({
@@ -50,31 +42,18 @@ export function RemoveConfirm({
 	}
 
 	return (
-		<View>
-			<Text className="text-[28px] leading-8 font-semibold text-foreground">
-				¿Borrar el compromiso?
-			</Text>
-			<Text className="mt-2 text-sm leading-5 text-muted-foreground">
-				«{item.name}» deja de reservar dinero. Los pagos que ya hiciste se quedan en Movimientos.
-			</Text>
-			<ErrorLine error={actions.error} />
-			<View className="mt-6 mb-2 gap-2">
-				<Button
-					label="Borrar compromiso"
-					variant="warning"
-					loading={actions.pending}
-					onPress={() => void remove()}
-					testID="commitment-delete-confirm"
-				/>
-				<Button
-					label="Mantener compromiso"
-					testID="commitment-delete-keep"
-					variant="secondary"
-					disabled={actions.pending}
-					onPress={onCancel}
-				/>
-			</View>
-		</View>
+		<ConfirmView
+			title="¿Borrar el compromiso?"
+			body={`«${item.name}» deja de reservar dinero. Los pagos que ya hiciste se quedan en Movimientos.`}
+			confirmLabel="Borrar compromiso"
+			cancelLabel="Mantener compromiso"
+			pending={actions.pending}
+			error={actions.error}
+			onConfirm={() => void remove()}
+			onCancel={onCancel}
+			confirmTestID="commitment-delete-confirm"
+			cancelTestID="commitment-delete-keep"
+		/>
 	);
 }
 
@@ -158,11 +137,7 @@ export function PaySheet({
 					Se registra un movimiento en {ENVELOPE_LABELS[item.envelope]}.
 				</Text>
 			</View>
-			{actions.error ? (
-				<Text accessibilityRole="alert" className="mt-3.5 text-[13px] text-warning-foreground">
-					{actions.error}
-				</Text>
-			) : null}
+			<FieldError className="mt-3.5">{actions.error}</FieldError>
 			<View className="mt-[18px] mb-2">
 				<Button
 					label="Marcar pagado"

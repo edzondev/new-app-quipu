@@ -11,7 +11,8 @@ import AngleLeft from "reicon-react-native/icons/AngleLeft";
 import AngleRight from "reicon-react-native/icons/AngleRight";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { ConfirmView } from "@/components/ui/confirm-view";
+import { Field, FieldError } from "@/components/ui/field";
 import { FullScreenForm, useCloseScreen } from "@/components/ui/full-screen-form";
 import { OptionList } from "@/components/ui/option-list";
 import { SheetHeader } from "@/components/ui/sheet-header";
@@ -19,7 +20,6 @@ import { TextField } from "@/components/ui/text-field";
 import { WarningTextButton } from "@/components/ui/warning-text-button";
 import { DayRow } from "@/features/cycle/day-row";
 import { MoneyField } from "@/features/onboarding/money-field";
-import { ConfirmView, WarningText } from "@/features/savings/confirm-view";
 import {
 	type GoalDraft,
 	goalDraft,
@@ -169,7 +169,7 @@ function GoalForm({
 					accessibilityLabel="Nombre de la meta"
 					testID="goal-name"
 				/>
-				<WarningText>{errors?.name ?? null}</WarningText>
+				<FieldError className="mt-3">{errors?.name}</FieldError>
 			</Field>
 			<Field label="Meta">
 				<MoneyField
@@ -180,7 +180,7 @@ function GoalForm({
 					testID="goal-target"
 					invalid={Boolean(errors?.amount)}
 				/>
-				<WarningText>{errors?.amount ?? null}</WarningText>
+				<FieldError className="mt-3">{errors?.amount}</FieldError>
 			</Field>
 			<DayRow
 				label="Para cuándo · opcional"
@@ -189,7 +189,7 @@ function GoalForm({
 				onPress={() => open("month")}
 				testID="goal-month"
 			/>
-			<WarningText>{actions.error}</WarningText>
+			<FieldError className="mt-3">{actions.error}</FieldError>
 
 			{goal ? (
 				<WarningTextButton
@@ -231,15 +231,12 @@ function GoalForm({
 }
 
 /** Reads the cache that Ahorros already filled, with the same key. Only an edit needs its goal first. */
-function GoalBody({
-	space,
-	today,
-	editId,
-}: {
-	space: Space;
-	today: string;
-	editId: string | null;
-}) {
+export default function GoalScreen() {
+	const params = useLocalSearchParams();
+	const space = params.space === "household" ? "household" : "personal";
+	const editId = typeof params.edit === "string" ? params.edit : null;
+	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
+	const [today] = useState(getLimaDate);
 	const { data: goals } = useQuery(convexQuery(api.goals.list, { space }));
 
 	const found = goals?.find((item) => item.id === editId) ?? null;
@@ -253,14 +250,4 @@ function GoalBody({
 	if (editId !== null && !goal) return null;
 
 	return <GoalForm key={goal?.id} space={space} goal={goal} today={today} onClose={close} />;
-}
-
-export default function GoalScreen() {
-	const params = useLocalSearchParams();
-	const space = params.space === "household" ? "household" : "personal";
-	const editId = typeof params.edit === "string" ? params.edit : null;
-	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
-	const [today] = useState(getLimaDate);
-
-	return <GoalBody space={space} today={today} editId={editId} />;
 }

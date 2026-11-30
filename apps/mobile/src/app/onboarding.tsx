@@ -1,21 +1,30 @@
-import { convexQuery } from "@convex-dev/react-query";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import type { EnvelopeAmounts } from "@quipu/backend/shared/budget";
+import { type EnvelopeAmounts, splitIncome, toCents } from "@quipu/backend/shared/budget";
+import { getLimaDate } from "@quipu/backend/shared/dates";
 import { NAME_MAX } from "@quipu/backend/shared/name";
+import {
+	cycleStepSchema,
+	nameStepSchema,
+	splitStepSchema,
+	todayStepSchema,
+} from "@quipu/backend/shared/onboarding-schemas";
 import type { Split } from "@quipu/backend/shared/plan";
 import {
+	DEFAULT_START_DAY,
 	describePayday,
 	FREQUENCIES,
 	type Frequency,
 	FREQUENCY_LABELS,
-	type getCyclePlan,
+	getCyclePlan,
 	getStartDayLabel,
 	getStartDayTitle,
+	isFrequency,
 } from "@quipu/backend/shared/start-day";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +32,7 @@ import AngleLeft from "reicon-react-native/icons/AngleLeft";
 import Check from "reicon-react-native/icons/Check";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { KeyboardAvoidingView } from "@/components/ui/keyboard-avoiding-view";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,11 +40,12 @@ import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
 import { SplitFields } from "@/features/cycle/split-fields";
 import { MoneyField } from "@/features/onboarding/money-field";
-import { useOnboarding } from "@/features/onboarding/use-onboarding";
 import { enter } from "@/lib/motion";
+import { readError } from "@/lib/read-error";
 import { useThemeColor } from "@/lib/use-theme-color";
 
 const STEPS = [1, 2, 3, 4] as const;
+const DEFAULT_SPLIT: Split = { needs: 50, wants: 30, savings: 20 };
 
 const FREQUENCY_TEST_IDS: Record<Frequency, string> = {
 	monthly: "onboarding-pay-monthly",
@@ -108,11 +119,7 @@ function StepName({
 				onChangeText={onName}
 				accessibilityLabel="Tu nombre"
 			/>
-			{nameError ? (
-				<Text accessibilityRole="alert" className="mt-1.5 text-[13px] text-warning-foreground">
-					{nameError}
-				</Text>
-			) : null}
+			<FieldError>{nameError}</FieldError>
 		</View>
 	);
 }
@@ -144,11 +151,7 @@ function StepToday({
 					invalid={todayError !== null}
 				/>
 			</View>
-			{todayError ? (
-				<Text accessibilityRole="alert" className="mt-2 text-[13px] text-warning-foreground">
-					{todayError}
-				</Text>
-			) : null}
+			<FieldError className="mt-2">{todayError}</FieldError>
 		</View>
 	);
 }
@@ -262,11 +265,7 @@ function StepCycle({
 						invalid={incomeError !== null}
 					/>
 					<Text className="mt-1.5 text-xs text-muted-foreground">Si varía, déjalo vacío.</Text>
-					{incomeError ? (
-						<Text accessibilityRole="alert" className="mt-1.5 text-[13px] text-warning-foreground">
-							{incomeError}
-						</Text>
-					) : null}
+					<FieldError>{incomeError}</FieldError>
 				</>
 			) : null}
 		</View>
@@ -293,11 +292,7 @@ function StepSplit({
 			<Text className="mt-3 text-[13px] text-muted-foreground">
 				Puedes cambiarlo cuando quieras en tus sobres.
 			</Text>
-			{error ? (
-				<Text accessibilityRole="alert" className="mt-2 text-[13px] text-warning-foreground">
-					{error}
-				</Text>
-			) : null}
+			<FieldError className="mt-2">{error}</FieldError>
 		</View>
 	);
 }
@@ -320,26 +315,84 @@ export default function OnboardingScreen() {
 	if (profile?.plan) return <Redirect href="/" />;
 
 	// The form starts its name from the profile, so it mounts only once the profile is here.
-	return <OnboardingForm name={profile?.name ?? ""} />;
+	return <OnboardingForm profileName={profile?.name ?? ""} />;
 }
 
-function OnboardingForm({ name }: { name: string }) {
+function OnboardingForm({ profileName }: { profileName: string }) {
 	const insets = useSafeAreaInsets();
-	const flow = useOnboarding(name);
+	const complete = useMutation({ mutationFn: useConvexMutation(api.profiles.completeOnboarding) });
+	const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+	const [name, setName] = useState(profileName);
+	const [nameError, setNameError] = useState<string | null>(null);
+	const [frequency, setFrequency] = useState<Frequency | "">("");
+	const [startDay, setStartDay] = useState("1");
+	const [incomeText, setIncomeText] = useState("");
+	const [incomeError, setIncomeError] = useState<string | null>(null);
+	const [todayText, setTodayText] = useState("");
+	const [todayError, setTodayError] = useState<string | null>(null);
+	const [split, setSplit] = useState(DEFAULT_SPLIT);
+	const [splitError, setSplitError] = useState<string | null>(null);
 	const [dayOpen, setDayOpen] = useState(false);
-	const last = flow.step === 4;
-	const waitsForFrequency = flow.step === 2 && flow.plan === null;
-	const { step, back } = flow;
+	const saving = complete.isPending;
+	const saveError = complete.error
+		? readError(complete.error, "No pudimos guardar. Inténtalo otra vez.")
+		: null;
+	// The day is read on every render: with the app in the background it can change.
+	const plan = isFrequency(frequency) ? getCyclePlan(frequency, startDay, getLimaDate()) : null;
+	const last = step === 4;
+	const waitsForFrequency = step === 2 && plan === null;
+
+	function next() {
+		if (step === 1) {
+			const parsed = nameStepSchema.safeParse({ name });
+			setNameError(parsed.success ? null : parsed.error.issues[0].message);
+			if (parsed.success) setStep(2);
+		} else if (step === 2) {
+			const parsed = cycleStepSchema.safeParse({ frequency, startDay, cycleIncome: incomeText });
+			const incomeIssue = parsed.success
+				? undefined
+				: parsed.error.issues.find((issue) => issue.path[0] === "cycleIncome");
+			setIncomeError(incomeIssue?.message ?? null);
+			if (parsed.success) setStep(3);
+		} else if (step === 3) {
+			const parsed = todayStepSchema.safeParse({ todayAmount: todayText });
+			setTodayError(parsed.success ? null : parsed.error.issues[0].message);
+			if (parsed.success) setStep(4);
+		}
+	}
+
+	function back() {
+		complete.reset();
+		setStep((current) => (current === 4 ? 3 : current === 3 ? 2 : 1));
+	}
+
+	function finish() {
+		if (saving) return;
+		const parsed = splitStepSchema.safeParse({ split });
+		setSplitError(parsed.success ? null : parsed.error.issues[0].message);
+		// The cycle step does not let an unpicked frequency through; `plan` narrows the type.
+		if (!parsed.success || !plan) return;
+		complete.mutate({
+			name,
+			cadence: plan.cadence,
+			cycleStartDay: plan.cycleStartDay,
+			incomeCents: toCents(incomeText) || undefined,
+			todayCents: toCents(todayText),
+			split,
+		});
+	}
+
+	const onBack = useEffectEvent(back);
 
 	// Android back goes to the step before; on the first step it keeps its default.
 	useEffect(() => {
 		if (step === 1) return;
 		const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-			back();
+			onBack();
 			return true;
 		});
 		return () => subscription.remove();
-	}, [step, back]);
+	}, [step]);
 
 	return (
 		<KeyboardAvoidingView
@@ -348,7 +401,7 @@ function OnboardingForm({ name }: { name: string }) {
 			behavior="padding"
 		>
 			<View style={{ paddingTop: insets.top }}>
-				<StepHeader step={flow.step} onBack={flow.back} />
+				<StepHeader step={step} onBack={back} />
 			</View>
 			<ScrollView
 				className="flex-1"
@@ -357,31 +410,55 @@ function OnboardingForm({ name }: { name: string }) {
 			>
 				{/* The first step arrives with the screen; only moving between steps animates. */}
 				<LayoutAnimationConfig skipEntering>
-					<Animated.View key={flow.step} entering={enter}>
-						{flow.step === 1 ? (
-							<StepName name={flow.name} nameError={flow.nameError} onName={flow.setName} />
-						) : flow.step === 2 ? (
-							<StepCycle
-								frequency={flow.frequency}
-								onFrequency={flow.setFrequency}
-								plan={flow.plan}
-								onOpenDay={() => setDayOpen(true)}
-								incomeText={flow.incomeText}
-								incomeError={flow.incomeError}
-								onIncome={flow.setIncomeText}
+					<Animated.View key={step} entering={enter}>
+						{step === 1 ? (
+							<StepName
+								name={name}
+								nameError={nameError}
+								onName={(text) => {
+									setName(text);
+									setNameError(null);
+								}}
 							/>
-						) : flow.step === 3 ? (
+						) : step === 2 ? (
+							<StepCycle
+								frequency={frequency}
+								onFrequency={(picked) => {
+									setFrequency(picked);
+									setStartDay(DEFAULT_START_DAY[picked]);
+									// The income field is hidden without a fixed pay: nothing typed there may block the step.
+									if (picked === "variable") {
+										setIncomeText("");
+										setIncomeError(null);
+									}
+								}}
+								plan={plan}
+								onOpenDay={() => setDayOpen(true)}
+								incomeText={incomeText}
+								incomeError={incomeError}
+								onIncome={(text) => {
+									setIncomeText(text);
+									setIncomeError(null);
+								}}
+							/>
+						) : step === 3 ? (
 							<StepToday
-								todayText={flow.todayText}
-								todayError={flow.todayError}
-								onToday={flow.setTodayText}
+								todayText={todayText}
+								todayError={todayError}
+								onToday={(text) => {
+									setTodayText(text);
+									setTodayError(null);
+								}}
 							/>
 						) : (
 							<StepSplit
-								split={flow.split}
-								amounts={flow.envelopes}
-								onChange={flow.setSplit}
-								error={flow.splitError ?? flow.saveError}
+								split={split}
+								amounts={splitIncome(toCents(todayText), split)}
+								onChange={(picked) => {
+									setSplit(picked);
+									setSplitError(null);
+								}}
+								error={splitError ?? saveError}
 							/>
 						)}
 					</Animated.View>
@@ -389,21 +466,21 @@ function OnboardingForm({ name }: { name: string }) {
 			</ScrollView>
 			<View className="px-6 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
 				<Button
-					label={last ? (flow.saving ? "Guardando…" : "Empezar mi ciclo") : "Continuar"}
-					disabled={waitsForFrequency || (last && flow.saving)}
+					label={last ? (saving ? "Guardando…" : "Empezar mi ciclo") : "Continuar"}
+					disabled={waitsForFrequency || (last && saving)}
 					accessibilityHint={waitsForFrequency ? "Elige cada cuánto te pagan" : undefined}
-					onPress={last ? () => void flow.finish() : flow.next}
+					onPress={last ? finish : next}
 					testID={last ? "onboarding-start" : "onboarding-continue"}
 				/>
 			</View>
 
 			<BottomSheet isPresented={dayOpen} onDismiss={() => setDayOpen(false)}>
-				{flow.plan ? (
+				{plan ? (
 					<DayList
-						cadence={flow.plan.cadence}
-						value={flow.plan.cycleStartDay}
+						cadence={plan.cadence}
+						value={plan.cycleStartDay}
 						onPick={(day) => {
-							flow.setStartDay(String(day));
+							setStartDay(String(day));
 							setDayOpen(false);
 						}}
 					/>

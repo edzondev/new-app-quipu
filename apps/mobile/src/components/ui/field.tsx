@@ -11,11 +11,17 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 	);
 }
 
-/** The amber line under a field: why it cannot be saved yet. */
-export function FieldError({ children }: { children: string | null | undefined }) {
+/** The amber line under a field or a button: why it cannot be saved yet. `className` is its top margin. */
+export function FieldError({
+	children,
+	className = "mt-1.5",
+}: {
+	children: string | null | undefined;
+	className?: string;
+}) {
 	if (!children) return null;
 	return (
-		<Text accessibilityRole="alert" className="mt-1.5 text-[13px] text-warning-foreground">
+		<Text accessibilityRole="alert" className={`${className} text-[13px] text-warning-foreground`}>
 			{children}
 		</Text>
 	);

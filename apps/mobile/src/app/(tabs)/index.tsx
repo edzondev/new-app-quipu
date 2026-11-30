@@ -1,5 +1,6 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
+import { moneyLabel } from "@quipu/backend/shared/activity";
 import { AMOUNT_KEYS, ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
 import { closeNoticeText, householdCloseNoticeText } from "@quipu/backend/shared/close-notice";
 import { daysBetween, formatDay, formatDaysLeft, formatRange } from "@quipu/backend/shared/dates";
@@ -91,34 +92,17 @@ function Envelopes({ home }: { home: Home }) {
 	);
 }
 
-const SIZES = {
-	lg: {
-		currency: "mt-2.5 text-2xl",
-		number: "text-[80px]",
-		decimals: "mt-2 text-[36px]",
-	},
-	md: {
-		currency: "mt-1.5 text-xl",
-		number: "text-[56px]",
-		decimals: "mt-1.5 text-[26px]",
-	},
-} as const;
-
 function DayNumber({
 	whole,
 	decimals,
-	over = false,
-	size = "lg",
+	over,
 	testID,
 }: {
 	whole: string;
 	decimals: string;
-	over?: boolean;
-	size?: keyof typeof SIZES;
-	testID?: string;
+	over: boolean;
+	testID: string;
 }) {
-	const classes = SIZES[size];
-
 	return (
 		<View
 			accessible
@@ -126,15 +110,13 @@ function DayNumber({
 			testID={testID}
 			className="flex-row items-start gap-1"
 		>
-			<Text className={`font-mono text-muted-foreground ${classes.currency}`}>S/</Text>
+			<Text className="mt-2.5 font-mono text-2xl text-muted-foreground">S/</Text>
 			<Text
-				className={`font-mono leading-none tracking-tight ${classes.number} ${over ? "text-warning-foreground" : "text-foreground"}`}
+				className={`font-mono text-[80px] leading-none tracking-tight ${over ? "text-warning-foreground" : "text-foreground"}`}
 			>
 				{whole}
 			</Text>
-			<Text
-				className={`font-mono leading-none tracking-tight text-muted-foreground ${classes.decimals}`}
-			>
+			<Text className="mt-2 font-mono text-[36px] leading-none tracking-tight text-muted-foreground">
 				.{decimals}
 			</Text>
 		</View>
@@ -143,10 +125,6 @@ function DayNumber({
 
 type CommitmentList = FunctionReturnType<typeof api.commitments.list>;
 type Item = CommitmentList["items"][number];
-
-function isDueSoon(item: Item) {
-	return item.status === "upcoming" || item.status === "overdue";
-}
 
 function dueLabel(dueDate: string, today: string) {
 	const days = daysBetween(today, dueDate);
@@ -157,7 +135,7 @@ function dueLabel(dueDate: string, today: string) {
 }
 
 function DueSoon({ items, today }: { items: Item[]; today: string }) {
-	const dueSoon = items.filter(isDueSoon);
+	const dueSoon = items.filter((item) => item.status === "upcoming" || item.status === "overdue");
 	if (dueSoon.length === 0) return null;
 
 	return (
@@ -233,7 +211,7 @@ function FormulaSheet({
 			<View className="mt-4">
 				<Line
 					label="Libre en Necesidades + Gustos"
-					value={`S/ ${formatCents(freeCents(home))}`}
+					value={moneyLabel(freeCents(home))}
 					testID="home-formula-free"
 				/>
 				<Line
@@ -243,7 +221,7 @@ function FormulaSheet({
 				/>
 				<Line
 					label={together ? "= pueden gastar hoy" : "= puedes gastar hoy"}
-					value={`S/ ${formatCents(home.dailyCents)}`}
+					value={moneyLabel(home.dailyCents)}
 					strong
 					testID="home-formula-daily"
 				/>

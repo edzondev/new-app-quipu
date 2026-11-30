@@ -1,9 +1,7 @@
 import { MAX_MOVEMENT_CENTS, NOTE_MAX_LENGTH } from "@quipu/backend/shared/budget";
 
-export type DetectedKind = "expense" | "income";
-
 export type DetectedDraft = {
-	kind: DetectedKind;
+	kind: "expense" | "income";
 	/** Only an income can come without an amount: it opens the form empty. */
 	cents: number | null;
 	merchant: string;

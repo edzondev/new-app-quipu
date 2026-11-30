@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { RowLink } from "@/components/ui/row-link";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonGroup } from "@/components/ui/skeleton";
 import { PaidSheet, PaySheet } from "@/features/commitments/commitment-sheet";
 import {
 	backToRuleLabel,
@@ -119,22 +119,6 @@ function Eyebrow({ children }: { children: ReactNode }) {
 	);
 }
 
-function CommitmentsSkeleton() {
-	return (
-		<View
-			accessibilityLabel="Cargando"
-			accessibilityState={{ busy: true }}
-			className="gap-3.5 pt-3.5"
-		>
-			<Skeleton className="h-4 w-56" />
-			<Skeleton className="h-10 w-40" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-		</View>
-	);
-}
-
 /** "Volver al 28": takes this month's change back. Its own actions, so its error stays under its row. */
 function BackToRule({
 	space,
@@ -172,16 +156,13 @@ function CommitmentsList({ space, today }: { space: Space; today: string }) {
 	const foreground = useThemeColor("--color-foreground");
 	const [paidBeforeOpen, setPaidBeforeOpen] = useState(false);
 	const [sheet, setSheet] = useState<Sheet>(null);
+	// Without Plus, Nuestro espacio is read-only: every write opens the offer instead, like the web.
+	const { readOnly } = useSpace();
 	useEnsureOpen(space, today);
-	const [{ data: list }, { data: household }] = useSuspenseQueries({
-		queries: [
-			queryOptions(convexQuery(api.commitments.list, { space, today })),
-			// Without Plus, Nuestro espacio is read-only: every write opens the offer instead, like the web.
-			queryOptions(convexQuery(api.household.get, {})),
-		],
+	const [{ data: list }] = useSuspenseQueries({
+		queries: [queryOptions(convexQuery(api.commitments.list, { space, today }))],
 	});
 	const { items, payments, payableCents, paidCents } = list;
-	const readOnly = space === "household" && household?.plus.active === false;
 	// The sheet looks its commitment up in the live list: gone (deleted elsewhere), it has nothing to show.
 	const target = sheet ? items.find((item) => item.id === sheet.id) : null;
 	const close = () => setSheet(null);
@@ -352,7 +333,12 @@ export default function CommitmentsScreen() {
 			) : (
 				<LoadBoundary
 					message="No pudimos cargar tus compromisos."
-					fallback={<CommitmentsSkeleton />}
+					fallback={
+						<SkeletonGroup
+							className="gap-3.5 pt-3.5"
+							blocks={["h-4 w-56", "h-10 w-40", "h-14", "h-14", "h-14"]}
+						/>
+					}
 				>
 					{/* A new space or day remounts the list: an open sheet never writes to the wrong one. */}
 					<CommitmentsList key={`${space}-${today}`} space={space} today={today} />

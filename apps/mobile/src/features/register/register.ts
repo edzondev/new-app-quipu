@@ -1,4 +1,5 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
+import { splitLabel } from "@quipu/backend/shared/activity";
 import {
 	AMOUNT_KEYS,
 	applyIncome,
@@ -127,7 +128,7 @@ export function saveLabel(cycles: CycleChoices | null, income: IncomeDraft): str
 }
 
 export const incomeSplitLine = (split: Home["split"]) =>
-	`Se reparte ${split.needs} · ${split.wants} · ${split.savings} en tus sobres de este ciclo.`;
+	`Se reparte ${splitLabel(split)} en tus sobres de este ciclo.`;
 
 export const savingsLine = (home: Pick<Home, "savingsCents">, amountCents: number) =>
 	`Tu número de hoy no cambia. Ahorro pasa a S/ ${wholeSoles(home.savingsCents + amountCents)}.`;

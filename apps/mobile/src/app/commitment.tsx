@@ -361,15 +361,12 @@ function CommitmentForm({
  * Reads the cache that Compromisos already filled, with the same key: it opens no cycle and waits for
  * nothing. Only an edit needs its row first.
  */
-function CommitmentBody({
-	space,
-	today,
-	editId,
-}: {
-	space: Space;
-	today: string;
-	editId: string | null;
-}) {
+export default function CommitmentScreen() {
+	const params = useLocalSearchParams();
+	const space = params.space === "household" ? "household" : "personal";
+	const editId = typeof params.edit === "string" ? params.edit : null;
+	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
+	const [today] = useState(getLimaDate);
 	const { data: list } = useQuery(convexQuery(api.commitments.list, { space, today }));
 
 	const found = list?.items.find((row) => row.id === editId && row.status !== "paid") ?? null;
@@ -383,14 +380,4 @@ function CommitmentBody({
 	if (editId !== null && !item) return null;
 
 	return <CommitmentForm key={item?.id} space={space} item={item} today={today} onClose={close} />;
-}
-
-export default function CommitmentScreen() {
-	const params = useLocalSearchParams();
-	const space = params.space === "household" ? "household" : "personal";
-	const editId = typeof params.edit === "string" ? params.edit : null;
-	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
-	const [today] = useState(getLimaDate);
-
-	return <CommitmentBody space={space} today={today} editId={editId} />;
 }
