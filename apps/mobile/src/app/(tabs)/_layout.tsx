@@ -16,6 +16,7 @@ import { HomeLoading } from "@/features/home/home-skeleton";
 import { NameScreen } from "@/features/household/name-screen";
 import { SpaceProvider, useSpace } from "@/features/household/space-context";
 import { FLOATING_ACTIONS_OFFSET, TabBar } from "@/features/navigation/tab-bar";
+import { DeletionPending } from "@/features/settings/deletion-pending";
 import { useThemeColor } from "@/lib/use-theme-color";
 
 const PLUS_SIZE = 44;
@@ -67,7 +68,11 @@ export default function TabsLayout() {
 	const { data: profile } = useQuery(convexQuery(api.profiles.myProfile, {}));
 
 	if (profile === undefined) return <HomeLoading />;
-	// Same rules as apps/web/src/routes/_app.tsx, minus deletionRunsAt (no mobile screen for it yet).
+	// Same rules as apps/web/src/routes/_app.tsx. A pending deletion goes first, and here and not in the
+	// root stack, so /plan stays open from it.
+	if (profile !== null && profile.deletionRunsAt !== null) {
+		return <DeletionPending runsAt={profile.deletionRunsAt} />;
+	}
 	if (profile === null || (!profile.plan && !profile.hasHousehold)) {
 		return <Redirect href="/onboarding" />;
 	}

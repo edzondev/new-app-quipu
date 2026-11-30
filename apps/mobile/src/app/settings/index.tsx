@@ -1,12 +1,7 @@
 import DateTimePicker from "@expo/ui/community/datetime-picker";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import {
-	isOwnPurchase,
-	planRowLine,
-	type PlusHistory,
-	type PlusStatus,
-} from "@quipu/backend/shared/billing";
+import { planRowLine, type PlusHistory, type PlusStatus } from "@quipu/backend/shared/billing";
 import { addDays, formatDay, getLimaDate } from "@quipu/backend/shared/dates";
 import { runsAtFor } from "@quipu/backend/shared/deletion";
 import type { Plan } from "@quipu/backend/shared/plan";
@@ -37,6 +32,7 @@ import {
 import { useSendInvite } from "@/features/household/empty-household";
 import { DEFAULT_SPACE_NAME, limaDay } from "@/features/household/invite";
 import { ConfirmSheet } from "@/features/settings/confirm-sheet";
+import { isStillCharged } from "@/features/settings/deletion-pending";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
 import {
 	CycleSheet,
@@ -403,7 +399,7 @@ function SpaceGroup({ household }: { household: Household }) {
 	);
 }
 
-type Space = { partnerName: string | null; plus: { payerIsMe: boolean } };
+type Space = { partnerName: string | null; plus: { payerIsMe: boolean; active: boolean } };
 
 function deletionDate(today: string) {
 	return formatDay(getLimaDate(new Date(runsAtFor(today))));
@@ -424,7 +420,7 @@ function deletionLines({
 	const lines = [
 		space ? "Saldrás de Nuestro espacio." : null,
 		space && partner ? `Lo que anotaste ahí se queda para ${partner}.` : null,
-		space && partner && space.plus.payerIsMe
+		space && partner && space.plus.payerIsMe && space.plus.active
 			? `${partner} perderá Plus el ${deletionDate(today)}.`
 			: null,
 		plusHistory === "paid"
@@ -432,7 +428,7 @@ function deletionLines({
 			: null,
 	].filter((line): line is string => line !== null);
 
-	return { lines, stillPaying: isOwnPurchase(status) };
+	return { lines, stillPaying: isStillCharged(status) };
 }
 
 type Sheet = "signOut" | "delete";
@@ -558,7 +554,13 @@ export default function SettingsScreen() {
 				</Group>
 
 				<View className="mt-8">
-					<ListRow label="Eliminar cuenta" warning onPress={() => setSheet("delete")} />
+					<ListRow
+						label="Eliminar cuenta"
+						warning
+						chevron={false}
+						onPress={() => setSheet("delete")}
+						testID="settings-delete-account"
+					/>
 				</View>
 			</ScrollView>
 
@@ -578,7 +580,6 @@ export default function SettingsScreen() {
 					email={email}
 					date={deletionDate(today)}
 					{...deletion}
-					onConfirm={leave}
 				/>
 			) : null}
 		</View>
