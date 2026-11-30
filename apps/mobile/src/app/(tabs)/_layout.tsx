@@ -3,7 +3,7 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { formatLimaTime } from "@quipu/backend/shared/dates";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, router, Tabs } from "expo-router";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useMemo } from "react";
 import { type ColorValue, Text, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import Calendar from "reicon-react-native/icons/Calendar";
@@ -27,6 +27,11 @@ function OfflineFrame({ children }: { children: ReactNode }) {
 	const insets = useSafeAreaInsets();
 	const foreground = useThemeColor("--color-foreground");
 	const since = useOfflineSince();
+	// This re-renders on every Convex connection change: a stable value keeps the screens below from re-rendering.
+	const screenInsets = useMemo(
+		() => (since !== null ? { ...insets, top: 0 } : insets),
+		[since, insets],
+	);
 
 	// Same tree either way, so the tabs keep their state when the strip comes and goes.
 	return (
@@ -45,7 +50,7 @@ function OfflineFrame({ children }: { children: ReactNode }) {
 				</View>
 			) : null}
 			{/* The strip already sits below the status bar: the screens under it start without the top inset. */}
-			<SafeAreaInsetsContext.Provider value={since !== null ? { ...insets, top: 0 } : insets}>
+			<SafeAreaInsetsContext.Provider value={screenInsets}>
 				{children}
 			</SafeAreaInsetsContext.Provider>
 		</View>
