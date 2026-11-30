@@ -1,11 +1,12 @@
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { Component, type ReactNode, Suspense } from "react";
-import { ReloadError } from "@/components/ui/reload-error";
+import { Text, View } from "react-native";
+import { Button } from "@/components/ui/button";
 
 type Props = { message: string; onReset: () => void; children: ReactNode };
 type State = { failed: boolean };
 
-/** A failed query or cycle opening throws during render: this shows P3 instead of crashing. */
+/** A failed query or cycle opening throws during render: this shows P3 (what failed, and «Reintentar») instead of crashing. */
 class FailedBoundary extends Component<Props, State> {
 	state: State = { failed: false };
 
@@ -20,10 +21,15 @@ class FailedBoundary extends Component<Props, State> {
 	};
 
 	render() {
-		if (this.state.failed) {
-			return <ReloadError message={this.props.message} onRetry={this.retry} />;
-		}
-		return this.props.children;
+		if (!this.state.failed) return this.props.children;
+		return (
+			<View accessibilityRole="alert" className="gap-3 pt-6">
+				<Text className="text-[15px] font-semibold text-warning-foreground">
+					{this.props.message}
+				</Text>
+				<Button label="Reintentar" variant="secondary" onPress={this.retry} />
+			</View>
+		);
 	}
 }
 

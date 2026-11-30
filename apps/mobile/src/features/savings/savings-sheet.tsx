@@ -1,10 +1,19 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, NOTE_MAX_LENGTH, wholeSoles } from "@quipu/backend/shared/budget";
+import {
+	formatCents,
+	hasTooManyDecimals,
+	NOTE_MAX_LENGTH,
+	TOO_MANY_DECIMALS,
+	toCents,
+	wholeSoles,
+} from "@quipu/backend/shared/budget";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
+import { ConfirmView } from "@/components/ui/confirm-view";
+import { FieldError } from "@/components/ui/field";
 import { SectionLabel } from "@/components/ui/section-label";
 import { SheetHeader } from "@/components/ui/sheet-header";
 import { TextField } from "@/components/ui/text-field";
@@ -13,8 +22,6 @@ import type { Row } from "@/features/movements/movement-rows";
 import { MoneyField } from "@/features/onboarding/money-field";
 import { PlusContent } from "@/features/plus/plus-sheet";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
-import { ConfirmView, WarningText } from "./confirm-view";
-import { FundGoalSheet } from "./goal-sheet";
 import {
 	contributeAvailable,
 	contributeCents,
@@ -113,7 +120,7 @@ function ContributeSheet({
 				/>
 			</View>
 			{over ? (
-				<WarningText>{over}</WarningText>
+				<FieldError className="mt-3">{over}</FieldError>
 			) : goal ? null : (
 				<Text className="mt-3 text-[13px] text-muted-foreground">
 					Tienes S/ {formatCents(available)} en Ahorro este ciclo.
@@ -132,7 +139,7 @@ function ContributeSheet({
 					Sale del sobre Ahorro. No cuenta como gasto.
 				</Text>
 			</View>
-			<WarningText>{actions.error}</WarningText>
+			<FieldError className="mt-3">{actions.error}</FieldError>
 			<View className="mt-[18px] mb-2">
 				<Button
 					label={editing ? "Guardar" : "Aportar"}
@@ -219,7 +226,7 @@ function WithdrawSheet({
 				onChange={(amount) => change({ amount })}
 				invalid={over !== null}
 			/>
-			<WarningText>{over}</WarningText>
+			<FieldError className="mt-3">{over}</FieldError>
 			<View className="mt-3.5">
 				<SectionLabel>Motivo</SectionLabel>
 				<View className="mt-2.5">
@@ -249,7 +256,7 @@ function WithdrawSheet({
 					Pasa a Necesidades de este ciclo.
 				</Text>
 			</View>
-			<WarningText>{actions.error}</WarningText>
+			<FieldError className="mt-3">{actions.error}</FieldError>
 			<View className="mt-[18px] mb-2">
 				<Button
 					label={editing ? "Guardar" : "Confirmar"}
@@ -259,6 +266,93 @@ function WithdrawSheet({
 					testID="savings-withdraw-save"
 				/>
 				{editing ? <WarningTextButton label="Eliminar" onPress={() => setDeleting(true)} /> : null}
+			</View>
+		</View>
+	);
+}
+
+/** G6: opens with the goal, or with the suggestion when there is none. Nuestro espacio has no suggestion. */
+function FundGoalSheet({
+	space,
+	fundGoalCents,
+	suggestedCents,
+	onDone,
+}: {
+	space: "personal" | "household";
+	fundGoalCents: number | null;
+	suggestedCents: number | null;
+	onDone: () => void;
+}) {
+	const initial = fundGoalCents ?? suggestedCents;
+	const [amount, setAmount] = useState(initial ? formatCents(initial) : "");
+	const [removing, setRemoving] = useState(false);
+	const actions = useSavingActions(space);
+	const targetCents = toCents(amount);
+	const tooManyDecimals = hasTooManyDecimals(amount);
+
+	async function save(cents: number | null) {
+		if (await actions.run({ kind: "setFundGoal", targetCents: cents })) onDone();
+	}
+
+	if (removing) {
+		return (
+			<ConfirmView
+				title="¿Quitar la meta?"
+				body="Tener un fondo de emergencia te protege. Tu plata se queda en el fondo."
+				confirmLabel="Quitar"
+				cancelLabel="Mantener meta"
+				pending={actions.pending}
+				error={actions.error}
+				onConfirm={() => void save(null)}
+				onCancel={() => setRemoving(false)}
+			/>
+		);
+	}
+
+	return (
+		<View>
+			<SheetHeader title="Meta del fondo" />
+			<View className="mt-2">
+				<MoneyField
+					large
+					label="Meta del fondo"
+					testID="fund-goal-amount"
+					value={amount}
+					onChange={setAmount}
+					invalid={tooManyDecimals}
+				/>
+			</View>
+			<FieldError className="mt-3">{tooManyDecimals ? TOO_MANY_DECIMALS : null}</FieldError>
+			{suggestedCents ? (
+				<>
+					<View className="mt-3.5">
+						<Chips
+							options={[`3 meses de Necesidades · S/ ${wholeSoles(suggestedCents)}`]}
+							selectedIndex={-1}
+							onChange={() => setAmount(formatCents(suggestedCents))}
+						/>
+					</View>
+					<Text className="mt-3 text-[13px] leading-[19px] text-muted-foreground">
+						Sugerimos 3 meses de lo que gastas en Necesidades. Puedes poner otra cifra.
+					</Text>
+				</>
+			) : null}
+			<FieldError className="mt-3">{actions.error}</FieldError>
+			<View className="mt-[18px] mb-2">
+				<Button
+					label="Guardar meta"
+					loading={actions.pending}
+					disabled={targetCents <= 0}
+					onPress={() => void save(targetCents)}
+					testID="fund-goal-save"
+				/>
+				{fundGoalCents ? (
+					<WarningTextButton
+						label="Quitar meta"
+						testID="fund-goal-remove"
+						onPress={() => setRemoving(true)}
+					/>
+				) : null}
 			</View>
 		</View>
 	);

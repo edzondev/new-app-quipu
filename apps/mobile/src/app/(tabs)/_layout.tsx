@@ -15,11 +15,9 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { HomeLoading } from "@/features/home/home-skeleton";
 import { NameScreen } from "@/features/household/name-screen";
 import { SpaceProvider, useSpace } from "@/features/household/space-context";
-import { FLOATING_ACTIONS_OFFSET, TabBar } from "@/features/navigation/tab-bar";
+import { FAB_PLUS_SIZE, FLOATING_ACTIONS_OFFSET, TabBar } from "@/features/navigation/tab-bar";
 import { DeletionPending } from "@/features/settings/deletion-pending";
 import { useThemeColor } from "@/lib/use-theme-color";
-
-const PLUS_SIZE = 44;
 
 function FloatingActions() {
 	const insets = useSafeAreaInsets();
@@ -43,8 +41,8 @@ function FloatingActions() {
 				onPress={() => router.push({ pathname: "/register", params: { space } })}
 				className={`items-center justify-center rounded-full bg-popover ${readOnly ? "opacity-40" : ""}`}
 				style={{
-					width: PLUS_SIZE,
-					height: PLUS_SIZE,
+					width: FAB_PLUS_SIZE,
+					height: FAB_PLUS_SIZE,
 					shadowColor: foreground,
 					shadowOffset: { width: 0, height: 6 },
 					shadowOpacity: 0.12,

@@ -15,17 +15,15 @@ import { inviteMessage, isInviteExpired, joinReasonText } from "./invite";
 
 const CODE_LENGTH = 6;
 
-/** J2: the phone's own share menu. Cancelling it leaves the invite as it is (J3). */
-function shareInvite(name: string, code: string) {
-	return Share.share({ message: inviteMessage(name, code) });
-}
-
-/** Makes a code (creating the household or a new invite) and shares it at once. */
+/**
+ * Makes a code (creating the household or a new invite) and shares it at once with the phone's own
+ * share menu (J2). Cancelling it leaves the invite as it is (J3).
+ */
 function useShareInvite(name: string, create: () => Promise<{ code: string }>) {
 	const mutation = useMutation({ mutationFn: create });
 	const share = useSingleFlight(async () => {
 		const { code } = await mutation.mutateAsync();
-		await shareInvite(name, code);
+		await Share.share({ message: inviteMessage(name, code) });
 	});
 
 	return {

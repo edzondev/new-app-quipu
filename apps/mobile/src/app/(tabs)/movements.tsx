@@ -23,7 +23,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { SheetHeader } from "@/components/ui/sheet-header";
 import { Segmented } from "@/components/ui/segmented";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonGroup } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import { EmptyPersonal } from "@/features/home/empty-states";
@@ -127,22 +127,6 @@ function ReadOnlyMovement({ row, today }: { row: Row; today: string }) {
 	);
 }
 
-function MovementsSkeleton() {
-	return (
-		<View
-			accessibilityLabel="Cargando"
-			accessibilityState={{ busy: true }}
-			className="gap-3.5 pt-3.5"
-		>
-			<Skeleton className="h-4 w-40 self-center" />
-			<Skeleton className="h-11 w-64" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-		</View>
-	);
-}
-
 function MovementsList({ space, today }: { space: "personal" | "household"; today: string }) {
 	const insets = useSafeAreaInsets();
 	const [filterIndex, setFilterIndex] = useState(0);
@@ -173,8 +157,6 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 		else if (action === "plus") router.push("/plus?feature=space");
 		else router.push({ pathname: "/register", params: { space, edit: row.id } });
 	}
-
-	const canRegister = !readOnly;
 
 	const header = (
 		<View>
@@ -210,7 +192,7 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 						<Text testID="movements-empty" className="mt-[22px] text-sm text-muted-foreground">
 							Aún no hay {filter === "Todos" ? "movimientos" : filter.toLowerCase()} en este ciclo.
 						</Text>
-						{filter === "Todos" && canRegister ? (
+						{filter === "Todos" && !readOnly ? (
 							<View className="mt-4">
 								<Button
 									label="Registrar gasto"
@@ -266,7 +248,15 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 
 function Movements({ space, today }: { space: "personal" | "household"; today: string }) {
 	return (
-		<LoadBoundary message="No pudimos cargar tus movimientos." fallback={<MovementsSkeleton />}>
+		<LoadBoundary
+			message="No pudimos cargar tus movimientos."
+			fallback={
+				<SkeletonGroup
+					className="gap-3.5 pt-3.5"
+					blocks={["h-4 w-40 self-center", "h-11 w-64", "h-14", "h-14", "h-14"]}
+				/>
+			}
+		>
 			{/* A new space or day remounts the list: an open sheet never writes to the wrong one. */}
 			<MovementsList key={`${space}-${today}`} space={space} today={today} />
 		</LoadBoundary>
@@ -274,21 +264,6 @@ function Movements({ space, today }: { space: "personal" | "household"; today: s
 }
 
 type ActivityPage = FunctionReturnType<typeof api.activity.list>;
-
-function ActivitySkeleton() {
-	return (
-		<View
-			accessibilityLabel="Cargando"
-			accessibilityState={{ busy: true }}
-			className="gap-3.5 pt-8"
-		>
-			<Skeleton className="h-4 w-40" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-			<Skeleton className="h-14" />
-		</View>
-	);
-}
 
 /** The newest page, live, and the older ones that «Ver más» added, in one list: a day shared by two pages has one heading. */
 function ActivityList({ first, today }: { first: ActivityPage; today: string }) {
@@ -386,7 +361,9 @@ function HouseholdMovements({ today }: { today: string }) {
 			) : (
 				<LoadBoundary
 					message="No pudimos cargar la actividad. Intenta de nuevo."
-					fallback={<ActivitySkeleton />}
+					fallback={
+						<SkeletonGroup className="gap-3.5 pt-8" blocks={["h-4 w-40", "h-14", "h-14", "h-14"]} />
+					}
 				>
 					<Activity today={today} />
 				</LoadBoundary>

@@ -1,4 +1,4 @@
-import { addDays, getLimaDate } from "@quipu/backend/shared/dates";
+import { addDays, delayUntil, getLimaDate } from "@quipu/backend/shared/dates";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
@@ -10,7 +10,7 @@ export function useLimaDate() {
 	useEffect(() => {
 		const sync = () => setToday(getLimaDate());
 		const midnight = Date.parse(`${addDays(today, 1)}T05:00:00Z`);
-		const timer = setTimeout(sync, Math.max(0, midnight - Date.now()) + 50);
+		const timer = setTimeout(sync, delayUntil(midnight, Date.now()));
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") sync();
 		});

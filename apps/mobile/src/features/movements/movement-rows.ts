@@ -10,7 +10,7 @@ type Envelope = NonNullable<Row["envelope"]>;
 export type Tone = "default" | "savings";
 
 export const FILTERS = ["Todos", "Gastos", "Ingresos"] as const;
-export type Filter = (typeof FILTERS)[number];
+type Filter = (typeof FILTERS)[number];
 
 const FILTER_KIND = { Gastos: "expense", Ingresos: "income" } as const;
 

@@ -1,8 +1,9 @@
 import DateTimePicker from "@expo/ui/community/datetime-picker";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
+import { splitLabel } from "@quipu/backend/shared/activity";
 import { planRowLine, type PlusHistory, type PlusStatus } from "@quipu/backend/shared/billing";
-import { addDays, formatDay, getLimaDate } from "@quipu/backend/shared/dates";
+import { addDays, formatDay } from "@quipu/backend/shared/dates";
 import { runsAtFor } from "@quipu/backend/shared/deletion";
 import type { Plan } from "@quipu/backend/shared/plan";
 import { queryOptions, useMutation, useQuery, useSuspenseQueries } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ArrowUpRightSquare from "reicon-react-native/icons/ArrowUpRightSquare";
 import { Uniwind, useUniwind } from "uniwind";
 import { Avatar } from "@/components/ui/avatar";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { ListRow } from "@/components/ui/list-row";
@@ -22,7 +24,7 @@ import { ScreenHeader } from "@/components/ui/screen-header";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
-import { type Cycle, cycleRowValue, splitRowValue } from "@/features/cycle/cycle-days";
+import { type Cycle, cycleRowValue } from "@/features/cycle/cycle-days";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
 import {
@@ -34,12 +36,7 @@ import { DEFAULT_SPACE_NAME, limaDay } from "@/features/household/invite";
 import { ConfirmSheet } from "@/features/settings/confirm-sheet";
 import { isStillCharged } from "@/features/settings/deletion-pending";
 import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
-import {
-	CycleSheet,
-	DeleteSheet,
-	SpaceNameSheet,
-	SplitSheet,
-} from "@/features/settings/settings-sheets";
+import { CycleForm, DeleteContent, NameForm, SplitForm } from "@/features/settings/settings-sheets";
 import { signOut } from "@/features/settings/sign-out";
 import { authClient } from "@/lib/auth-client";
 import { readError } from "@/lib/read-error";
@@ -99,9 +96,11 @@ function clockText(hour: number, minute: number) {
 	return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-function useReminder() {
+function ReminderRow() {
+	const primary = useThemeColor("--color-primary");
 	const [reminder, setReminderState] = useState(DEFAULT_REMINDER);
 	const [denied, setDenied] = useState(false);
+	const [picking, setPicking] = useState<Date | null>(null);
 
 	useEffect(() => {
 		let alive = true;
@@ -127,14 +126,6 @@ function useReminder() {
 		setReminderState({ ...reminder, hour, minute });
 		await setReminder(reminder.enabled, hour, minute);
 	}
-
-	return { reminder, denied, toggle, setTime };
-}
-
-function ReminderRow() {
-	const primary = useThemeColor("--color-primary");
-	const { reminder, denied, toggle, setTime } = useReminder();
-	const [picking, setPicking] = useState<Date | null>(null);
 
 	function openPicker() {
 		const time = new Date();
@@ -240,26 +231,28 @@ function CycleRows({
 			/>
 			<ListRow
 				label="Reparto"
-				value={splitRowValue(home.split)}
+				value={splitLabel(home.split)}
 				onPress={() => edit("split")}
 				testID={personal ? "settings-split" : undefined}
 			/>
 			<FieldError>{error ? readError(error) : null}</FieldError>
-			<CycleSheet
-				isPresented={sheet === "cycle"}
-				onDismiss={close}
-				cycle={cycle}
-				nextCycle={nextCycle}
-				currentEndDate={home.endDate}
-				onSave={(next) => saveCycle.mutate(next)}
-			/>
-			<SplitSheet
-				isPresented={sheet === "split"}
-				onDismiss={close}
-				home={home}
-				space={space}
-				onSave={(split) => saveSplit.mutate({ space, split })}
-			/>
+			<BottomSheet isPresented={sheet === "cycle"} onDismiss={close}>
+				<CycleForm
+					cycle={cycle}
+					nextCycle={nextCycle}
+					currentEndDate={home.endDate}
+					onSave={(next) => saveCycle.mutate(next)}
+					onClose={close}
+				/>
+			</BottomSheet>
+			<BottomSheet isPresented={sheet === "split"} onDismiss={close}>
+				<SplitForm
+					home={home}
+					space={space}
+					onSave={(split) => saveSplit.mutate({ space, split })}
+					onClose={close}
+				/>
+			</BottomSheet>
 		</>
 	);
 }
@@ -376,14 +369,15 @@ function SpaceGroup({ household }: { household: Household }) {
 				</View>
 			) : null}
 
-			<SpaceNameSheet
-				isPresented={sheet === "name"}
-				onDismiss={close}
-				name={name}
-				partnerName={partnerName}
-				myName={myName}
-				onSave={(next) => rename.mutate({ name: next ?? DEFAULT_SPACE_NAME })}
-			/>
+			<BottomSheet isPresented={sheet === "name"} onDismiss={close}>
+				<NameForm
+					name={name}
+					partnerName={partnerName}
+					myName={myName}
+					onSave={(next) => rename.mutate({ name: next ?? DEFAULT_SPACE_NAME })}
+					onClose={close}
+				/>
+			</BottomSheet>
 			<ConfirmSheet
 				isPresented={sheet === "leave"}
 				onDismiss={close}
@@ -401,10 +395,6 @@ function SpaceGroup({ household }: { household: Household }) {
 
 type Space = { partnerName: string | null; plus: { payerIsMe: boolean; active: boolean } };
 
-function deletionDate(today: string) {
-	return formatDay(getLimaDate(new Date(runsAtFor(today))));
-}
-
 function deletionLines({
 	space,
 	plusHistory,
@@ -421,7 +411,7 @@ function deletionLines({
 		space ? "Saldrás de Nuestro espacio." : null,
 		space && partner ? `Lo que anotaste ahí se queda para ${partner}.` : null,
 		space && partner && space.plus.payerIsMe && space.plus.active
-			? `${partner} perderá Plus el ${deletionDate(today)}.`
+			? `${partner} perderá Plus el ${limaDay(runsAtFor(today))}.`
 			: null,
 		plusHistory === "paid"
 			? "El registro de tus pagos queda en la plataforma donde pagaste."
@@ -574,13 +564,14 @@ export default function SettingsScreen() {
 				onConfirm={leave}
 			/>
 			{deletion ? (
-				<DeleteSheet
-					isPresented={sheet === "delete"}
-					onDismiss={close}
-					email={email}
-					date={deletionDate(today)}
-					{...deletion}
-				/>
+				<BottomSheet isPresented={sheet === "delete"} onDismiss={close}>
+					<DeleteContent
+						email={email}
+						date={limaDay(runsAtFor(today))}
+						{...deletion}
+						onClose={close}
+					/>
+				</BottomSheet>
 			) : null}
 		</View>
 	);

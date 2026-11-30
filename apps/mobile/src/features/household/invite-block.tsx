@@ -11,10 +11,12 @@ import { isInviteExpired, limaDay } from "./invite";
 
 type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
 
-// The invite can expire while the app is in the background: the clock is read again on coming back.
-function useNowOnForeground() {
-	const [now, setNow] = useState(() => Date.now());
+/** J3: Nuestro espacio exists and the partner has not joined yet. */
+export function InviteBlock({ household, name }: { household: Household; name: string }) {
+	const [now, setNow] = useState(Date.now);
+	const { share, pending, error } = useSendInvite(name);
 
+	// The invite can expire while the app is in the background: the clock is read again on coming back.
 	useEffect(() => {
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") setNow(Date.now());
@@ -22,13 +24,6 @@ function useNowOnForeground() {
 		return () => subscription.remove();
 	}, []);
 
-	return now;
-}
-
-/** J3: Nuestro espacio exists and the partner has not joined yet. */
-export function InviteBlock({ household, name }: { household: Household; name: string }) {
-	const now = useNowOnForeground();
-	const { share, pending, error } = useSendInvite(name);
 	const { invite, isOwner } = household;
 	// Only who is alone can have an empty household of their own to swap for the partner's.
 	const { data: isEmpty } = useQuery(convexQuery(api.household.isEmpty, isOwner ? {} : "skip"));

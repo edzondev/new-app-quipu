@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { KeyboardAvoidingView } from "@/components/ui/keyboard-avoiding-view";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { emailError } from "@/features/auth/validation";
+import { PRIVACY_URL, TERMS_URL } from "@/features/settings/links";
 import { sendSignInCode } from "@/lib/auth-client";
 import { enter, exit } from "@/lib/motion";
 import { useThemeColor } from "@/lib/use-theme-color";
@@ -136,14 +137,14 @@ export default function SignInScreen() {
 					<Pressable
 						accessibilityRole="link"
 						className="min-h-11 justify-center active:opacity-60"
-						onPress={() => void Linking.openURL("https://quipu-finance.app/terminos")}
+						onPress={() => void Linking.openURL(TERMS_URL)}
 					>
 						<Text className="text-xs text-muted-foreground">Términos</Text>
 					</Pressable>
 					<Pressable
 						accessibilityRole="link"
 						className="min-h-11 justify-center active:opacity-60"
-						onPress={() => void Linking.openURL("https://quipu-finance.app/privacidad")}
+						onPress={() => void Linking.openURL(PRIVACY_URL)}
 					>
 						<Text className="text-xs text-muted-foreground">Privacidad</Text>
 					</Pressable>

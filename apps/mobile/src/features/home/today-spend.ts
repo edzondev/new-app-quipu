@@ -9,7 +9,7 @@ type TodaySpendInput = Pick<
 
 export function amountParts(cents: number) {
 	const [whole, decimals] = formatCents(cents).split(".");
-	return { whole, decimals: decimals ?? "00" };
+	return { whole, decimals };
 }
 
 /** The free money the day number divides: what «Cómo se calcula» shows. Same sum as the web. */

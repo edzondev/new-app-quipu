@@ -2,7 +2,6 @@ import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { formatCents, NAME_MAX_LENGTH, sumAmounts, wholeSoles } from "@quipu/backend/shared/budget";
 import {
-	type Cadence,
 	type CycleStartDay,
 	isValidSplit,
 	parseStartDay,
@@ -12,6 +11,7 @@ import { getSplitPreview } from "@quipu/backend/shared/preview";
 import {
 	DEFAULT_START_DAY,
 	describeCycleChange,
+	FREQUENCY_LABELS,
 	getStartDayLabel,
 } from "@quipu/backend/shared/start-day";
 import { useMutation } from "@tanstack/react-query";
@@ -20,7 +20,6 @@ import { ConvexError } from "convex/values";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
 import { FieldError } from "@/components/ui/field";
@@ -28,12 +27,7 @@ import { Notice } from "@/components/ui/notice";
 import { SheetHeader } from "@/components/ui/sheet-header";
 import { TextField } from "@/components/ui/text-field";
 import { CODE_LENGTH, otpDigits } from "@/features/auth/validation";
-import {
-	CADENCE_LABELS,
-	CADENCE_ORDER,
-	currentCycleText,
-	type Cycle,
-} from "@/features/cycle/cycle-days";
+import { CADENCE_ORDER, currentCycleText, type Cycle } from "@/features/cycle/cycle-days";
 import { DayList } from "@/features/cycle/day-list";
 import { DayRow } from "@/features/cycle/day-row";
 import { SplitFields } from "@/features/cycle/split-fields";
@@ -42,43 +36,26 @@ import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
 import { finishDeletionSignOut } from "./sign-out";
 
-function CadenceChips({
-	cadence,
-	onChange,
-}: {
-	cadence: Cadence;
-	onChange: (cadence: Cadence) => void;
-}) {
-	return (
-		<Chips
-			options={CADENCE_LABELS}
-			selectedIndex={CADENCE_ORDER.indexOf(cadence)}
-			onChange={(index) => onChange(CADENCE_ORDER[index])}
-		/>
-	);
-}
-
 function isSameCycle(a: Cycle, b: Cycle) {
 	return a.cadence === b.cadence && a.cycleStartDay === b.cycleStartDay;
 }
 
-type CycleProps = {
+// The sheet unmounts its content when it closes: each opening starts from the saved cycle.
+export function CycleForm({
+	cycle,
+	nextCycle,
+	currentEndDate,
+	onSave,
+	onClose,
+}: {
 	/** The cycle that applies now. */
 	cycle: Cycle;
 	/** A change saved for the next cycle, if there is one: the form starts from it. */
 	nextCycle: Cycle | null;
 	currentEndDate: string;
 	onSave: (cycle: Cycle) => void;
-};
-
-// The sheet unmounts its content when it closes: each opening starts from the saved cycle.
-function CycleForm({
-	cycle,
-	nextCycle,
-	currentEndDate,
-	onSave,
-	onClose,
-}: CycleProps & { onClose: () => void }) {
+	onClose: () => void;
+}) {
 	const start = nextCycle ?? cycle;
 	const [cadence, setCadence] = useState(start.cadence);
 	const [day, setDay] = useState<CycleStartDay>(start.cycleStartDay);
@@ -107,9 +84,11 @@ function CycleForm({
 				Ahora: {currentCycleText(cycle)}.
 			</Text>
 			<View className="mt-4">
-				<CadenceChips
-					cadence={cadence}
-					onChange={(picked) => {
+				<Chips
+					options={CADENCE_ORDER.map((option) => FREQUENCY_LABELS[option])}
+					selectedIndex={CADENCE_ORDER.indexOf(cadence)}
+					onChange={(index) => {
+						const picked = CADENCE_ORDER[index];
 						setCadence(picked);
 						setDay(parseStartDay(DEFAULT_START_DAY[picked]));
 					}}
@@ -143,29 +122,21 @@ function CycleForm({
 	);
 }
 
-export function CycleSheet({
-	isPresented,
-	onDismiss,
-	...form
-}: CycleProps & { isPresented: boolean; onDismiss: () => void }) {
-	return (
-		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<CycleForm {...form} onClose={onDismiss} />
-		</BottomSheet>
-	);
-}
-
 type Home = FunctionReturnType<typeof api.balances.getHome>;
 
-type SplitProps = {
+// The sheet unmounts its content when it closes: each opening starts from the saved split.
+export function SplitForm({
+	home,
+	space,
+	onSave,
+	onClose,
+}: {
 	home: Home;
 	/** Nuestro espacio speaks to both: «les queda». */
 	space: "personal" | "household";
 	onSave: (split: Split) => void;
-};
-
-// The sheet unmounts its content when it closes: each opening starts from the saved split.
-function SplitForm({ home, space, onSave, onClose }: SplitProps & { onClose: () => void }) {
+	onClose: () => void;
+}) {
 	const [split, setSplit] = useState<Split>(home.split);
 	// The same function the server runs, so what is promised here is what Inicio shows after saving.
 	const preview = isValidSplit(split)
@@ -212,28 +183,20 @@ function SplitForm({ home, space, onSave, onClose }: SplitProps & { onClose: () 
 	);
 }
 
-export function SplitSheet({
-	isPresented,
-	onDismiss,
-	...form
-}: SplitProps & { isPresented: boolean; onDismiss: () => void }) {
-	return (
-		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<SplitForm {...form} onClose={onDismiss} />
-		</BottomSheet>
-	);
-}
-
-type Content = {
+// The sheet unmounts its content when it closes: each opening starts at the notice.
+export function DeleteContent({
+	email,
+	date,
+	lines,
+	stillPaying,
+	onClose,
+}: {
 	email: string;
 	date: string;
 	lines: string[];
 	stillPaying: boolean;
 	onClose: () => void;
-};
-
-// The sheet unmounts its content when it closes: each opening starts at the notice.
-function DeleteContent({ email, date, lines, stillPaying, onClose }: Content) {
+}) {
 	const [step, setStep] = useState<"notice" | "code">("notice");
 	const [code, setCode] = useState("");
 	const send = useMutation({ mutationFn: useConvexMutation(api.accountDeletion.requestCode) });
@@ -343,32 +306,27 @@ function DeleteContent({ email, date, lines, stillPaying, onClose }: Content) {
 	);
 }
 
-export function DeleteSheet({
-	isPresented,
-	onDismiss,
-	...content
-}: { isPresented: boolean; onDismiss: () => void } & Omit<Content, "onClose">) {
-	return (
-		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<DeleteContent {...content} onClose={onDismiss} />
-		</BottomSheet>
-	);
-}
-
 // The sheet unmounts its content when it closes: each opening starts from the saved name.
-function NameForm({
+export function NameForm({
 	name,
-	suggestions,
+	partnerName,
+	myName,
 	onSave,
 	onClose,
 }: {
 	name: string | null;
-	suggestions: string[];
+	partnerName: string | null;
+	myName: string;
 	onSave: (name: string | null) => void;
 	onClose: () => void;
 }) {
 	const [text, setText] = useState(name ?? "");
 	const [tooLong, setTooLong] = useState(false);
+	const suggestions = [
+		DEFAULT_SPACE_NAME,
+		"Casa",
+		...(partnerName ? [`${myName} y ${partnerName}`] : []),
+	];
 
 	function save() {
 		const clean = text.trim();
@@ -394,11 +352,9 @@ function NameForm({
 				placeholder={DEFAULT_SPACE_NAME}
 				accessibilityLabel="Nombre"
 			/>
-			{tooLong ? (
-				<Text accessibilityRole="alert" className="mt-2 text-[13px] text-warning-foreground">
-					El nombre tiene máximo 40 caracteres.
-				</Text>
-			) : null}
+			<FieldError className="mt-2">
+				{tooLong ? "El nombre tiene máximo 40 caracteres." : null}
+			</FieldError>
 			<View className="mt-4">
 				<Chips
 					options={suggestions}
@@ -413,33 +369,5 @@ function NameForm({
 				<Button label="Guardar" onPress={save} />
 			</View>
 		</View>
-	);
-}
-
-export function SpaceNameSheet({
-	isPresented,
-	onDismiss,
-	name,
-	partnerName,
-	myName,
-	onSave,
-}: {
-	isPresented: boolean;
-	onDismiss: () => void;
-	name: string | null;
-	partnerName: string | null;
-	myName: string;
-	onSave: (name: string | null) => void;
-}) {
-	const suggestions = [
-		DEFAULT_SPACE_NAME,
-		"Casa",
-		...(partnerName ? [`${myName} y ${partnerName}`] : []),
-	];
-
-	return (
-		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<NameForm name={name} suggestions={suggestions} onSave={onSave} onClose={onDismiss} />
-		</BottomSheet>
 	);
 }

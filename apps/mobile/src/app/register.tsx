@@ -1,5 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
+import { rowLabel } from "@quipu/backend/shared/activity";
 import {
 	type Envelope,
 	ENVELOPE_LABELS,
@@ -18,6 +19,7 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { FullScreenForm, useCloseScreen } from "@/components/ui/full-screen-form";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Segmented } from "@/components/ui/segmented";
@@ -64,24 +66,20 @@ function DeleteFlow({
 	onCancel: () => void;
 	onConfirm: () => void;
 }) {
-	const who = [row.note, `S/ ${formatCents(row.amountCents)}`].filter(Boolean).join(" · ");
-
 	return (
 		<View>
 			<Text className="text-[28px] leading-8 font-semibold text-foreground">
 				{`¿Eliminar este ${NOUNS[kind]}?`}
 			</Text>
-			<Text className="mt-2 text-sm leading-5 text-muted-foreground">{who}</Text>
+			<Text className="mt-2 text-sm leading-5 text-muted-foreground">
+				{rowLabel(row.note ?? undefined, row.amountCents)}
+			</Text>
 			{row.kind !== "income" && row.envelope ? (
 				<Text className="text-sm leading-5 text-muted-foreground">
 					El monto vuelve a {ENVELOPE_LABELS[row.envelope]}.
 				</Text>
 			) : null}
-			{error ? (
-				<Text accessibilityRole="alert" className="mt-3 text-[13px] text-warning-foreground">
-					{error}
-				</Text>
-			) : null}
+			<FieldError className="mt-3">{error}</FieldError>
 			<View className="mt-6 gap-2">
 				<Button
 					label="Eliminar"
@@ -452,11 +450,7 @@ function RegisterForm({
 				/>
 			) : null}
 
-			{actions.error ? (
-				<Text accessibilityRole="alert" className="mt-3.5 text-[13px] text-warning-foreground">
-					{actions.error}
-				</Text>
-			) : null}
+			<FieldError className="mt-3.5">{actions.error}</FieldError>
 
 			{editing ? (
 				<>
@@ -485,17 +479,13 @@ function RegisterForm({
  * Reads the cache that Inicio and Movimientos already filled, with the same keys: it opens no cycle and
  * waits for nothing. The form shows at once and the numbers fill in. Only an edit needs its row first.
  */
-function RegisterBody({
-	space,
-	today,
-	editId,
-	detected,
-}: {
-	space: Space;
-	today: string;
-	editId: string | null;
-	detected: DetectedDraft | null;
-}) {
+export default function RegisterScreen() {
+	const params = useLocalSearchParams();
+	const space: Space = params.space === "household" ? "household" : "personal";
+	const detected = parseDetected(params);
+	const editId = typeof params.edit === "string" ? params.edit : null;
+	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
+	const [today] = useState(getLimaDate);
 	const args = { space, today };
 	const { data: home } = useQuery(convexQuery(api.balances.getHome, args));
 	const { data: household } = useQuery(convexQuery(api.household.get, {}));
@@ -523,15 +513,4 @@ function RegisterBody({
 			onClose={close}
 		/>
 	);
-}
-
-export default function RegisterScreen() {
-	const params = useLocalSearchParams();
-	const space = params.space === "household" ? "household" : "personal";
-	const detected = parseDetected(params);
-	const editId = typeof params.edit === "string" ? params.edit : null;
-	// The day is read once, when the screen opens: a change underneath must not wipe what is typed.
-	const [today] = useState(getLimaDate);
-
-	return <RegisterBody space={space} today={today} editId={editId} detected={detected} />;
 }

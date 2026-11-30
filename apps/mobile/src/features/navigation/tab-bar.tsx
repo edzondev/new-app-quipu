@@ -6,7 +6,7 @@ import { useThemeColor } from "@/lib/use-theme-color";
 const TAB_BAR_HEIGHT = 62;
 const TAB_BAR_BOTTOM_GAP = 8;
 const FAB_GAP_ABOVE_BAR = 14;
-const FAB_PLUS_SIZE = 44;
+export const FAB_PLUS_SIZE = 44;
 
 /** Clears the floating pill and the FABs above it. Add `insets.bottom` separately. */
 export const TAB_BAR_SPACE =
@@ -52,9 +52,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
 							accessibilityState={{ selected }}
 							accessibilityLabel={label}
 							onPress={() => {
-								if (!selected) {
-									navigateToTab(route.key);
-								}
+								if (!selected) navigateToTab(route.key);
 							}}
 							className={`h-[54px] w-[68px] items-center justify-center rounded-full ${selected ? "bg-foreground/6 dark:bg-foreground/8" : ""}`}
 						>

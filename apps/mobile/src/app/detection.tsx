@@ -18,67 +18,11 @@ import {
 	setChosenBanks,
 } from "../../modules/quipu-detection";
 
-function NumberedLines({ lines }: { lines: readonly string[] }) {
-	return (
-		<View className="mt-5 gap-3">
-			{lines.map((line, index) => (
-				<View key={line} className="flex-row gap-3">
-					<Text className="font-mono text-[13px] text-muted-foreground">0{index + 1}</Text>
-					<Text className="flex-1 text-[15px] text-foreground">{line}</Text>
-				</View>
-			))}
-		</View>
-	);
-}
-
-function ReadsBlock() {
-	return (
-		<View className="mt-6 rounded-2xl border border-border px-4 py-3">
-			<Text className="text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
-				Qué lee Quipu
-			</Text>
-			<Text className="mt-2 text-[15px] text-foreground">
-				Quipu lee el texto de los avisos de los bancos que elijas, en tu teléfono, solo para sacar
-				el monto y el comercio. No guarda ese texto ni lo envía a ningún lado.
-			</Text>
-			<Text className="mt-2 text-[15px] text-foreground">
-				Lo usamos solo para proponerte gastos e ingresos. No se comparte con nadie.
-			</Text>
-		</View>
-	);
-}
-
-function RestrictedSettingsNote() {
-	return (
-		<Text className="mt-4 text-[13px] text-muted-foreground">
-			Si instalaste Quipu por un enlace, Android puede bloquear este permiso. En la ficha de la app,
-			abre el menú ⋮ y toca «Permitir ajustes restringidos».
-		</Text>
-	);
-}
-
 const LINES = [
 	"Cuando tu banco te avisa de un gasto, Quipu lo prepara por ti.",
 	"Solo lee las apps que tú elijas. Nada más.",
 	"Nada se guarda sin que lo confirmes.",
 ];
-
-function ConsentStep({ onAccept, onSkip }: { onAccept: () => void; onSkip: () => void }) {
-	return (
-		<View>
-			<Text className="text-2xl font-semibold text-foreground">
-				Anota tus gastos sin escribirlos
-			</Text>
-			<NumberedLines lines={LINES} />
-			<ReadsBlock />
-			<RestrictedSettingsNote />
-			<View className="mt-6 gap-3">
-				<Button label="Aceptar e ir a Ajustes" onPress={onAccept} />
-				<Button label="Ahora no" variant="secondary" onPress={onSkip} />
-			</View>
-		</View>
-	);
-}
 
 const STEPS = [
 	"Android te muestra una lista.",
@@ -86,24 +30,50 @@ const STEPS = [
 	"Si Android avisa, es un mensaje genérico. Quipu solo lee los bancos que elegiste.",
 ];
 
-function BlockedStep({
-	onOpenSettings,
-	onManual,
+type Action = { label: string; onPress: () => void };
+
+/** Consent and «blocked»: the numbered lines, what Quipu reads, the restricted-settings note and two ways out. */
+function PermissionStep({
+	title,
+	lines,
+	primary,
+	secondary,
 }: {
-	onOpenSettings: () => void;
-	onManual: () => void;
+	title: string;
+	lines: string[];
+	primary: Action;
+	secondary: Action;
 }) {
 	return (
 		<View>
-			<Text className="text-2xl font-semibold text-foreground">
-				Quipu no puede leer los avisos de tu banco
+			<Text className="text-2xl font-semibold text-foreground">{title}</Text>
+			<View className="mt-5 gap-3">
+				{lines.map((line, index) => (
+					<View key={line} className="flex-row gap-3">
+						<Text className="font-mono text-[13px] text-muted-foreground">0{index + 1}</Text>
+						<Text className="flex-1 text-[15px] text-foreground">{line}</Text>
+					</View>
+				))}
+			</View>
+			<View className="mt-6 rounded-2xl border border-border px-4 py-3">
+				<Text className="text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
+					Qué lee Quipu
+				</Text>
+				<Text className="mt-2 text-[15px] text-foreground">
+					Quipu lee el texto de los avisos de los bancos que elijas, en tu teléfono, solo para sacar
+					el monto y el comercio. No guarda ese texto ni lo envía a ningún lado.
+				</Text>
+				<Text className="mt-2 text-[15px] text-foreground">
+					Lo usamos solo para proponerte gastos e ingresos. No se comparte con nadie.
+				</Text>
+			</View>
+			<Text className="mt-4 text-[13px] text-muted-foreground">
+				Si instalaste Quipu por un enlace, Android puede bloquear este permiso. En la ficha de la
+				app, abre el menú ⋮ y toca «Permitir ajustes restringidos».
 			</Text>
-			<NumberedLines lines={STEPS} />
-			<ReadsBlock />
-			<RestrictedSettingsNote />
 			<View className="mt-6 gap-3">
-				<Button label="Abrir Ajustes del teléfono" onPress={onOpenSettings} />
-				<Button label="Seguir registrando a mano" variant="secondary" onPress={onManual} />
+				<Button {...primary} />
+				<Button {...secondary} variant="secondary" />
 			</View>
 		</View>
 	);
@@ -337,28 +307,6 @@ function PickBanks({
 	);
 }
 
-function PickBanksSheet({
-	isPresented,
-	onDismiss,
-	banks,
-	kept,
-	onSave,
-	onPlans,
-}: {
-	isPresented: boolean;
-	onDismiss: () => void;
-	banks: Bank[];
-	kept: string[];
-	onSave: (kept: string[]) => void;
-	onPlans: () => void;
-}) {
-	return (
-		<BottomSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<PickBanks banks={banks} kept={kept} onSave={onSave} onPlans={onPlans} />
-		</BottomSheet>
-	);
-}
-
 type Step = "home" | "banks" | "consent" | "blocked";
 
 export default function DetectionScreen() {
@@ -470,9 +418,19 @@ export default function DetectionScreen() {
 						onBack={() => setStep("home")}
 					/>
 				) : step === "consent" ? (
-					<ConsentStep onAccept={() => void accept()} onSkip={() => setStep("home")} />
+					<PermissionStep
+						title="Anota tus gastos sin escribirlos"
+						lines={LINES}
+						primary={{ label: "Aceptar e ir a Ajustes", onPress: () => void accept() }}
+						secondary={{ label: "Ahora no", onPress: () => setStep("home") }}
+					/>
 				) : step === "blocked" ? (
-					<BlockedStep onOpenSettings={openSettings} onManual={() => router.back()} />
+					<PermissionStep
+						title="Quipu no puede leer los avisos de tu banco"
+						lines={STEPS}
+						primary={{ label: "Abrir Ajustes del teléfono", onPress: openSettings }}
+						secondary={{ label: "Seguir registrando a mano", onPress: () => router.back() }}
+					/>
 				) : (
 					<DetectionStatusStep
 						banks={banks}
@@ -485,20 +443,20 @@ export default function DetectionScreen() {
 					/>
 				)}
 			</ScrollView>
-			<PickBanksSheet
-				isPresented={pickerOpen}
-				onDismiss={() => setPickerOpen(false)}
-				banks={chosenBanks}
-				kept={keptBanks}
-				onSave={(names) => {
-					setKept(names);
-					setPickerOpen(false);
-				}}
-				onPlans={() => {
-					setPickerOpen(false);
-					setPlusOpen(true);
-				}}
-			/>
+			<BottomSheet isPresented={pickerOpen} onDismiss={() => setPickerOpen(false)}>
+				<PickBanks
+					banks={chosenBanks}
+					kept={keptBanks}
+					onSave={(names) => {
+						setKept(names);
+						setPickerOpen(false);
+					}}
+					onPlans={() => {
+						setPickerOpen(false);
+						setPlusOpen(true);
+					}}
+				/>
+			</BottomSheet>
 			<PlusSheet isPresented={plusOpen} onDismiss={() => setPlusOpen(false)} feature="banks" />
 		</View>
 	);
