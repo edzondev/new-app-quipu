@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Text } from "react-native";
 import Animated from "react-native-reanimated";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -27,12 +28,15 @@ export function Button({
 	disabled = false,
 	loading = false,
 	variant = "primary",
+	icon,
 	accessibilityHint,
 	testID,
 }: {
 	label: string;
 	onPress: () => void;
 	disabled?: boolean;
+	/** Goes before the label, already in the variant's text color. */
+	icon?: ReactNode;
 	/** Keeps the button's size: the label stays in place, hidden, under a spinner. */
 	loading?: boolean;
 	variant?: keyof typeof VARIANTS;
@@ -49,8 +53,9 @@ export function Button({
 			testID={testID}
 			disabled={inactive}
 			onPress={onPress}
-			className={`h-[52px] items-center justify-center rounded-full px-[26px] ${box} ${disabled ? "opacity-50" : ""}`}
+			className={`h-[52px] flex-row items-center justify-center gap-2 rounded-full px-[26px] ${box} ${disabled ? "opacity-50" : ""}`}
 		>
+			{icon}
 			<Text className={`text-[15px] font-semibold ${text} ${loading ? "opacity-0" : ""}`}>
 				{label}
 			</Text>

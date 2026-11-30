@@ -360,7 +360,7 @@ function HouseholdMovements({ today }: { today: string }) {
 				<Movements space="household" today={today} />
 			) : (
 				<LoadBoundary
-					message="No pudimos cargar la actividad. Intenta de nuevo."
+					message="No pudimos cargar la actividad."
 					fallback={
 						<SkeletonGroup className="gap-3.5 pt-8" blocks={["h-4 w-40", "h-14", "h-14", "h-14"]} />
 					}
