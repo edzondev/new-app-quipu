@@ -12,6 +12,8 @@ import {
 } from "@quipu/backend/shared/budget";
 import { cycleNames, formatDay } from "@quipu/backend/shared/dates";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import type { DetectedDraft } from "@/features/detection/params";
+import type { Row } from "@/features/movements/movement-rows";
 
 export type MovementKind = "expense" | "income" | "contribution";
 
@@ -20,6 +22,34 @@ export const NOUNS: Record<MovementKind, string> = {
 	income: "ingreso",
 	contribution: "aporte",
 };
+
+export const KIND_LABELS: Record<MovementKind, string> = {
+	expense: "Gasto",
+	income: "Ingreso",
+	contribution: "Aporte",
+};
+
+const KINDS: readonly MovementKind[] = ["expense", "income"];
+const KINDS_WITH_APORTE: readonly MovementKind[] = [...KINDS, "contribution"];
+
+/** The kinds the form offers: «Aporte» only from Personal, and only when there is a Nuestro espacio. */
+export function kindOptions(withAporte: boolean): readonly MovementKind[] {
+	return withAporte ? KINDS_WITH_APORTE : KINDS;
+}
+
+export function initialKind(editing: Row | null, detected: DetectedDraft | null): MovementKind {
+	const kind = editing?.kind ?? detected?.kind;
+	return kind === "income" || kind === "contribution" ? kind : "expense";
+}
+
+export function formTitle(detected: DetectedDraft | null, editing: Row | null) {
+	if (editing) {
+		if (editing.kind === "income") return "Editar ingreso";
+		return editing.kind === "contribution" ? "Editar aporte" : "Editar gasto";
+	}
+	if (detected?.kind === "income") return "Registrar ingreso";
+	return detected?.kind === "expense" ? "Gasto detectado" : "Registrar";
+}
 
 type Home = FunctionReturnType<typeof api.balances.getHome>;
 
@@ -125,6 +155,23 @@ export type CycleChoices = ReturnType<typeof cycleChoices>;
 export function saveLabel(cycles: CycleChoices | null, income: IncomeDraft): string {
 	if (!cycles || !income.forNextCycle) return "Guardar";
 	return `Guardar para ${cycles.next}`;
+}
+
+/** The form's main button: «Guardar cambios» on an edit, «Aportar» for an aporte, else `saveLabel`. */
+export function submitLabel({
+	editing,
+	kind,
+	cycles,
+	income,
+}: {
+	editing: Row | null;
+	kind: MovementKind;
+	cycles: CycleChoices | null;
+	income: IncomeDraft;
+}): string {
+	if (editing) return "Guardar cambios";
+	if (kind === "contribution") return "Aportar";
+	return saveLabel(cycles, income);
 }
 
 export const incomeSplitLine = (split: Home["split"]) =>

@@ -2,6 +2,7 @@ import type { api } from "@quipu/backend/convex/_generated/api";
 import { ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
 import { monthName } from "@quipu/backend/shared/dates";
 import type { FunctionReturnType } from "convex/server";
+import type { Space } from "@/features/household/space";
 import { REASON_LABELS } from "@/features/savings/savings";
 
 export type Row = FunctionReturnType<typeof api.transactions.list>["rows"][number];
@@ -16,7 +17,6 @@ const FILTER_KIND = { Gastos: "expense", Ingresos: "income" } as const;
 
 const label = (envelope: Envelope | null) => (envelope ? ENVELOPE_LABELS[envelope] : "");
 
-type Space = "personal" | "household";
 /** The household as far as a row cares: null without one, undefined while it loads. */
 type Household = Pick<NonNullable<FunctionReturnType<typeof api.household.get>>, "plus"> | null;
 

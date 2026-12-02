@@ -1,15 +1,14 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
-import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { JoinButton, useSendInvite } from "./empty-household";
 import { isInviteExpired, limaDay } from "./invite";
-
-type Household = NonNullable<FunctionReturnType<typeof api.household.get>>;
+import { JoinButton } from "./join-button";
+import type { Household } from "./space";
+import { useSendInvite } from "./use-share-invite";
 
 /** J3: Nuestro espacio exists and the partner has not joined yet. */
 export function InviteBlock({ household, name }: { household: Household; name: string }) {

@@ -2,11 +2,11 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { useMutation } from "@tanstack/react-query";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import * as Haptics from "expo-haptics";
+import type { Space } from "@/features/household/space";
 import { convex } from "@/lib/convex";
 import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
 
-type Space = "personal" | "household";
 type Id = FunctionReturnType<typeof api.commitments.list>["items"][number]["id"];
 
 type Command =
