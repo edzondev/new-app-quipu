@@ -4,7 +4,7 @@ export function SectionLabel({ children, testID }: { children: string; testID?: 
 	return (
 		<Text
 			testID={testID}
-			className="text-[11px] font-bold tracking-[1.76px] text-muted-foreground uppercase"
+			className="text-[11px] font-bold tracking-[1.54px] text-muted-foreground uppercase"
 		>
 			{children}
 		</Text>

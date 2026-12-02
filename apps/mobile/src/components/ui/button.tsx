@@ -58,10 +58,10 @@ export function Button({
 			testID={testID}
 			disabled={inactive}
 			onPress={onPress}
-			className={`h-[52px] flex-row items-center justify-center gap-2 rounded-full px-[26px] ${box} ${disabled ? "opacity-50" : ""}`}
+			className={`h-14 flex-row items-center justify-center gap-2 rounded-full px-[26px] ${box} ${disabled ? "opacity-50" : ""}`}
 		>
 			{icon}
-			<Text className={`text-[15px] font-semibold ${text} ${loading ? "opacity-0" : ""}`}>
+			<Text className={`text-[15.5px] font-semibold ${text} ${loading ? "opacity-0" : ""}`}>
 				{label}
 			</Text>
 			{loading ? (

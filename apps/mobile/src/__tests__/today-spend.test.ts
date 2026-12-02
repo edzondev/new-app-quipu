@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	amountParts,
+	crisisNote,
 	dueLabel,
 	envelopeFillPercent,
 	freeCents,
+	heroSize,
+	isPayLate,
 	spendSubtitle,
 	todaySpendSummary,
 } from "@/features/home/today-spend";
@@ -25,6 +28,20 @@ describe("freeCents", () => {
 
 	it("keeps the cents", () => {
 		expect(freeCents({ ...free, needsCents: 100_005, pendingCents: 0 })).toBe(150_005);
+	});
+});
+
+describe("heroSize", () => {
+	it("is 88 for up to three digits", () => {
+		expect(heroSize("0")).toBe(88);
+		expect(heroSize("68")).toBe(88);
+		expect(heroSize("123")).toBe(88);
+	});
+
+	it("steps down with the thousands separator and each extra digit", () => {
+		expect(heroSize("1,234")).toBe(68);
+		expect(heroSize("12,345")).toBe(56);
+		expect(heroSize("123,456")).toBe(48);
 	});
 });
 
@@ -113,6 +130,75 @@ describe("spendSubtitle", () => {
 
 	it("in Nuestro espacio names the cycle range", () => {
 		expect(spendSubtitle(cycle, true, true)).toContain("ciclo 1 dic");
+	});
+
+	it("with the pay late names the cycle range and the days left, not the promise", () => {
+		const text = spendSubtitle(cycle, false, true, true);
+		expect(text).toMatch(/^Ciclo 1 dic . 9 dic\. .+\.$/);
+		expect(text).not.toContain("Sin comprometer");
+	});
+});
+
+describe("isPayLate", () => {
+	const late = { hasIncome: false, empty: false, startDate: "2026-11-01" };
+
+	it("is the day after the cycle opened with a carry and no pay registered", () => {
+		expect(isPayLate(late, "2026-11-02", false)).toBe(true);
+	});
+
+	it("is not the opening day: that one asks «¿Ya te pagaron?»", () => {
+		expect(isPayLate(late, "2026-11-01", false)).toBe(false);
+	});
+
+	it("goes away once the pay is registered", () => {
+		expect(isPayLate({ ...late, hasIncome: true }, "2026-11-02", false)).toBe(false);
+	});
+
+	it("is not shown over the empty cycle, which already asks for the pay", () => {
+		expect(isPayLate({ ...late, empty: true }, "2026-11-02", false)).toBe(false);
+	});
+
+	it("is only for the personal space", () => {
+		expect(isPayLate(late, "2026-11-02", true)).toBe(false);
+	});
+});
+
+describe("crisisNote", () => {
+	const crisis = {
+		hasIncome: true,
+		dailyCents: 0,
+		overCents: 0,
+		needsCents: 4_120,
+		wantsCents: 0,
+	};
+
+	it("names only what ran out", () => {
+		expect(crisisNote(crisis)).toBe("Gustos se agotó.");
+		expect(crisisNote({ ...crisis, needsCents: 0, wantsCents: 3_000 })).toBe(
+			"Necesidades se agotó.",
+		);
+	});
+
+	it("names both when both ran out", () => {
+		expect(crisisNote({ ...crisis, needsCents: -500 })).toBe("Necesidades y Gustos se agotaron.");
+	});
+
+	it("says it is all committed when the envelopes still have money", () => {
+		expect(crisisNote({ ...crisis, wantsCents: 3_000 })).toBe(
+			"Lo que queda del ciclo ya está comprometido.",
+		);
+	});
+
+	it("is not a crisis while there is a number to spend", () => {
+		expect(crisisNote({ ...crisis, dailyCents: 1 })).toBeNull();
+	});
+
+	it("is not a crisis when the day is already overspent: that is «Hoy te pasaste»", () => {
+		expect(crisisNote({ ...crisis, overCents: 500 })).toBeNull();
+	});
+
+	it("is not a crisis without income in the cycle: that is C2 or C2c", () => {
+		expect(crisisNote({ ...crisis, hasIncome: false })).toBeNull();
 	});
 });
 
