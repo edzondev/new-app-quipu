@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { SectionLabel } from "@/components/ui/section-label";
 import type { CommitmentItem } from "@/features/commitments/commitments";
+import { DailyLabel } from "./daily-label";
 import { DayNumber } from "./day-number";
 import { DueSoon } from "./due-soon";
 import { EmptyCycle } from "./empty-cycle";
 import { Envelopes } from "./envelopes";
-import { FormulaButton } from "./formula-button";
 import { type Home, spendSubtitle, todaySpendSummary } from "./today-spend";
 
 /** Inicio of a space with its cycle. `together`: Nuestro espacio (C4); `children` go under the day number. */
@@ -38,10 +37,7 @@ export function SpaceHome({
 
 	return (
 		<>
-			<View className="mt-[22px] flex-row items-center gap-2">
-				<SectionLabel testID="home-daily-label">{hero.label}</SectionLabel>
-				<FormulaButton home={home} together={together} />
-			</View>
+			<DailyLabel label={hero.label} home={home} together={together} />
 			<View className="mt-2">
 				<DayNumber
 					whole={hero.whole}
