@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Share, Text, View } from "react-native";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FieldError } from "@/components/ui/field";
 import { TextField } from "@/components/ui/text-field";
 import { PlusSheet } from "@/features/plus/plus-sheet";
@@ -152,25 +153,23 @@ export function EmptyHousehold() {
 	}
 
 	return (
-		<View className="mt-6">
-			<Text className="text-3xl leading-9 font-semibold text-foreground">
-				Lleven juntos los gastos de la casa.
-			</Text>
-			<Text className="mt-3 text-sm text-muted-foreground">
-				Un número del día para los dos. Tus sobres personales siguen siendo solo tuyos.
-			</Text>
-			<View className="mt-6 gap-2">
-				<Button
-					label="Invitar a tu pareja"
-					loading={pending}
-					onPress={invite}
-					testID="household-invite"
-				/>
-				<JoinButton />
-			</View>
-			<FieldError>{error}</FieldError>
-			<Text className="mt-3 text-[13px] text-muted-foreground">Solo 2 personas por espacio.</Text>
+		<>
+			<EmptyState
+				title="Aún no hay un espacio."
+				line="Invita a tu pareja. Entran 2."
+				action={{
+					label: "Invitar a tu pareja",
+					loading: pending,
+					onPress: invite,
+					testID: "household-invite",
+				}}
+			>
+				<View className="mt-2 self-start">
+					<JoinButton />
+				</View>
+				<FieldError>{error}</FieldError>
+			</EmptyState>
 			<PlusSheet isPresented={offer} feature="space" onDismiss={closeOffer} />
-		</View>
+		</>
 	);
 }

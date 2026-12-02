@@ -15,6 +15,11 @@ const VARIANTS = {
 		text: "text-secondary-foreground",
 		spinner: "accent-secondary-foreground",
 	},
+	ink: {
+		box: "bg-foreground",
+		text: "text-background",
+		spinner: "accent-background",
+	},
 	warning: {
 		box: "border border-warning",
 		text: "text-warning-foreground",

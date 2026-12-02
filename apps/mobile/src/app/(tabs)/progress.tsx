@@ -14,6 +14,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ExpandChevron } from "@/components/ui/expand-chevron";
 import { LoadBoundary } from "@/components/ui/load-boundary";
 import { SkeletonGroup } from "@/components/ui/skeleton";
@@ -192,22 +193,19 @@ function Streak({ streak, exact }: { streak: number; exact: boolean }) {
 
 const ROWS_SKELETON = <SkeletonGroup className="gap-3 pt-6" blocks={["h-11", "h-11", "h-11"]} />;
 
-function EmptyHistory({ hidden }: { hidden: number }) {
-	return (
-		<View testID="progress-empty" className="flex-1 justify-center">
-			{hidden > 0 ? (
-				<Text className="text-[26px] leading-tight font-semibold text-foreground">
-					Aún no hay ciclos con actividad para mostrar
-				</Text>
-			) : (
-				<>
-					<Text className="text-[26px] leading-tight font-semibold text-foreground">
-						Aún no cierras un ciclo.
-					</Text>
-					<Text className="mt-2.5 text-sm text-muted-foreground">Tu historial aparecerá aquí.</Text>
-				</>
-			)}
-		</View>
+function EmptyHistory({ hidden, space }: { hidden: number; space: Space }) {
+	return hidden > 0 ? (
+		<EmptyState testID="progress-empty" title="Aún no hay ciclos con actividad para mostrar." />
+	) : (
+		<EmptyState
+			testID="progress-empty"
+			title="Aún no cierras un ciclo."
+			line={
+				space === "household"
+					? "El historial del espacio aparecerá aquí."
+					: "Tu historial aparecerá aquí."
+			}
+		/>
 	);
 }
 
@@ -239,7 +237,7 @@ function CyclesPage({ page, space, today, first, skips }: PageProps & { page: Pa
 	}
 	if (cycles.length === 0 && next === null) {
 		return first ? (
-			<EmptyHistory hidden={hidden} />
+			<EmptyHistory hidden={hidden} space={space} />
 		) : (
 			<Text className="mt-4 text-[13px] text-muted-foreground">
 				No hay más ciclos con actividad.

@@ -17,12 +17,12 @@ import { ActivityIndicator, Pressable, SectionList, Text, View } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow } from "@/components/ui/list-row";
 import { LoadBoundary } from "@/components/ui/load-boundary";
-import { SheetHeader } from "@/components/ui/sheet-header";
 import { Segmented } from "@/components/ui/segmented";
+import { SheetHeader } from "@/components/ui/sheet-header";
 import { SkeletonGroup } from "@/components/ui/skeleton";
 import { useEnsureOpen } from "@/features/cycle/use-ensure-open";
 import { useLimaDate } from "@/features/cycle/use-lima-date";
@@ -31,8 +31,8 @@ import { EmptyHousehold } from "@/features/household/empty-household";
 import { useSpace } from "@/features/household/space-context";
 import {
 	dayTotalCents,
-	filterRows,
 	FILTERS,
+	filterRows,
 	groupByDay,
 	movementText,
 	type Row,
@@ -182,26 +182,47 @@ function MovementsList({ space, today }: { space: "personal" | "household"; toda
 		<>
 			<SectionList
 				className="flex-1"
-				contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
+				contentContainerStyle={{
+					flexGrow: 1,
+					paddingBottom: insets.bottom + TAB_BAR_SPACE,
+				}}
 				sections={groupByDay(filterRows(list.rows, filter))}
 				keyExtractor={(row) => row.id}
 				stickySectionHeadersEnabled={false}
 				ListHeaderComponent={header}
 				ListEmptyComponent={
-					<View>
-						<Text testID="movements-empty" className="mt-[22px] text-sm text-muted-foreground">
-							Aún no hay {filter === "Todos" ? "movimientos" : filter.toLowerCase()} en este ciclo.
-						</Text>
-						{filter === "Todos" && !readOnly ? (
-							<View className="mt-4">
-								<Button
-									label="Registrar gasto"
-									testID="movements-empty-register"
-									onPress={() => router.push({ pathname: "/register", params: { space } })}
-								/>
-							</View>
-						) : null}
-					</View>
+					filter === "Todos" ? (
+						<EmptyState
+							testID="movements-empty"
+							title="Aún no registras movimientos."
+							line="Anótalo con la voz o escríbelo."
+							action={
+								readOnly
+									? undefined
+									: {
+											label: "Registrar gasto",
+											testID: "movements-empty-register",
+											onPress: () =>
+												router.push({
+													pathname: "/register",
+													params: { space },
+												}),
+										}
+							}
+						/>
+					) : (
+						<EmptyState
+							testID="movements-empty"
+							title="No hay movimientos con este filtro."
+							line="Prueba con Todos o con el otro tipo."
+							action={{
+								label: "Limpiar filtros",
+								variant: "ink",
+								testID: "movements-empty-clear",
+								onPress: () => setFilterIndex(0),
+							}}
+						/>
+					)
 				}
 				renderSectionHeader={({ section }) => (
 					<View className="mt-[22px] flex-row items-baseline justify-between gap-2.5">
@@ -280,14 +301,22 @@ function ActivityList({ first, today }: { first: ActivityPage; today: string }) 
 	return (
 		<SectionList
 			className="flex-1"
-			contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
-			sections={groupEventsByDay(events).map((group) => ({ date: group.date, data: group.events }))}
+			contentContainerStyle={{
+				flexGrow: 1,
+				paddingBottom: insets.bottom + TAB_BAR_SPACE,
+			}}
+			sections={groupEventsByDay(events).map((group) => ({
+				date: group.date,
+				data: group.events,
+			}))}
 			keyExtractor={(event) => event.id}
 			stickySectionHeadersEnabled={false}
 			ListEmptyComponent={
-				<Text testID="activity-empty" className="mt-8 text-sm text-muted-foreground">
-					Aún no hay cambios. La actividad aparecerá aquí.
-				</Text>
+				<EmptyState
+					testID="activity-empty"
+					title="Aún no hay actividad."
+					line="Los cambios del espacio aparecerán aquí."
+				/>
 			}
 			renderSectionHeader={({ section }) => (
 				<Text className="mt-8 text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">

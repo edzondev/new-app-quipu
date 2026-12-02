@@ -55,11 +55,7 @@ function Envelopes({ home }: { home: Home }) {
 				const cents = home[key];
 				const fill = envelopeFillPercent(cents, home.assigned[key]);
 				return (
-					<View
-						key={envelope}
-						testID={`home-envelope-${envelope}`}
-						className="border-b border-border py-3"
-					>
+					<View key={envelope} testID={`home-envelope-${envelope}`} className="py-3 my-1">
 						<View className="flex-row items-baseline justify-between gap-2.5">
 							<View className="min-w-0 flex-1 flex-row items-center gap-2.5">
 								<View className={`size-2 shrink-0 rounded-full ${ENVELOPE_DOT[envelope]}`} />
@@ -351,7 +347,9 @@ type Closed = NonNullable<FunctionReturnType<typeof api.cycles.getUnseenClosed>>
  * Progreso» leaves it for later.
  */
 function CloseNotice({ closed, together = false }: { closed: Closed; together?: boolean }) {
-	const markSeen = useMutation({ mutationFn: useConvexMutation(api.cycles.markClosedSeen) });
+	const markSeen = useMutation({
+		mutationFn: useConvexMutation(api.cycles.markClosedSeen),
+	});
 	const short = together ? closed.shortfallCents > 0 : closed.carriedCents < 0;
 
 	return (
@@ -359,7 +357,10 @@ function CloseNotice({ closed, together = false }: { closed: Closed; together?: 
 			<Notice
 				tone={short ? "warning" : "primary"}
 				onDismiss={() => markSeen.mutate({ cycleId: closed.cycleId })}
-				action={{ label: "Ver en Progreso", onPress: () => router.navigate("/progress") }}
+				action={{
+					label: "Ver en Progreso",
+					onPress: () => router.navigate("/progress"),
+				}}
 			>
 				{together ? householdCloseNoticeText(closed) : closeNoticeText(closed)}
 			</Notice>
@@ -525,7 +526,7 @@ export default function HomeScreen() {
 		<View testID="home-screen" className="flex-1 bg-background">
 			<ScrollView
 				className="flex-1"
-				contentContainerClassName="px-6"
+				contentContainerClassName="grow px-6"
 				contentContainerStyle={{
 					paddingTop: insets.top + 12,
 					paddingBottom: insets.bottom + TAB_BAR_SPACE,
