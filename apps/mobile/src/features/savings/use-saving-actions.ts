@@ -4,11 +4,11 @@ import { useMutation } from "@tanstack/react-query";
 import type { FunctionArgs, FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import * as Haptics from "expo-haptics";
+import type { Space } from "@/features/household/space";
 import { convex } from "@/lib/convex";
 import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
 
-type Space = "personal" | "household";
 /** A mutation's args without `space`: the hook adds it, so no sheet can write to another space. */
 type Args<F extends FunctionReference<"mutation">> = Omit<FunctionArgs<F>, "space">;
 

@@ -1,7 +1,4 @@
-import { convexQuery } from "@convex-dev/react-query";
-import { api } from "@quipu/backend/convex/_generated/api";
 import { type PlusStatus, solesToCents } from "@quipu/backend/shared/billing";
-import { useQuery } from "@tanstack/react-query";
 
 export type PlusFeature = "space" | "banks" | "goals" | "report";
 
@@ -48,17 +45,6 @@ export const FEATURE_OFFERS: Record<
 		points: [{ title: "Compara tus ciclos.", detail: "Revisa tu progreso entre un ciclo y otro." }],
 	},
 };
-
-/** Who has Plus, from Convex and pushed by its websocket. Undefined while it loads. */
-export function usePlus() {
-	const profile = useQuery(convexQuery(api.profiles.myProfile, {}));
-	const status = useQuery(convexQuery(api.billing.status, {}));
-	return {
-		hasPlus: profile.data?.hasPlus,
-		userId: profile.data?.userId,
-		status: status.data ?? undefined,
-	};
-}
 
 /** Only who has no Plus of any kind may buy it: a second subscription would charge twice. */
 export function canBuy(status: PlusStatus) {

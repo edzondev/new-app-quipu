@@ -30,6 +30,15 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 
 type CommitmentList = FunctionReturnType<typeof api.commitments.list>;
 type Item = CommitmentList["items"][number];
+export type CommitmentItem = Item;
+/** What the one sheet of Compromisos shows: paying a commitment, or the payment already made. */
+export type CommitmentSheetTarget = { kind: "pay" | "paid"; id: Item["id"] };
+
+export const AMOUNT_TITLES = { day: "Día del mes", beforeEnd: "Días antes del fin" } as const;
+export const AMOUNT_PLACEHOLDERS = { day: "Día", beforeEnd: "Días" } as const;
+
+/** The day of the month this charge is due, without a leading zero. */
+export const dueDay = (item: Item) => String(Number(item.dueDate.slice(8)));
 type Payment = CommitmentList["payments"][number];
 
 function dueWhen(

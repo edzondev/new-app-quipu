@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { amountParts, freeCents, todaySpendSummary } from "@/features/home/today-spend";
+import {
+	amountParts,
+	dueLabel,
+	envelopeFillPercent,
+	freeCents,
+	spendSubtitle,
+	todaySpendSummary,
+} from "@/features/home/today-spend";
 
 const free = { needsCents: 100_000, wantsCents: 50_000, pendingCents: 20_000, spentTodayCents: 0 };
 
@@ -88,5 +95,51 @@ describe("todaySpendSummary", () => {
 			label: "Puedes gastar hoy",
 			daily: true,
 		});
+	});
+});
+
+describe("spendSubtitle", () => {
+	const cycle = { daysLeft: 8, startDate: "2026-12-01", endDate: "2026-12-09" };
+
+	it("says how many days are left, capitalized", () => {
+		const text = spendSubtitle(cycle, false, false);
+		expect(text).toBe(text.charAt(0).toUpperCase() + text.slice(1));
+		expect(text).not.toContain("Sin comprometer");
+	});
+
+	it("adds that the cycle is not compromised while nothing was spent today", () => {
+		expect(spendSubtitle(cycle, false, true)).toMatch(/^Sin comprometer tu ciclo\. .+\.$/);
+	});
+
+	it("in Nuestro espacio names the cycle range", () => {
+		expect(spendSubtitle(cycle, true, true)).toContain("ciclo 1 dic");
+	});
+});
+
+describe("envelopeFillPercent", () => {
+	it("is what is left of what was assigned, as a percentage", () => {
+		expect(envelopeFillPercent(25_000, 100_000)).toBe(25);
+	});
+
+	it("stays between 0 and 100", () => {
+		expect(envelopeFillPercent(-5_000, 100_000)).toBe(0);
+		expect(envelopeFillPercent(150_000, 100_000)).toBe(100);
+	});
+
+	it("is empty when nothing was assigned", () => {
+		expect(envelopeFillPercent(10_000, 0)).toBe(0);
+	});
+});
+
+describe("dueLabel", () => {
+	it("counts from today", () => {
+		expect(dueLabel("2026-12-02", "2026-12-02")).toBe("Vence hoy");
+		expect(dueLabel("2026-12-03", "2026-12-02")).toBe("Vence mañana");
+		expect(dueLabel("2026-12-09", "2026-12-02")).toBe("Vence en 7 días");
+	});
+
+	it("says how long ago it fell due", () => {
+		expect(dueLabel("2026-12-01", "2026-12-02")).toBe("Venció ayer");
+		expect(dueLabel("2026-11-29", "2026-12-02")).toBe("Venció hace 3 días");
 	});
 });

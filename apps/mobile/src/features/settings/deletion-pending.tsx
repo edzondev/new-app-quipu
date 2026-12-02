@@ -1,6 +1,5 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import type { PlusStatus } from "@quipu/backend/shared/billing";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -11,12 +10,8 @@ import { FieldError } from "@/components/ui/field";
 import { limaDay } from "@/features/household/invite";
 import { readError } from "@/lib/read-error";
 import { useSingleFlight } from "@/lib/use-single-flight";
+import { isStillCharged } from "./deletion";
 import { signOut } from "./sign-out";
-
-/** Plus the store still charges for: deleting the account does not cancel it. «ending» is cancelled already. */
-export function isStillCharged(status: PlusStatus) {
-	return status.kind === "paid" || status.kind === "pastDue";
-}
 
 /**
  * L5c: while the deletion is pending the app shows only this, without tabs. Once cancelled,

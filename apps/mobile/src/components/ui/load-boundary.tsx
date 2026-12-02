@@ -1,50 +1,7 @@
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
-import { Component, type ReactNode, Suspense, useEffect, useEffectEvent } from "react";
-import { Text, View } from "react-native";
-import ArrowRotate from "reicon-react-native/icons/ArrowRotate";
-import { Button } from "@/components/ui/button";
-import { useThemeColor } from "@/lib/use-theme-color";
-
-// O1: past this a load stops waiting. Convex never gives up on a query without network, so nothing else ends it.
-const LOAD_TIMEOUT_MS = 8000;
-
-/** Shows `children` (the skeleton) and calls `onTimeout` once it has been up for 8 s. */
-export function LoadTimeout({
-	onTimeout,
-	children,
-}: {
-	onTimeout: () => void;
-	children: ReactNode;
-}) {
-	const timeout = useEffectEvent(onTimeout);
-	useEffect(() => {
-		const timer = setTimeout(timeout, LOAD_TIMEOUT_MS);
-		return () => clearTimeout(timer);
-	}, []);
-	return children;
-}
-
-/** O3: what did not load, that nothing was lost, and «Reintentar». */
-export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-	const iconColor = useThemeColor("--color-primary-foreground");
-
-	return (
-		<View testID="load-error" accessibilityRole="alert" className="pt-16">
-			<Text className="text-[30px] leading-[34.5px] font-semibold text-foreground">{message}</Text>
-			<Text className="mt-2.5 text-sm leading-[21px] text-muted-foreground">
-				Tus datos están a salvo. Prueba otra vez.
-			</Text>
-			<View className="mt-6 self-start">
-				<Button
-					label="Reintentar"
-					icon={<ArrowRotate size={18} color={iconColor} />}
-					testID="load-error-retry"
-					onPress={onRetry}
-				/>
-			</View>
-		</View>
-	);
-}
+import { Component, type ReactNode, Suspense } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { LoadTimeout } from "@/components/ui/load-timeout";
 
 type Props = { message: string; fallback: ReactNode; onReset: () => void; children: ReactNode };
 type State = { failed: boolean };

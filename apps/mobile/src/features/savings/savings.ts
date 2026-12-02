@@ -11,6 +11,7 @@ import {
 import { monthName, monthsOfYear } from "@quipu/backend/shared/dates";
 import { FUND_GOAL_MONTHS } from "@quipu/backend/shared/plan";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import type { Space } from "@/features/household/space";
 import { canSaveAmount } from "@/features/register/register";
 
 /** Same rule as the web: whole percent, capped at 100. */
@@ -36,7 +37,8 @@ export function targetMonthLabel(targetMonth: string | null) {
 	return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${targetMonth.slice(0, 4)}`;
 }
 
-type Goal = FunctionReturnType<typeof api.goals.list>[number];
+export type Goal = FunctionReturnType<typeof api.goals.list>[number];
+export type Fund = FunctionReturnType<typeof api.goals.fund>;
 
 export type GoalDraft = { name: string; amount: string; month: string };
 
@@ -88,7 +90,7 @@ export function goalNeedsPlus({
 	goalCount,
 	hasPlus,
 }: {
-	space: "personal" | "household";
+	space: Space;
 	goalCount: number;
 	hasPlus: boolean | undefined;
 }) {
