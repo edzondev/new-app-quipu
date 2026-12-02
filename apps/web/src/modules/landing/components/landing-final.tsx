@@ -1,32 +1,37 @@
+import { useRef } from "react";
+import { FINAL } from "../landing-data";
+import { usePointerParallax } from "../motion";
 import { SignUpButton, wrap } from "./preview-parts";
+import { QuipuScene } from "./quipu-scene";
 
+/** The quipu of the hero comes back at sunset, every knot of the month tied. */
 export function LandingFinal() {
+	const section = useRef<HTMLElement>(null);
+	usePointerParallax(section);
 	return (
-		<section aria-labelledby="final-title" className={wrap}>
-			<div className="relative flex flex-col items-center justify-between gap-6 overflow-hidden rounded-[23px] bg-primary px-6 py-9 text-center text-primary-foreground sm:rounded-[30px] sm:px-10 sm:py-12 md:flex-row md:gap-10 md:text-left lg:px-16 lg:py-15">
-				<div
-					aria-hidden="true"
-					className="absolute -top-20 -right-8 h-100 w-57 rotate-38 rounded-full border-2 border-primary-foreground opacity-13 md:top-[-160px] md:right-17.5 md:h-125"
-				/>
-				<div className="relative">
-					<h2
-						id="final-title"
-						className="font-heading text-[39px] leading-[1.1] font-normal tracking-[-0.045em] sm:text-[46px] lg:text-[54px]"
-					>
-						Empieza tu mes con
-						<br />
-						un número claro.
-					</h2>
-					<p className="mx-auto mt-4 max-w-62 text-xs leading-[1.8] opacity-90 md:mx-0 md:max-w-none">
-						No se trata de dejar de gastar. Se trata de saber con cuánto cuentas.
-					</p>
-				</div>
-				<SignUpButton
-					size="xl"
-					className="relative min-h-13 w-full flex-none rounded-full border-transparent bg-background px-6 text-foreground hover:bg-background/90 md:w-auto"
+		<section
+			ref={section}
+			aria-labelledby="final-title"
+			className="landing-sunset relative overflow-hidden pt-24 sm:pt-32"
+		>
+			<div data-reveal="" className={`${wrap} relative z-10 text-center`}>
+				<h2
+					id="final-title"
+					className="font-heading text-[clamp(40px,6vw,72px)] leading-[1.06] font-normal tracking-[-0.045em] text-balance text-foreground"
 				>
-					Empezar gratis
+					{FINAL.title[0]}
+					<br />
+					{FINAL.title[1]}
+				</h2>
+				<p className="mx-auto mt-5 max-w-120 text-[15px] leading-[1.75] text-muted-foreground">
+					{FINAL.text}
+				</p>
+				<SignUpButton size="xl" className="mt-8 min-h-13 rounded-full px-7 max-sm:w-full">
+					{FINAL.cta}
 				</SignUpButton>
+			</div>
+			<div className="final-scene relative -mt-6 sm:-mt-16 lg:-mt-24">
+				<QuipuScene variant="sunset" />
 			</div>
 		</section>
 	);

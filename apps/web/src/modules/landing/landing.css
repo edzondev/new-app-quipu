@@ -1,0 +1,856 @@
+/*
+ * Motion of the landing, linked only from routes/index.tsx. Plain CSS on purpose: it wins over
+ * the Tailwind layers. The scroll camera runs where animations can follow the scroll and motion
+ * is allowed; anywhere else the same blocks are shown still, every step at once.
+ */
+
+:root {
+	/* Entrances and exits (the brief): 150–220 ms for small things, 400–600 ms for blocks. */
+	--landing-enter: cubic-bezier(0.22, 1, 0.36, 1);
+	--landing-exit: cubic-bezier(0.4, 0, 1, 1);
+	/* A soft spring for hovers: a touch past the end and back, no real bounce. */
+	--landing-spring: linear(0, 0.32 12%, 0.75 27%, 0.98 42%, 1.04 54%, 1.02 70%, 1);
+	/* Tinta and Papel, the light --foreground and --background: dark sections use them in both themes. */
+	--landing-ink: oklch(0.207 0.016 62.4);
+	--landing-paper: oklch(0.977 0.009 84.6);
+}
+
+/* A block in Tinta, in either theme. */
+.landing-ink {
+	background: var(--landing-ink);
+	color: var(--landing-paper);
+}
+
+/*
+ * Inside it, the tokens turn light so the usual classes read on Tinta. Clay and Ahorro take their
+ * dark-theme values (styles.css), the ones made for dark surfaces.
+ */
+.ink-tokens {
+	--background: var(--landing-ink);
+	--foreground: var(--landing-paper);
+	--muted-foreground: color-mix(in oklab, var(--landing-paper) 70%, var(--landing-ink));
+	--border: color-mix(in oklab, var(--landing-paper) 14%, var(--landing-ink));
+	--input: color-mix(in oklab, var(--landing-paper) 26%, var(--landing-ink));
+	--accent: color-mix(in oklab, var(--landing-paper) 7%, var(--landing-ink));
+	--primary: oklch(0.719 0.131 42.8);
+	--primary-foreground: var(--landing-ink);
+	--envelope-savings: oklch(0.73 0.116 168.3);
+	--ring: var(--landing-paper);
+	color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html:has(.landing) {
+		scroll-behavior: smooth;
+	}
+}
+
+.landing section[id] {
+	scroll-margin-top: 88px;
+}
+
+/* Paper with a soft depth; at sunset it warms with Gustos. */
+.landing-paper {
+	background:
+		radial-gradient(
+			130% 80% at 50% 20%,
+			transparent 58%,
+			color-mix(in oklab, var(--foreground) 5%, transparent)
+		),
+		var(--background);
+}
+
+.landing-sunset {
+	background:
+		radial-gradient(
+			60% 55% at 80% 35%,
+			color-mix(in oklab, var(--envelope-wants) 18%, transparent),
+			transparent 72%
+		),
+		linear-gradient(
+			var(--background),
+			color-mix(in oklab, var(--background) 82%, var(--envelope-wants))
+		);
+}
+
+.dark .landing-paper {
+	background: var(--background);
+}
+
+/* ---- Floating pill ---- */
+
+.landing-nav {
+	background: color-mix(in oklab, var(--background) 76%, transparent);
+	border-color: color-mix(in oklab, var(--border) 85%, transparent);
+	backdrop-filter: blur(14px) saturate(1.4);
+	box-shadow: 0 10px 30px -18px color-mix(in oklab, var(--foreground) 35%, transparent);
+	transition:
+		background-color 200ms var(--landing-enter),
+		border-color 200ms var(--landing-enter),
+		color 200ms var(--landing-enter);
+}
+
+/* Over a section in Tinta the pill turns Tinta too: its tokens swap, so every child follows. */
+:where(:root:not(.dark)) .landing-nav[data-over-dark] {
+	--background: var(--landing-ink);
+	--foreground: var(--landing-paper);
+	--accent: color-mix(in oklab, var(--landing-paper) 12%, var(--landing-ink));
+	--border: color-mix(in oklab, var(--landing-paper) 16%, var(--landing-ink));
+	--input: color-mix(in oklab, var(--landing-paper) 22%, var(--landing-ink));
+	--muted-foreground: color-mix(in oklab, var(--landing-paper) 70%, var(--landing-ink));
+	--ring: var(--landing-paper);
+	background: color-mix(in oklab, var(--landing-ink) 90%, transparent);
+}
+
+/* ---- The quipu scene ---- */
+
+.quipu-scene {
+	position: relative;
+}
+
+.quipu-parallax {
+	translate: calc(var(--mx, 0) * var(--depth, 0) * -12px)
+		calc(var(--my, 0) * var(--depth, 0) * -12px);
+	transition: translate 600ms var(--landing-enter);
+}
+
+.quipu-sway {
+	transform-origin: 50% 19%;
+	animation: quipu-sway 11s ease-in-out infinite alternate;
+}
+
+.quipu-sway-front {
+	transform-origin: 50% 0;
+	animation-name: quipu-sway-front;
+	animation-duration: 15s;
+}
+
+[data-paused] .quipu-sway {
+	animation-play-state: paused;
+}
+
+@media (max-width: 639px) {
+	.quipu-sway {
+		transform-origin: 50% 8%;
+	}
+}
+
+@keyframes quipu-sway {
+	from {
+		transform: skewX(-0.4deg);
+	}
+	to {
+		transform: skewX(0.4deg);
+	}
+}
+
+@keyframes quipu-sway-front {
+	from {
+		transform: skewX(0.6deg);
+	}
+	to {
+		transform: skewX(-0.6deg);
+	}
+}
+
+/* ---- Blocks that appear once, 500 ms, 50 ms apart in lists (--delay) ---- */
+
+[data-reveal] {
+	transition:
+		opacity 500ms var(--landing-enter),
+		translate 500ms var(--landing-enter);
+	transition-delay: var(--delay, 0ms);
+}
+
+[data-reveal-ready] [data-reveal]:not([data-shown]) {
+	opacity: 0;
+	translate: 0 24px;
+}
+
+/* ---- Steps of the camera build: shown from their phase, hidden with the exit curve ---- */
+
+[data-step] {
+	opacity: 0;
+	translate: 0 18px;
+	transition:
+		opacity 220ms var(--landing-exit),
+		translate 220ms var(--landing-exit);
+}
+
+[data-step][data-shown] {
+	opacity: 1;
+	translate: 0 0;
+	transition:
+		opacity 500ms var(--landing-enter) var(--delay, 0ms),
+		translate 500ms var(--landing-enter) var(--delay, 0ms);
+}
+
+[data-cord] {
+	clip-path: inset(0 0 100% 0);
+	transition: clip-path 220ms var(--landing-exit);
+}
+
+[data-cord][data-shown] {
+	clip-path: inset(0);
+	transition: clip-path 600ms var(--landing-enter) var(--delay, 0ms);
+}
+
+/* ---- The camera, still: the Inicio, the build and the board, one after the other ---- */
+
+.cam {
+	position: relative;
+	padding-bottom: 5rem;
+}
+
+.cam-stage {
+	display: flex;
+	flex-direction: column;
+	gap: 5rem;
+}
+
+.cam-scene,
+.cam-front {
+	position: absolute;
+	inset-inline: 0;
+	top: -2.5rem;
+}
+
+.cam-home {
+	position: relative;
+	z-index: 10;
+	width: min(1000px, calc(100% - 40px));
+	margin: clamp(5rem, 20vw, 15rem) auto 0;
+	--tx: 0px;
+	--ty: 0px;
+	--zoom: 1;
+}
+
+.cam-front {
+	z-index: 20;
+}
+
+.cam-build,
+.cam-board {
+	position: relative;
+	z-index: 30;
+}
+
+.cam-build-inner {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+	width: min(960px, calc(100% - 40px));
+	margin-inline: auto;
+}
+
+.cam-board-grid {
+	display: grid;
+	gap: 1rem;
+	width: min(1120px, calc(100% - 40px));
+	margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+	.cam-board-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ---- The camera, moving: pinned stage, zoom in, build, pull back ---- */
+
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.cam {
+			view-timeline: --cam block;
+			height: 400svh;
+			padding-bottom: 0;
+			--board-scale: 0.42;
+			--board-y: 0px;
+		}
+
+		.cam-stage {
+			position: sticky;
+			top: 0;
+			display: block;
+			height: 100svh;
+			overflow: clip;
+		}
+
+		.cam-scene {
+			top: -3rem;
+			animation:
+				cam-scene-rise linear both,
+				cam-scene-zoom ease-in both;
+			animation-timeline: --cam, --cam;
+			animation-range:
+				entry 0% entry 100%,
+				contain 0% contain 18%;
+		}
+
+		.cam-front {
+			top: -3rem;
+			animation:
+				cam-front-rise linear both,
+				cam-front-zoom ease-in both;
+			animation-timeline: --cam, --cam;
+			animation-range:
+				entry 0% entry 100%,
+				contain 0% contain 14%;
+		}
+
+		.cam-home {
+			position: absolute;
+			inset-inline: 0;
+			top: clamp(150px, 27svh, 290px);
+			margin: 0 auto;
+			will-change: transform;
+			animation:
+				cam-home-rise linear both,
+				cam-home-zoom ease-in-out both,
+				cam-fade-out linear both;
+			animation-timeline: --cam, --cam, --cam;
+			animation-range:
+				entry 0% entry 100%,
+				contain 0% contain 20%,
+				contain 15% contain 21%;
+		}
+
+		/* The Inicio comes out from between the cords when the page opens. */
+		.cam-rise {
+			animation: cam-rise 700ms var(--landing-enter) 250ms both;
+		}
+
+		.cam-build,
+		.cam-board {
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+		}
+
+		.cam-build {
+			display: grid;
+			place-items: center;
+			animation: cam-pull ease-in-out both;
+			animation-timeline: --cam;
+			animation-range: contain 74% contain 100%;
+		}
+
+		.cam-build-inner {
+			animation: cam-arrive ease-out both;
+			animation-timeline: --cam;
+			animation-range: contain 14% contain 22%;
+		}
+
+		.cam-extra {
+			animation: cam-fade-out linear both;
+			animation-timeline: --cam;
+			animation-range: contain 74% contain 84%;
+		}
+
+		.cam-number::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			border: 1px solid var(--border);
+			border-radius: inherit;
+			box-shadow: 0 24px 60px -24px color-mix(in oklab, var(--foreground) 30%, transparent);
+			animation: cam-fade-in linear both;
+			animation-timeline: --cam;
+			animation-range: contain 78% contain 92%;
+		}
+
+		.cam-board {
+			display: grid;
+			align-items: center;
+		}
+
+		.cam-board-grid {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+			grid-template-rows: auto auto;
+			gap: 1.25rem 2rem;
+		}
+
+		.cam-board-a {
+			grid-area: 1 / 1;
+			rotate: -1.5deg;
+		}
+
+		.cam-board-b {
+			grid-area: 2 / 1;
+			rotate: 1deg;
+		}
+
+		.cam-board-c {
+			grid-area: 1 / 3;
+			rotate: 1.5deg;
+		}
+
+		.cam-board-d {
+			grid-area: 2 / 3;
+			rotate: -1deg;
+		}
+
+		.cam-card {
+			animation: cam-card-in ease-out both;
+			animation-timeline: --cam;
+			animation-range: contain var(--start) contain var(--end);
+		}
+
+		@media (max-width: 639px) {
+			.cam {
+				height: 360svh;
+				--board-scale: 0.58;
+				--board-y: -27svh;
+			}
+
+			.cam-home {
+				top: 112px;
+			}
+
+			.cam-board {
+				align-items: end;
+				padding-bottom: 6svh;
+			}
+
+			.cam-board-grid {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 0.625rem;
+			}
+
+			.cam-board-a {
+				grid-area: 1 / 1;
+			}
+
+			.cam-board-b {
+				grid-area: 2 / 1;
+			}
+
+			.cam-board-c {
+				grid-area: 1 / 2;
+			}
+
+			.cam-board-d {
+				grid-area: 2 / 2;
+			}
+		}
+	}
+}
+
+@keyframes cam-scene-rise {
+	from {
+		translate: 0 -110px;
+	}
+}
+
+@keyframes cam-scene-zoom {
+	to {
+		scale: 1.45;
+		opacity: 0;
+	}
+}
+
+@keyframes cam-front-rise {
+	from {
+		translate: 0 90px;
+	}
+}
+
+@keyframes cam-front-zoom {
+	to {
+		scale: 2.2;
+		opacity: 0;
+	}
+}
+
+@keyframes cam-home-rise {
+	from {
+		translate: 0 140px;
+	}
+}
+
+@keyframes cam-home-zoom {
+	to {
+		transform: translate(var(--tx), var(--ty)) scale(var(--zoom));
+	}
+}
+
+@keyframes cam-rise {
+	from {
+		opacity: 0;
+		translate: 0 56px;
+	}
+}
+
+@keyframes cam-arrive {
+	from {
+		opacity: 0;
+		scale: 0.9;
+	}
+}
+
+@keyframes cam-pull {
+	to {
+		scale: var(--board-scale);
+		translate: 0 var(--board-y);
+	}
+}
+
+@keyframes cam-card-in {
+	from {
+		opacity: 0;
+		translate: var(--from) 24px;
+	}
+}
+
+@keyframes cam-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes cam-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* ---- Así funciona: stacked steps; pinned on wide screens with motion ---- */
+
+.steps {
+	padding-block: clamp(6rem, 14vw, 12rem);
+}
+
+.steps-stage {
+	display: grid;
+	gap: 3rem;
+}
+
+.steps-list {
+	display: grid;
+	gap: 3.5rem;
+}
+
+.steps-item {
+	display: grid;
+	gap: 1.5rem;
+}
+
+.steps-mock {
+	display: flex;
+	justify-content: center;
+	padding: 1.75rem 1.25rem;
+	border-radius: 28px;
+	background: var(--muted);
+}
+
+@media (min-width: 768px) {
+	.steps-item {
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+		align-items: center;
+		gap: 2.5rem;
+	}
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+	.steps-list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1.25rem;
+	}
+
+	.steps-item {
+		grid-template-columns: none;
+		align-items: start;
+	}
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+	.steps {
+		padding-block: 0;
+	}
+
+	.steps-track {
+		height: 300svh;
+	}
+
+	.steps-stage {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+		grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+		align-content: center;
+		column-gap: 4.5rem;
+		row-gap: 2.5rem;
+	}
+
+	.steps-intro,
+	.steps-list {
+		grid-column: 1;
+	}
+
+	.steps-list {
+		gap: 0.25rem;
+	}
+
+	.steps-item {
+		display: block;
+	}
+
+	.steps-text {
+		padding: 0.9rem 0 0.9rem 1.25rem;
+		border-left: 2px solid var(--border);
+		transition:
+			opacity 300ms var(--landing-enter),
+			border-color 300ms var(--landing-enter);
+	}
+
+	.steps-item:not([data-active]) .steps-text {
+		opacity: 0.38;
+	}
+
+	.steps-item[data-active] .steps-text {
+		border-color: var(--primary);
+	}
+
+	/* One mockup on the right: the three share the place and only the active one shows. */
+	.steps-mock {
+		position: absolute;
+		top: 50%;
+		right: 0;
+		width: calc(56% - 2.25rem);
+		min-height: 30rem;
+		align-items: center;
+		translate: 0 -50%;
+		transition:
+			opacity 500ms var(--landing-enter),
+			scale 500ms var(--landing-enter);
+	}
+
+	.steps-item:not([data-active]) .steps-mock {
+		opacity: 0;
+		scale: 0.96;
+		transition-duration: 200ms;
+		transition-timing-function: var(--landing-exit);
+	}
+}
+
+/* Typing the expense: the amount, the note, choosing Necesidades and pressing «Guardar». */
+[data-play] .type-amount {
+	animation: type-in 700ms steps(5, end) 250ms both;
+}
+
+[data-play] .type-note {
+	animation: type-in 700ms steps(7, end) 1100ms both;
+}
+
+[data-play] .type-chip {
+	animation: chip-pick 220ms var(--landing-enter) 1950ms both;
+}
+
+[data-play] .type-save {
+	animation: press 260ms var(--landing-enter) 2500ms both;
+}
+
+.type-caret {
+	display: inline-block;
+	width: 2px;
+	height: 0.8em;
+	margin-left: 3px;
+	vertical-align: -0.05em;
+	background: var(--primary);
+	opacity: 0;
+}
+
+[data-play] .type-caret {
+	animation: caret 950ms steps(1, end) 250ms 2;
+}
+
+@keyframes type-in {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}
+
+@keyframes chip-pick {
+	from {
+		background: transparent;
+		border-color: var(--border);
+		color: var(--foreground);
+	}
+}
+
+@keyframes press {
+	50% {
+		scale: 0.93;
+	}
+}
+
+@keyframes caret {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0;
+	}
+}
+
+/* ---- Nuestro espacio: Ana writes first, then you ---- */
+
+.couple-cursor-partner {
+	right: 16%;
+	top: 60%;
+}
+
+.couple-cursor-me {
+	left: 34%;
+	top: 72%;
+}
+
+[data-play] .couple-cursor-partner {
+	animation:
+		cursor-from-right 900ms var(--landing-enter) 200ms both,
+		press 240ms var(--landing-enter) 1100ms;
+}
+
+[data-play] .couple-cursor-me {
+	animation:
+		cursor-from-left 900ms var(--landing-enter) 2000ms both,
+		press 240ms var(--landing-enter) 2900ms;
+}
+
+[data-play] .couple-row-partner {
+	animation: row-in 450ms var(--landing-enter) 1250ms both;
+}
+
+[data-play] .couple-row-me {
+	animation: row-in 450ms var(--landing-enter) 3050ms both;
+}
+
+@keyframes cursor-from-right {
+	from {
+		opacity: 0;
+		translate: 80px 70px;
+	}
+}
+
+@keyframes cursor-from-left {
+	from {
+		opacity: 0;
+		translate: -90px 60px;
+	}
+}
+
+@keyframes row-in {
+	from {
+		opacity: 0;
+		translate: 0 10px;
+	}
+}
+
+/* ---- Precios: cards that rise on hover, the arrow in clay; Anual / Mensual in clay ---- */
+
+.plan {
+	transition:
+		translate 420ms var(--landing-spring),
+		box-shadow 300ms var(--landing-enter);
+}
+
+.plan [data-slot="button"] svg {
+	transition: color 180ms var(--landing-enter);
+}
+
+@media (hover: hover) {
+	.plan:hover {
+		translate: 0 -4px;
+		box-shadow: 0 28px 60px -28px color-mix(in oklab, var(--foreground) 40%, transparent);
+	}
+
+	.plan:hover [data-slot="button"] svg {
+		color: var(--primary);
+		opacity: 1;
+	}
+}
+
+.billing [data-slot="segmented-control-indicator"] {
+	border-radius: 9999px;
+	background: var(--primary);
+}
+
+/* ---- Por qué Quipu: the pill that moves by itself shows its 4 s ---- */
+
+.pill-timer {
+	animation: pill-timer 4s linear both;
+}
+
+@keyframes pill-timer {
+	from {
+		scale: 0 1;
+	}
+}
+
+/* ---- Preguntas: the answer opens in 240 ms and closes in 200 ms ---- */
+
+.landing [data-slot="accordion-panel"] {
+	transition: height 240ms var(--landing-enter);
+}
+
+.landing [data-slot="accordion-panel"][data-ending-style] {
+	transition: height 200ms var(--landing-exit);
+}
+
+/* ---- Cierre: the sunset quipu rises a little as the section comes in ---- */
+
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.final-scene {
+			animation: final-rise linear both;
+			animation-timeline: view();
+			animation-range: entry 0% cover 60%;
+		}
+	}
+}
+
+@keyframes final-rise {
+	from {
+		translate: 0 80px;
+	}
+}
+
+/* ---- Less motion: no parallax, no sway, no camera; blocks fade in 150 ms ---- */
+
+@media (prefers-reduced-motion: reduce) {
+	.quipu-sway {
+		animation: none;
+	}
+
+	.quipu-parallax {
+		translate: none;
+		transition: none;
+	}
+
+	[data-reveal],
+	[data-step],
+	[data-step][data-shown] {
+		translate: none;
+		transition: opacity 150ms linear;
+	}
+
+	[data-reveal-ready] [data-reveal]:not([data-shown]) {
+		translate: none;
+	}
+
+	[data-cord] {
+		clip-path: none;
+		transition: none;
+	}
+
+	.plan,
+	.landing [data-slot="accordion-panel"],
+	.landing [data-slot="accordion-panel"][data-ending-style] {
+		transition: none;
+	}
+}

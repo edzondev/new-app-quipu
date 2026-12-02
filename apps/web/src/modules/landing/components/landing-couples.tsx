@@ -1,94 +1,127 @@
-import { ArrowUpRightIcon } from "lucide-react";
+import { cn } from "cn";
+import { ChevronRightIcon } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "#/components/ui/button";
-import { Eyebrow, Label, MiniRow, Money, wrap } from "./preview-parts";
+import { COUPLES, HOME } from "../landing-data";
+import { useInView, useMotionReady } from "../motion";
+import { Eyebrow, INK, Label, MiniRow, Money, wrap } from "./preview-parts";
+
+/** A pointer with a name, like the ones of a shared document. */
+function Cursor({ name, className }: { name: string; className: string }) {
+	return (
+		<span className={cn("couple-cursor absolute z-10 flex items-start", className)}>
+			<svg viewBox="0 0 16 20" className="size-4 drop-shadow-sm" aria-hidden="true">
+				<path
+					d="M1 1l13 8.2-6 1.2-3 6.6z"
+					fill="currentColor"
+					stroke="var(--background)"
+					strokeWidth="1.5"
+				/>
+			</svg>
+			<span className="mt-3 -ml-1 rounded-full bg-current px-2 py-0.5 text-[11px] font-semibold">
+				<span className="text-background">{name}</span>
+			</span>
+		</span>
+	);
+}
 
 export function LandingCouples() {
+	const mockup = useRef<HTMLDivElement>(null);
+	const onScreen = useInView(mockup, "0px 0px -25% 0px");
+	const playing = useMotionReady() && onScreen;
+	const [ana, mine] = COUPLES.rows;
+
 	return (
 		<section
 			id="parejas"
 			aria-labelledby="couple-title"
-			className={`${wrap} pb-15 sm:pb-24 lg:pt-9`}
+			className={`${wrap} py-24 sm:py-32 lg:py-44`}
 		>
-			<div className="grid items-center gap-8 md:grid-cols-[0.88fr_1.12fr] md:gap-10 lg:gap-17">
-				<div>
-					<Eyebrow index="03 /">Nuestro espacio</Eyebrow>
+			<div className="grid items-center gap-10 md:grid-cols-[0.88fr_1.12fr] md:gap-10 lg:gap-17">
+				<div data-reveal="">
+					<Eyebrow index={COUPLES.index}>{COUPLES.eyebrow}</Eyebrow>
 					<h2
 						id="couple-title"
 						className="mt-4 mb-5 font-heading text-[41px] leading-[1.06] font-normal tracking-[-0.045em] text-foreground sm:text-[clamp(38px,4.2vw,56px)]"
 					>
-						Lo tuyo. Lo mío.
+						{COUPLES.title[0]}
 						<br />
-						Lo nuestro.
+						{COUPLES.title[1]}
 					</h2>
-					<p className="max-w-88 text-[13px] leading-[1.9] text-muted-foreground sm:text-sm">
-						Cada uno lleva lo suyo y los dos ven el mismo mes. Un espacio para los gastos de casa,
-						sin mezclarlo todo.
+					{COUPLES.paragraphs.map((paragraph) => (
+						<p
+							key={paragraph}
+							className="mt-3.5 max-w-88 text-sm leading-[1.85] text-muted-foreground first-of-type:mt-0"
+						>
+							{paragraph}
+						</p>
+					))}
+					<p className="mt-6 inline-flex rounded-full border border-input px-3 py-1.5 text-xs font-semibold text-primary">
+						{COUPLES.plusPill}
 					</p>
-					<p className="mt-3.5 max-w-88 text-[13px] leading-[1.9] text-muted-foreground sm:text-sm">
-						Tus sobres personales son privados. Aquí solo se ve lo que aportan y lo que gastan
-						juntos.
-					</p>
-					<p className="mt-5 inline-flex rounded-full border border-input px-3 py-1.5 text-xs font-semibold text-primary">
-						Parte de Quipu Plus · para dos
-					</p>
-					<br />
-					<Button
-						variant="link"
-						size="xl"
-						render={<a href="#precios" />}
-						className="mt-3 -ms-3.5 underline decoration-input"
-					>
-						Conocer Quipu Plus
-						<ArrowUpRightIcon aria-hidden="true" />
-					</Button>
+					<div className="mt-4">
+						<Button
+							size="xl"
+							render={<a href="#precios" />}
+							className={cn(INK, "min-h-12 rounded-full px-5")}
+						>
+							{COUPLES.plusButton}
+							<ChevronRightIcon aria-hidden="true" />
+						</Button>
+					</div>
 				</div>
-				<div className="overflow-hidden rounded-[23px] bg-muted px-3.5 py-5 sm:rounded-[30px] sm:px-6 sm:py-7">
+				<div
+					data-reveal=""
+					className="rounded-[28px] bg-muted px-3.5 py-6 sm:rounded-[36px] sm:px-7 sm:py-9"
+				>
 					<div
+						ref={mockup}
 						role="img"
-						aria-label="Ejemplo de Nuestro espacio, con Ana. Pueden gastar hoy juntos 42 soles con 33. Mercado: 45 soles, anotado por Ana. Cine: 30 soles, anotado por ti. Tus sobres personales siguen siendo privados."
-						className="rotate-1 rounded-[17px] border border-border bg-background p-5 shadow-2xl shadow-foreground/10 sm:p-6"
+						aria-label={COUPLES.label}
+						data-play={playing ? "" : undefined}
+						className="couple relative rotate-1 rounded-[18px] border border-border bg-background p-5 text-foreground shadow-2xl shadow-foreground/10 sm:p-6"
 					>
 						<div aria-hidden="true">
+							<Cursor
+								name={COUPLES.cursors.partner}
+								className="couple-cursor-partner text-primary"
+							/>
+							<Cursor
+								name={COUPLES.cursors.me}
+								className="couple-cursor-me text-envelope-savings"
+							/>
 							<div className="flex items-center justify-between gap-2.5">
 								<span className="flex gap-1 rounded-full bg-muted p-1 text-xs text-muted-foreground">
-									<span className="px-2 py-1.5">Personal</span>
+									<span className="px-2 py-1.5">{HOME.spaces[0]}</span>
 									<b className="rounded-full bg-background px-2 py-1.5 font-semibold text-foreground">
-										Nuestro espacio
+										{COUPLES.space}
 									</b>
 								</span>
 								<span className="flex">
 									<span className="grid size-8 place-items-center rounded-full border-[3px] border-background bg-envelope-savings/15 text-xs font-bold text-envelope-savings">
-										E
+										{COUPLES.avatars.me}
 									</span>
 									<span className="-ml-2 grid size-8 place-items-center rounded-full border-[3px] border-background bg-primary/15 text-xs font-bold text-primary">
-										A
+										{COUPLES.avatars.partner}
 									</span>
 								</span>
 							</div>
-							<h3 className="mt-5 font-heading text-[26px] font-normal tracking-tight text-foreground">
-								Nuestro espacio
-							</h3>
-							<p className="mt-1 text-xs text-muted-foreground">Con Ana · quedan 16 días</p>
-							<div className="mt-5">
-								<Label>Pueden gastar hoy juntos</Label>
+							<p className="mt-5 font-heading text-[26px] font-normal tracking-tight">
+								{COUPLES.space}
+							</p>
+							<p className="mt-1 text-xs text-muted-foreground">{COUPLES.line}</p>
+							<Label className="mt-5">{COUPLES.todayLabel}</Label>
+							<Money cents={COUPLES.todayCents} className="text-[60px] sm:text-[63px]" />
+							<div className="couple-row couple-row-partner">
+								{ana ? <MiniRow row={ana} signed /> : null}
 							</div>
-							<Money int="42" dec=".33" className="text-[60px] sm:text-[63px]" />
-							<MiniRow
-								color="var(--envelope-needs)"
-								name="Mercado"
-								detail="Necesidades · Anotó Ana"
-								amount="− S/ 45.00"
-							/>
-							<MiniRow
-								color="var(--envelope-wants)"
-								name="Cine"
-								detail="Gustos · Anotaste tú"
-								amount="− S/ 30.00"
-							/>
+							<div className="couple-row couple-row-me">
+								{mine ? <MiniRow row={mine} signed /> : null}
+							</div>
 							<p className="mt-4 rounded-[10px] bg-muted p-3 text-xs leading-[1.7] text-muted-foreground">
-								Lo personal se queda contigo.
+								{COUPLES.note[0]}
 								<br />
-								Aquí, solo lo que comparten.
+								{COUPLES.note[1]}
 							</p>
 						</div>
 					</div>
