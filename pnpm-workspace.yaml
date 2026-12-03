@@ -52,3 +52,11 @@ minimumReleaseAgeExclude:
   - expo-dev-menu-interface@58.0.2
   - expo-dev-menu@58.0.13
   - expo-updates@58.0.22
+permissions:
+  "@tanstack/devtools-vite":
+    skills: true
+  "@tanstack/react-start":
+    skills: [migrate-from-nextjs, react-start]
+skills:
+  dirs:
+    - .claude/skills
