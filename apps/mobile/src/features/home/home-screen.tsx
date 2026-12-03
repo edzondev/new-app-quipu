@@ -39,7 +39,7 @@ export function HomeScreen() {
 				className="flex-1"
 				contentContainerClassName="grow px-6"
 				contentContainerStyle={{
-					paddingTop: insets.top + 12,
+					paddingTop: insets.top + 4,
 					paddingBottom: insets.bottom + TAB_BAR_SPACE,
 				}}
 			>

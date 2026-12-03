@@ -15,7 +15,7 @@ import { useLimaDate } from "@/features/cycle/use-lima-date";
 import type { Space } from "@/features/household/space";
 import { readError } from "@/lib/read-error";
 import { CycleForm } from "./cycle-form";
-import { SplitForm } from "./split-form";
+import { SplitSheet } from "./split-sheet";
 
 type CycleSheetKind = "cycle" | "split";
 
@@ -47,8 +47,6 @@ export function CycleRows({
 				: // The pay amount is edited apart (Sueldo): a cycle change keeps it.
 					updatePlan({ ...next, incomeCents: (nextCycle ?? cycle).incomeCents }),
 	});
-	const saveSplit = useMutation({ mutationFn: useConvexMutation(api.settings.updateSplit) });
-	const error = saveCycle.error ?? saveSplit.error;
 	const personal = space === "personal";
 	const edit = (kind: CycleSheetKind) =>
 		locked ? router.push("/plus?feature=space") : setSheet(kind);
@@ -73,7 +71,7 @@ export function CycleRows({
 				onPress={() => edit("split")}
 				testID={personal ? "settings-split" : undefined}
 			/>
-			<FieldError>{error ? readError(error) : null}</FieldError>
+			<FieldError>{saveCycle.error ? readError(saveCycle.error) : null}</FieldError>
 			<BottomSheet isPresented={sheet === "cycle"} onDismiss={close}>
 				<CycleForm
 					cycle={cycle}
@@ -83,14 +81,7 @@ export function CycleRows({
 					onClose={close}
 				/>
 			</BottomSheet>
-			<BottomSheet isPresented={sheet === "split"} onDismiss={close}>
-				<SplitForm
-					home={home}
-					space={space}
-					onSave={(split) => saveSplit.mutate({ space, split })}
-					onClose={close}
-				/>
-			</BottomSheet>
+			<SplitSheet home={home} space={space} isPresented={sheet === "split"} onDismiss={close} />
 		</>
 	);
 }

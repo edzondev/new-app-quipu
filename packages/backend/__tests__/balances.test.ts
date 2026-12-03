@@ -152,6 +152,23 @@ test("getHome is not empty on a new cycle with carry but no income", async () =>
 	expect(home.assigned).toEqual({ needsCents: 25_000, wantsCents: 15_000, savingsCents: 0 });
 });
 
+test("getHome says whether the cycle has income: a carry is not income, the pay is", async () => {
+	const t = harness();
+	const ana = await signIn(t, "ana@correo.com", "Ana");
+	vi.useFakeTimers({ now: new Date("2026-10-20T17:00:00.000Z") });
+	await ana.mutation(api.profiles.completeOnboarding, { ...onboardOct20, name: "Ana" });
+	const october = await ana.query(api.balances.getHome, { space: "personal", today: "2026-10-20" });
+	expect(october.hasIncome).toBe(true);
+
+	vi.setSystemTime(new Date("2026-11-01T17:00:00.000Z"));
+	await ana.mutation(api.cycles.ensureOpen, { space: "personal" });
+	const args = { space: "personal" as const, today: "2026-11-02" };
+	expect((await ana.query(api.balances.getHome, args)).hasIncome).toBe(false);
+
+	await ana.mutation(api.transactions.addIncome, { space: "personal", amountCents: 360_000 });
+	expect((await ana.query(api.balances.getHome, args)).hasIncome).toBe(true);
+});
+
 test("assigned is never negative when the cycle opens with a negative carry", async () => {
 	const t = harness();
 	const ana = await signIn(t, "ana@correo.com", "Ana");

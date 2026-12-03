@@ -6,9 +6,12 @@ import {
 } from "@quipu/backend/shared/budget";
 import type { Split } from "@quipu/backend/shared/plan";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { Text, View } from "react-native";
 import Minus from "reicon-react-native/icons/Minus";
 import Plus from "reicon-react-native/icons/Plus";
+import { EnvelopeBar } from "@/components/ui/envelope-bar";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { ENVELOPE_DOT } from "@/lib/envelope-dot";
 import { useThemeColor } from "@/lib/use-theme-color";
 
@@ -29,14 +32,17 @@ function StepButton({
 	children: ReactNode;
 }) {
 	return (
-		<Pressable
+		<PressableScale
 			accessibilityRole="button"
 			accessibilityLabel={label}
-			onPress={onPress}
-			className="size-11 items-center justify-center rounded-full bg-muted active:opacity-60"
+			onPress={() => {
+				Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Frequent_Tick);
+				onPress();
+			}}
+			className="size-12 items-center justify-center rounded-full bg-secondary"
 		>
 			{children}
-		</Pressable>
+		</PressableScale>
 	);
 }
 
@@ -52,7 +58,7 @@ export function SplitFields({
 }) {
 	const foreground = useThemeColor("--color-foreground");
 
-	return ORDER.map((envelope) => (
+	return ORDER.map((envelope, index) => (
 		<View key={envelope} className="border-b border-border py-4">
 			<View className="flex-row items-center justify-between">
 				<View className="flex-row items-center gap-2.5">
@@ -61,14 +67,14 @@ export function SplitFields({
 						{ENVELOPE_LABELS[envelope]}
 					</Text>
 				</View>
-				<View className="flex-row items-center gap-1.5">
+				<View className="flex-row items-center">
 					<StepButton
 						label={`Bajar ${ENVELOPE_LABELS[envelope]}`}
 						onPress={() => onChange(stepSplit(split, envelope, -SPLIT_STEP))}
 					>
 						<Minus size={16} color={foreground} />
 					</StepButton>
-					<Text className="w-[52px] text-center font-mono text-[17px] text-foreground">
+					<Text className="w-[60px] text-center font-mono text-[19px] text-foreground">
 						{split[envelope]}%
 					</Text>
 					<StepButton
@@ -80,12 +86,11 @@ export function SplitFields({
 				</View>
 			</View>
 			<View className="mt-2.5 flex-row items-center gap-3">
-				<View className="h-[5px] flex-1 overflow-hidden rounded-full bg-muted">
-					<View
-						className={`h-full rounded-full ${ENVELOPE_DOT[envelope]}`}
-						style={{ width: `${split[envelope]}%` }}
-					/>
-				</View>
+				<EnvelopeBar
+					percent={split[envelope]}
+					colorClassName={ENVELOPE_DOT[envelope]}
+					index={index}
+				/>
 				<Text className="w-[84px] text-right font-mono text-[13px] text-foreground">
 					S/ {wholeSoles(amounts[AMOUNT_KEYS[envelope]])}
 				</Text>

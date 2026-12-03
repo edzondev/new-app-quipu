@@ -14,12 +14,16 @@ import type { Space } from "@/features/household/space";
 export function SplitForm({
 	home,
 	space,
+	saving,
+	error,
 	onSave,
 	onClose,
 }: {
 	home: Home;
 	/** Nuestro espacio speaks to both: «les queda». */
 	space: Space;
+	saving: boolean;
+	error: string | null;
 	onSave: (split: Split) => void;
 	onClose: () => void;
 }) {
@@ -40,6 +44,7 @@ export function SplitForm({
 			<SheetHeader
 				title="Editar reparto"
 				sub={`Ingreso a repartir: S/ ${wholeSoles(sumAmounts(home))}`}
+				onClose={onClose}
 			/>
 			<SplitFields split={split} amounts={preview?.envelopes ?? home} onChange={setSplit} />
 			{preview ? (
@@ -58,12 +63,12 @@ export function SplitForm({
 			<View className="mt-[18px] mb-2">
 				<Button
 					label="Guardar reparto"
+					variant="ink"
 					disabled={!preview}
-					onPress={() => {
-						onSave(split);
-						onClose();
-					}}
+					loading={saving}
+					onPress={() => onSave(split)}
 				/>
+				<FieldError>{error}</FieldError>
 			</View>
 		</View>
 	);

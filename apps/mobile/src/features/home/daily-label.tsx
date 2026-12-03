@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { SectionLabel } from "@/components/ui/section-label";
 import { FormulaSheet } from "./formula-sheet";
 import type { Home } from "./today-spend";
@@ -18,18 +19,20 @@ export function DailyLabel({
 
 	return (
 		<>
-			<View className="mt-[22px] flex-row items-center gap-2">
+			<View className="mt-7 flex-row items-center gap-1.5">
 				<SectionLabel testID="home-daily-label">{label}</SectionLabel>
-				<Pressable
+				<PressableScale
 					accessibilityRole="button"
 					accessibilityLabel="Cómo se calcula"
 					testID="home-formula-open"
-					hitSlop={12}
+					hitSlop={10}
 					onPress={() => setOpen(true)}
-					className="size-6 items-center justify-center rounded-full border-[1.5px] border-input active:opacity-60"
+					className="size-7 items-center justify-center rounded-full"
 				>
-					<Text className="text-xs font-bold text-muted-foreground">i</Text>
-				</Pressable>
+					<View className="size-5 items-center justify-center rounded-full border-[1.5px] border-input">
+						<Text className="text-[11px] font-bold text-muted-foreground">i</Text>
+					</View>
+				</PressableScale>
 			</View>
 			{/* A sibling of the row, not inside it: the sheet's host view must not take a slot in the row. */}
 			<FormulaSheet

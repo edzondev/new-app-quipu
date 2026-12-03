@@ -48,6 +48,7 @@ export const getHome = query({
 		pendingCents: v.number(),
 		planIncomeCents: v.union(v.number(), v.null()),
 		empty: v.boolean(),
+		hasIncome: v.boolean(),
 		earlyWindow: v.boolean(),
 		earlyIncome: v.union(v.object({ amountCents: v.number(), startsOn: v.string() }), v.null()),
 	}),
@@ -55,7 +56,7 @@ export const getHome = query({
 		parseInput(isoDateSchema, today);
 		const { space, cycle } = await requireOpenCycle(ctx, kind, today);
 		const plan = await requirePlan(ctx, space);
-		const { hasIncome, earlyCents, ...budget } = await getDayBudget(ctx, space._id, cycle, today);
+		const { earlyCents, ...budget } = await getDayBudget(ctx, space._id, cycle, today);
 		const { needsCents, wantsCents } = cycle.carryIn;
 		return {
 			...budget,
@@ -67,7 +68,7 @@ export const getHome = query({
 			earlyIncome:
 				earlyCents > 0 ? { amountCents: earlyCents, startsOn: addDays(cycle.endDate, 1) } : null,
 			// Envelopes at 0 can still mean money moved (spent, saved); empty is no income and no carry.
-			empty: !hasIncome && needsCents + wantsCents === 0,
+			empty: !budget.hasIncome && needsCents + wantsCents === 0,
 		};
 	},
 });
