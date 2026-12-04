@@ -22,6 +22,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run lint
+      - run: pnpm run check:conventions
       - run: pnpm --filter web run generate-routes
       - run: pnpm run typecheck
       - run: pnpm --filter @quipu/backend test
