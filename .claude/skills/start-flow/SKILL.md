@@ -19,9 +19,9 @@ Las reglas duras de `AGENTS.md` aplican siempre: sin dependencias nuevas, solo l
 3. **Rama.** Desde `master` al día, con el nombre que pida el prompt (móvil `feature/quipu-<tema>`, web `feat/<unidad>-<tema>`). No toques el árbol de Edzon: archivos sin seguimiento como `prompt.md` se quedan fuera.
 4. **Plan, en 6 líneas** (formato de `/quipu-pantalla`, paso 3): qué cambia, archivos, textos del diseño, qué queda fuera, cómo se verá que funciona, y abstracciones o efectos con su razón (o «ninguno»). **Para y espera el OK de Edzon.**
 5. **Backend, si la unidad lo pide.** `/quipu-backend`: test en rojo primero. Nunca edites `api.d.ts` a mano. Si va solo UI con datos de ejemplo, tipa con `FunctionReturnType` de la query real y salta este paso.
-6. **Pantalla.** `/quipu-pantalla` (carga `/uniwind` y las demás de Expo cuando toquen). Para bugs o lógica sin pantalla, `/diagnosing-bugs`: reproduce primero.
+6. **Pantalla.** `/quipu-pantalla` (carga `/uniwind` o `expo-router` / `expo-animation` cuando toquen). Bugs: reproduce en dispositivo o con tests; arregla la causa raíz.
 7. **Limpiar.** `/simplify` sobre lo escrito.
-8. **Checks.** `verify-quipu`, guardando el código de salida de cada comando. Formatea solo tus archivos con `pnpm exec oxfmt <archivos>`. Sin e2e ni Playwright MCP: dile a Edzon qué recorrer en el dispositivo (tema claro y oscuro, fuente grande, 360 dp).
+8. **Checks.** `pnpm verify`, guardando el código de salida de cada comando. Formatea solo tus archivos con `pnpm exec oxfmt <archivos>`. Sin e2e ni Playwright MCP: dile a Edzon qué recorrer en el dispositivo (tema claro y oscuro, fuente grande, 360 dp).
 9. **Revisión.** `/quipu-revision`. Si dice `ARREGLA ESTO`, arregla y repite. `/receiving-code-review` si Edzon trae comentarios. Sigue solo con `PASA`.
 10. **Cierre.** Commit por nombre de archivo y `/quipu-cerrar-unidad` (actualiza `estado.md` y abre el PR). El PR no lleva sección «Capturas». En «Checks» di «e2e: no corrido, diferido al final del proyecto». No hagas merge: avisa a Edzon que el PR está listo.
 

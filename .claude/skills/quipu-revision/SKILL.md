@@ -18,7 +18,7 @@ description: Revisa un diff de Quipu (móvil o web) contra el diseño y los caso
    - Permisos: solo el autor edita o borra; el espacio sale de la sesión.
    - Dinero en céntimos enteros y fechas en Lima.
 5. Tests. Por cada test nuevo, pregunta: si rompo la línea que arregla esto, ¿falla? Si pasa con el código roto, no prueba nada.
-6. Código. Funciones de una sola llamada, efectos sin razón, lógica repetida, abstracciones sin caso que las pida. Móvil: clases armadas con variables, `StyleSheet` o colores sueltos, `useMemo`/`useCallback` sin medición (el React Compiler está activo) y dependencias nuevas. Rendimiento: mide antes de optimizar; si hay una lista larga o algo lento, la medición manda. Comentarios: solo los que explican un porqué; quita los que repiten el código. Para bugs genéricos carga `/ponytail-review` (cada hallazgo con un caso concreto; nada de gustos de estilo). Si hay un bug real, carga `diagnosing-bugs` (reproduce primero, arregla la causa raíz).
+6. Código. Corre `pnpm check:conventions` si tocó móvil. Funciones de una sola llamada, efectos sin razón, lógica repetida, abstracciones sin caso que las pida. Móvil: `StyleSheet.create`, `bg-${x}`, `useMemo`/`useCallback` sin medición, dependencias nuevas. Comentarios: solo el porqué no obvio. Bugs: `/ponytail-review` si hace falta segundo par de ojos.
 7. Veredicto, en este formato:
    - `PASA`, con una línea de por qué.
    - `ARREGLA ESTO`, con una lista: `archivo:línea`, qué falla, arreglo mínimo.

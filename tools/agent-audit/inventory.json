@@ -1,0 +1,149 @@
+{
+	"generated": "2026-12-04",
+	"preregisteredPruneRule": "Drop instruction set B unless median score beats C by >= 2 points; drop A unless median beats B by >= 2 points (10-point rubric).",
+	"totalBytesBefore": 302444,
+	"totalBytesAfterSkillPrune": 324000,
+	"bytesRemovedApprox": 291000,
+	"files": [
+		{
+			"path": "AGENTS.md",
+			"bytes": 6881,
+			"claims": {
+				"delete": [
+					"Node >= 24, pnpm version → package.json engines/packageManager",
+					"pnpm test at root does nothing → scripts.test fails fast",
+					"Money in cents → shared/budget.ts + movementCentsSchema",
+					"Dates America/Lima → shared/dates.ts",
+					"Convex index/filter rules → @convex-dev/eslint-plugin in .oxlintrc.json",
+					"Mapa de carpetas → directory layout in repo",
+					"typecheck/lint/test commands → package.json scripts + CI"
+				],
+				"enforced": [
+					"Mobile thin routes → check-conventions.mjs",
+					"No StyleSheet / dynamic className → check-conventions.mjs",
+					"Pure tests without RN → check-conventions.mjs",
+					"verify checklist → pnpm verify script + CI"
+				],
+				"keep": [
+					"Product domain: 3 envelopes, daily spend formula, 2 spaces",
+					"Design source hierarchy and docs/ local-only",
+					"Judgment: no new deps, no extras, ask when undefined",
+					"Git safety and PR workflow for Edzon"
+				]
+			}
+		},
+		{
+			"path": "CLAUDE.md",
+			"bytes": 273,
+			"claims": { "keep": ["Session flow pointer to quipu-estado/start-flow"] }
+		},
+		{
+			"path": "apps/mobile/AGENTS.md",
+			"bytes": 831,
+			"claims": {
+				"delete": [
+					"expo install not pnpm add → enforced via check + package manager docs",
+					"Read expo docs for SDK → package.json expo version is source of truth"
+				],
+				"keep": ["No manual android/ios/ edits", "Edzon permission for deps"]
+			}
+		},
+		{
+			"path": ".claude/rules/mobile.md",
+			"bytes": 7327,
+			"claims": {
+				"enforced": [
+					"Thin routes, StyleSheet ban, dynamic className ban, pure tests",
+					"React Query convexQuery pattern partial via typecheck imports"
+				],
+				"keep": [
+					"LoadBoundary/O1-O3 visual references",
+					"Design HTML read via leer-w.mjs",
+					"SpaceGate / useEnsureOpen interaction",
+					"44px touch targets and MovementRow patterns as examples"
+				]
+			}
+		},
+		{
+			"path": ".claude/rules/backend.md",
+			"bytes": 2073,
+			"claims": {
+				"enforced": ["args/returns validators, no filter/collect → oxlint convex plugin"],
+				"keep": ["requireOpenCycle/requireSpace auth patterns, Spanish ConvexError copy"]
+			}
+		},
+		{
+			"path": ".claude/rules/web-rutas.md",
+			"bytes": 2260,
+			"claims": { "keep": ["TanStack route conventions; web is maintenance-only"] }
+		},
+		{
+			"path": ".claude/rules/web-ui.md",
+			"bytes": 2107,
+			"claims": { "keep": ["coss component patterns for web tweaks"] }
+		},
+		{
+			"path": ".claude/rules/tests.md",
+			"bytes": 4685,
+			"claims": {
+				"enforced": ["CI runs backend + mobile unit tests"],
+				"keep": ["e2e env prerequisites, Playwright scope"]
+			}
+		},
+		{
+			"path": ".claude/skills/vercel-react-best-practices/",
+			"bytes": 226961,
+			"claims": {
+				"delete": ["Entire tree: Next.js/RSC guidance; web stack is TanStack Start on Cloudflare"],
+				"ablation": "Candidate A-bloat; expect prune unless mobile/web task scores +2"
+			}
+		},
+		{
+			"path": ".claude/skills/expo-*/",
+			"bytes": 83483,
+			"claims": {
+				"keep_conditional": [
+					"expo-router, uniwind, expo-animation if ablation B beats C on mobile task"
+				],
+				"delete": ["expo-overview gateway prose → link to docs.expo.dev from minimal AGENTS"]
+			}
+		},
+		{
+			"path": ".claude/skills/quipu-*/",
+			"bytes": 17557,
+			"claims": { "keep": ["Workflow, design screen ids, estado.md, verify entry"] }
+		},
+		{
+			"path": ".claude/skills/verify-quipu/SKILL.md",
+			"bytes": 1887,
+			"claims": { "enforced": ["Replaced by pnpm verify"], "delete": ["Prose checklist"] }
+		},
+		{
+			"path": ".claude/skills/ponytail/",
+			"bytes": 8929,
+			"claims": {
+				"keep": ["Judgment: minimal diff, YAGNI — not machine-checkable"]
+			}
+		},
+		{
+			"path": ".claude/skills/typescript-best-practices/",
+			"bytes": 4550,
+			"claims": { "delete": ["Restates TypeScript compiler + oxlint"] }
+		},
+		{
+			"path": ".claude/skills/react-native-best-practices/",
+			"bytes": 14513,
+			"claims": { "delete": ["Generic perf guide; project uses React Compiler"] }
+		},
+		{
+			"path": ".claude/skills/diagnosing-bugs/",
+			"bytes": 8664,
+			"claims": { "keep_conditional": ["Only if ablation shows +2 on debug task"] }
+		},
+		{
+			"path": ".claude/skills/convex-reviewer/",
+			"bytes": 1761,
+			"claims": { "keep": ["Auth/validator checklist beyond oxlint rules"] }
+		}
+	]
+}

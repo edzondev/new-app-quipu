@@ -7,12 +7,6 @@
 			"skillPath": "skills/convex-reviewer/SKILL.md",
 			"computedHash": "87bb20b72bc424876773f06fa11fd5f147396b472a7e49924deb003a15ede369"
 		},
-		"diagnosing-bugs": {
-			"source": "mattpocock/skills",
-			"sourceType": "github",
-			"skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-			"computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513"
-		},
 		"expo-animation": {
 			"source": "expo/skills",
 			"sourceType": "github",
@@ -25,47 +19,17 @@
 			"skillPath": "plugins/expo/skills/expo-data-fetching/SKILL.md",
 			"computedHash": "5566b445229ee4751aca90f0f08e06af0c53aa16d2227f20e9137c264cb9bc6e"
 		},
-		"expo-dev-client": {
-			"source": "expo/skills",
-			"sourceType": "github",
-			"skillPath": "plugins/expo/skills/expo-dev-client/SKILL.md",
-			"computedHash": "104418366028d28c2e713303131e25c84cd480a50451bb2a8ab4c6a864a928df"
-		},
-		"expo-module": {
-			"source": "expo/skills",
-			"sourceType": "github",
-			"skillPath": "plugins/expo/skills/expo-module/SKILL.md",
-			"computedHash": "0b34d929db086777de7134db7fa7c7264e86152ec203feb255ae0bab82d01e69"
-		},
 		"expo-native-ui": {
 			"source": "expo/skills",
 			"sourceType": "github",
 			"skillPath": "plugins/expo/skills/expo-native-ui/SKILL.md",
 			"computedHash": "500813b2c531ea88b2cc72206ff395c4453a15cc679b14cd78bf5116923ad541"
 		},
-		"expo-overview": {
-			"source": "expo/skills",
-			"sourceType": "github",
-			"skillPath": "plugins/expo/skills/expo-overview/SKILL.md",
-			"computedHash": "06a4c16a5e14819b54fd419f2009119ffcb6f8694b067ad589255cf03f5c6671"
-		},
 		"expo-router": {
 			"source": "expo/skills",
 			"sourceType": "github",
 			"skillPath": "plugins/expo/skills/expo-router/SKILL.md",
 			"computedHash": "9c3a05a145ceec25ccca5c733b9403b03c7174c60c48c017009c2c5a1a68c8cb"
-		},
-		"expo-ui": {
-			"source": "expo/skills",
-			"sourceType": "github",
-			"skillPath": "plugins/expo/skills/expo-ui/SKILL.md",
-			"computedHash": "7cc34e3ee3d44ee6f754f4cc57bf64d18225ec8d8993d9540a33b9779c540de4"
-		},
-		"expo-upgrade": {
-			"source": "expo/skills",
-			"sourceType": "github",
-			"skillPath": "plugins/expo/skills/expo-upgrade/SKILL.md",
-			"computedHash": "e7963891b55078eec241470f30ebd45afe0d3b7f1363d62e26f5af1b32382f7e"
 		},
 		"ponytail": {
 			"source": "dietrichgebert/ponytail",
@@ -79,32 +43,11 @@
 			"skillPath": "skills/ponytail-review/SKILL.md",
 			"computedHash": "fe7b781db99ce79d931cdc798b3fbccd84b82538de4a3fc5f6d9d466946d1458"
 		},
-		"react-native-best-practices": {
-			"source": "callstackincubator/agent-skills",
-			"commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
-			"sourceType": "github",
-			"skillPath": "skills/react-native-best-practices/SKILL.md",
-			"computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1"
-		},
-		"typescript-best-practices": {
-			"source": "backnotprop/pstack",
-			"commit": "10a29379878504c75efb8ccefa8a2c06d2376341",
-			"sourceType": "github",
-			"skillPath": "skills/typescript-best-practices/SKILL.md",
-			"computedHash": "564c9de7156671d091801311af1bff19dabdcac091d1b159a1a82b8f2f5712d6"
-		},
 		"uniwind": {
 			"source": "uni-stack/uniwind",
 			"sourceType": "github",
 			"skillPath": "skills/uniwind/SKILL.md",
 			"computedHash": "87c76535f791a5acb7ad0f2e59cfe194ea1e6c16edfc463d4e1993f2d1f2a8b7"
-		},
-		"vercel-react-best-practices": {
-			"source": "vercel-labs/agent-skills",
-			"commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-			"sourceType": "github",
-			"skillPath": "skills/react-best-practices/SKILL.md",
-			"computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299"
 		}
 	}
 }
