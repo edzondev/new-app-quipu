@@ -1,4 +1,3 @@
-import { expo } from "@better-auth/expo";
 import { passkey } from "@better-auth/passkey";
 import { createClient } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
@@ -46,18 +45,6 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
 					.unique();
 				if (existing) return;
 				await ctx.db.insert("profiles", { userId: user._id });
-				// Someone from the old app gets their data here. A claim that fails undoes only itself:
-				// the person still signs in, and the row stays pending.
-				try {
-					await ctx.runMutation(internal.migration.claim, {
-						userId: user._id,
-						email: user.email,
-					});
-				} catch (error) {
-					// Only who and why: the rest of the error can carry the person's money.
-					const reason = error instanceof Error ? error.message : String(error);
-					console.error("Migration claim failed", user._id, reason.slice(0, 200));
-				}
 			},
 			onDelete: async (ctx, user) => {
 				const profile = await ctx.db
@@ -76,8 +63,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 	const rpID = env.PASSKEY_RP_ID ?? new URL(baseURL).hostname;
 	return {
 		baseURL,
-		// quipu:// is the scheme in apps/mobile/app.json: the Expo client sends it as its origin.
-		trustedOrigins: [baseURL, "quipu://"],
+		trustedOrigins: [baseURL],
 		database: authComponent.adapter(ctx),
 		emailAndPassword: { enabled: false }, // no passwords
 		disabledPaths: [
@@ -102,7 +88,6 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 			}),
 		},
 		plugins: [
-			expo(),
 			convex({ authConfig }),
 			passkey({
 				rpID,

@@ -15,5 +15,5 @@
 		"allowImportingTsExtensions": true,
 		"types": ["vite/client"]
 	},
-	"include": ["convex/", "shared/", "__tests__/", "scripts/"]
+	"include": ["convex/", "shared/", "__tests__/"]
 }

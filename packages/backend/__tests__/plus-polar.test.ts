@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { api, internal } from "../convex/_generated/api";
+import { api } from "../convex/_generated/api";
 import { NEED_PLUS } from "../shared/billing";
 import {
 	addProduct,
@@ -272,31 +272,4 @@ test("when nobody has Plus the household is read-only and names whose Plus ended
 	await expect(
 		ana.as.mutation(api.transactions.addIncome, { space: "household", amountCents: 100 }),
 	).rejects.toThrow(READ_ONLY);
-});
-
-test("the migration writes the Polar row of who pays; again, nothing changes", async () => {
-	const { t, user } = await singleUser();
-	const other = await onboardUser(t, "renzo@correo.com", "Renzo Paz");
-	// As before this PR: a Polar subscription in the component and no Plus row yet.
-	await subscribe(t, user.userId);
-	await t.run(async (ctx) => {
-		for (const row of await ctx.db.query("plusEntitlements").take(5)) {
-			await ctx.db.delete("plusEntitlements", row._id);
-		}
-	});
-	const snapshot = () =>
-		t.run(async (ctx) => ({
-			profiles: await ctx.db.query("profiles").take(5),
-			plus: await ctx.db.query("plusEntitlements").take(5),
-		}));
-	expect(await hasPlus(user)).toBe(false);
-
-	await t.mutation(internal.migration.clearTrialAndSyncPolar, {});
-	const first = await snapshot();
-	expect(await hasPlus(user)).toBe(true);
-	expect(await hasPlus(other)).toBe(false);
-
-	vi.setSystemTime(NOW + DAY);
-	await t.mutation(internal.migration.clearTrialAndSyncPolar, {});
-	expect(await snapshot()).toEqual(first);
 });

@@ -1,7 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { EVENT_TYPES } from "../shared/activity";
-import { intervalValidator, plusSourceValidator } from "../shared/billing";
 
 export const plan = v.object({
 	cadence: v.union(v.literal("monthly"), v.literal("biweekly"), v.literal("weekly")),
@@ -100,53 +99,7 @@ const commitmentBase = {
 	envelope: spendable,
 };
 
-const importedBase = { amountCents: v.number(), date: v.string(), note: v.optional(v.string()) };
-
-const importedRow = v.union(
-	v.object({ ...importedBase, kind: v.literal("expense"), envelope: spendable }),
-	v.object({
-		...importedBase,
-		kind: v.literal("income"),
-		allocation: amounts,
-		extraType: v.optional(extraType),
-		toSavings: v.optional(v.boolean()),
-	}),
-);
-
-const importedCycle = {
-	startDate: v.string(),
-	envelopes: amounts,
-	carryIn: spendableAmounts,
-	rows: v.array(importedRow),
-};
-
-/**
- * One person from the old app, already converted, waiting for that email to sign in. No ids: the
- * claim puts the new userId. A claimed row keeps only who took it and when.
- */
-export const migrationImport = v.object({
-	email: v.string(),
-	status: v.union(v.literal("pending"), v.literal("claimed"), v.literal("conflict")),
-	claimedBy: v.optional(v.string()),
-	claimedAt: v.optional(v.number()),
-	name: v.string(),
-	// Absent with `open` when the person never started a cycle: the claim only marks the row as claimed.
-	plan: v.optional(plan),
-	split,
-	fundCents: v.number(),
-	closed: v.array(v.object({ ...importedCycle, endDate: v.string(), closedAt: v.number() })),
-	open: v.optional(v.object(importedCycle)),
-	goals: v.array(v.object({ name: v.string(), targetCents: v.number(), savedCents: v.number() })),
-	commitments: v.array(
-		v.object({ name: v.string(), amountCents: v.number(), envelope: spendable, day: v.number() }),
-	),
-});
-
 export default defineSchema({
-	migrationImports: defineTable(migrationImport)
-		.index("by_email", ["email"])
-		.index("by_status", ["status"]),
-
 	profiles: defineTable({
 		userId: v.string(),
 		plan: v.optional(plan),
@@ -162,28 +115,6 @@ export default defineSchema({
 		// The person asked to delete the account: everything goes at this time (ms) unless they cancel first.
 		deletionRunsAt: v.optional(v.number()),
 	}).index("by_userId", ["userId"]),
-
-	// Who has Plus, one row per person and source, written only by that source's webhook.
-	// Plus = any active row; the rest is only shown, never used to decide.
-	plusEntitlements: defineTable({
-		userId: v.string(),
-		source: plusSourceValidator,
-		active: v.boolean(),
-		willRenew: v.boolean(),
-		billingIssue: v.boolean(),
-		productId: v.union(v.string(), v.null()),
-		periodEndsAt: v.union(v.number(), v.null()),
-		interval: v.union(intervalValidator, v.null()),
-		amountCents: v.union(v.number(), v.null()),
-		// The time of the last event applied: an older one that arrives later is skipped.
-		lastEventAt: v.number(),
-	}).index("by_userId_source", ["userId", "source"]),
-
-	// RevenueCat event ids already received: it retries and may send one twice.
-	revenueCatEvents: defineTable({
-		eventId: v.string(),
-		receivedAt: v.number(),
-	}).index("by_eventId", ["eventId"]),
 
 	spaces: defineTable({
 		kind: spaceKind,
@@ -307,11 +238,7 @@ export default defineSchema({
 		before: v.optional(v.string()),
 		after: v.optional(v.string()),
 		amountCents: v.optional(v.number()),
-	})
-		// Activity lists every type in time order; by_space_type only finds one type.
-		// eslint-disable-next-line @convex-dev/no-duplicate-indexes
-		.index("by_spaceId", ["spaceId"])
-		.index("by_space_type", ["spaceId", "type"]),
+	}).index("by_spaceId", ["spaceId"]),
 
 	goals: defineTable({
 		spaceId: v.id("spaces"),

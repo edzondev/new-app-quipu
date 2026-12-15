@@ -48,8 +48,6 @@ test.each([
 	await subscribe(t, user.userId, over);
 	expect(await status(user)).toEqual({
 		kind: "paid",
-		source: "polar",
-		sku: null,
 		interval: "month",
 		amountCents: 1490,
 		renewsAt: ENDS,
@@ -62,8 +60,6 @@ test("a failed charge is pastDue", async () => {
 	await subscribe(t, user.userId, { status: "past_due" });
 	expect(await status(user)).toEqual({
 		kind: "pastDue",
-		source: "polar",
-		sku: null,
 		interval: "month",
 	});
 });
@@ -73,8 +69,6 @@ test("a subscription set to cancel at period end is ending", async () => {
 	await subscribe(t, user.userId, { cancelAtPeriodEnd: true });
 	expect(await status(user)).toEqual({
 		kind: "ending",
-		source: "polar",
-		sku: null,
 		interval: "month",
 		endsAt: ENDS,
 	});
