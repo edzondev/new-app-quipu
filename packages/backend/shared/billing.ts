@@ -20,29 +20,23 @@ export type PlusHistory = "none" | "paid";
 const interval = v.union(intervalValidator, v.null());
 const orNull = v.union(v.number(), v.null());
 
-export const plusSourceValidator = v.union(v.literal("polar"), v.literal("play"));
-export type PlusSource = Infer<typeof plusSourceValidator>;
-
-// Where one's own subscription is paid. `sku` is the Play subscription id, for its management page; null for Polar.
-const paidWith = { source: plusSourceValidator, sku: v.union(v.string(), v.null()) };
-
 /** What billing.status returns: no Polar ids, and of the partner only a first name. */
 export const plusStatusValidator = v.union(
 	v.object({ kind: v.literal("free") }),
 	v.object({
 		kind: v.literal("paid"),
-		...paidWith,
+
 		interval,
 		amountCents: orNull,
 		renewsAt: orNull,
 	}),
 	v.object({
 		kind: v.literal("ending"),
-		...paidWith,
+
 		interval,
 		endsAt: orNull,
 	}),
-	v.object({ kind: v.literal("pastDue"), ...paidWith, interval }),
+	v.object({ kind: v.literal("pastDue"), interval }),
 	v.object({ kind: v.literal("household"), payerName: v.string() }),
 	v.object({ kind: v.literal("lapsed"), payerIsMe: v.boolean() }),
 );
@@ -76,11 +70,6 @@ export function annualSavings(prices: Record<Interval, number | null>) {
 	return savings > 0 ? savings : null;
 }
 
-/** A store price in soles, in céntimos; null in any other currency, since it is shown with an S/. */
-export function solesToCents(currency: string | null, price: number) {
-	return currency === "PEN" ? Math.round(price * 100) : null;
-}
-
 export function monthlyEquivalent(yearCents: number) {
 	return Math.round(yearCents / 12);
 }
@@ -102,32 +91,20 @@ export function returnUrl(siteUrl: string, path: string, params: Record<string, 
 const MONTH_OR_YEAR = { month: "al mes", year: "al año" };
 const PLUS_TITLE = { month: "Plus mensual", year: "Plus anual" };
 
-// portal: Polar's customer portal. store: Google Play's subscriptions page, only in the Android app.
-type PlanAction = { label: string; to: "plans" | "portal" | "store" };
+type PlanAction = { label: string; to: "plans" | "portal" };
 export type PlanCard = { title: string; line: string; action: PlanAction | null };
-export type PlanSurface = "web" | "android";
-
 const plans = (label: string): PlanAction => ({ label, to: "plans" });
 
-const manage = (source: PlusSource, label: string): PlanAction => ({
-	label,
-	to: source === "play" ? "store" : "portal",
-});
-
-const PLAY_ON_WEB = "Pagas con Google Play. Cambia o cancela desde Quipu en tu Android.";
+const manage = (label: string): PlanAction => ({ label, to: "portal" });
 
 const limaDay = (ms: number, today: string) => formatPastDay(getLimaDate(new Date(ms)), today);
 
 /**
  * Everything PW2, K2 and the Ajustes row say about a plan: one title, one line, at most one action.
  * Quipu never changes or cancels a plan itself: the action only takes the person where it is done.
- * A Play subscription is managed from the Android app, so the web only says where it is paid.
  */
-export function planCard(status: PlusStatus, today: string, surface: PlanSurface): PlanCard {
+export function planCard(status: PlusStatus, today: string, _surface: "web"): PlanCard {
 	const plusTitle = (interval: Interval | null) => (interval ? PLUS_TITLE[interval] : "Quipu Plus");
-	if (isOwnPurchase(status) && status.source === "play" && surface === "web") {
-		return { title: plusTitle(status.interval), line: PLAY_ON_WEB, action: null };
-	}
 	switch (status.kind) {
 		case "free":
 			return { title: "Gratis", line: "Sin límite de tiempo.", action: plans("Ver Plus") };
@@ -141,20 +118,20 @@ export function planCard(status: PlusStatus, today: string, surface: PlanSurface
 			return {
 				title: plusTitle(status.interval),
 				line: parts.length > 0 ? `${parts.join(" · ")}.` : "",
-				action: manage(status.source, "Administrar suscripción"),
+				action: manage("Administrar suscripción"),
 			};
 		}
 		case "ending":
 			return {
 				title: plusTitle(status.interval),
 				line: `${status.endsAt === null ? "Se cancela al terminar el periodo." : `Se cancela el ${limaDay(status.endsAt, today)}.`} Sigues con Plus hasta entonces.`,
-				action: manage(status.source, "Administrar suscripción"),
+				action: manage("Administrar suscripción"),
 			};
 		case "pastDue":
 			return {
 				title: plusTitle(status.interval),
 				line: "No pudimos cobrar tu pago. Actualiza tu tarjeta para seguir con Plus.",
-				action: manage(status.source, "Actualizar pago"),
+				action: manage("Actualizar pago"),
 			};
 		case "household":
 			return {
@@ -173,7 +150,6 @@ export function planCard(status: PlusStatus, today: string, surface: PlanSurface
 
 /** The second line of the «Quipu Plus» row in Ajustes: the plan title, but a paid plan says it is active. */
 export function planRowLine(status: PlusStatus, today: string) {
-	// The title reads the same on every surface.
 	if (status.kind !== "paid") return planCard(status, today, "web").title;
 	return status.renewsAt === null
 		? "Activo"

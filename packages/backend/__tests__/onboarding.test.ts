@@ -39,7 +39,6 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 
 	const ana = await signIn(t, "ana@correo.com", "Ana");
 	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
-		userId: expect.any(String),
 		name: "Ana",
 		plan: null,
 		nextPlan: null,
@@ -55,7 +54,6 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 	const allocation = splitIncome(good.todayCents, good.split);
 	await ana.mutation(api.profiles.completeOnboarding, { ...good, name: "Ana" });
 	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
-		userId: expect.any(String),
 		name: "Ana",
 		plan: planOnly,
 		nextPlan: null,
@@ -120,7 +118,6 @@ test("anonymous gets null; new profile has no plan; complete sets plan, space an
 
 	const luis = await signIn(t, "luis@correo.com", "Luis");
 	expect(await luis.query(api.profiles.myProfile, {})).toEqual({
-		userId: expect.any(String),
 		name: "Luis",
 		plan: null,
 		nextPlan: null,

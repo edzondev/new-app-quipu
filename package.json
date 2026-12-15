@@ -10,7 +10,7 @@
 		"typecheck": "turbo run typecheck",
 		"check:conventions": "node tools/agent-audit/check-conventions.mjs",
 		"verify": "pnpm typecheck && pnpm lint && pnpm check:conventions && pnpm --filter @quipu/backend test && pnpm --filter mobile test",
-		"test": "node -e \"console.error('No root test suite. Use: pnpm --filter @quipu/backend test | pnpm --filter mobile test | pnpm verify');process.exit(1)\""
+		"test": "pnpm -r test"
 	},
 	"devDependencies": {
 		"@convex-dev/eslint-plugin": "5.0.0",
