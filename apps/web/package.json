@@ -6,20 +6,18 @@
 		"#/*": "./src/*"
 	},
 	"scripts": {
-		"dev": "vite dev --port 3000",
+		"dev": "vite dev --mode develop --port 3000",
 		"generate-routes": "tsr generate",
-		"build": "vite build",
-		"preview": "vite preview",
-		"deploy": "pnpm run build && wrangler deploy",
+		"build": "pnpm run build:develop",
+		"preview": "vite preview --mode develop",
 		"typecheck": "tsc --noEmit",
 		"test": "node --experimental-strip-types --test src/lib/content-security-policy.test.ts",
 		"e2e": "playwright test",
 		"e2e:ui": "playwright test --ui",
 		"build:develop": "vite build --mode develop",
-		"build:production": "vite build --mode production",
-		"deploy:develop": "pnpm run build:develop && wrangler deploy",
-		"deploy:production": "pnpm run build:production && wrangler deploy",
-		"cf-typegen": "wrangler types"
+		"deploy:develop": "pnpm run build:develop && cf deploy --prebuilt --mode develop",
+		"build:prod": "vite build --mode prod",
+		"deploy:prod": "pnpm run build:prod && cf deploy --prebuilt --mode prod"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
@@ -63,8 +61,8 @@
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.3.1",
 		"babel-plugin-react-compiler": "1.0.0",
+		"cf": "1.1.0",
 		"typescript": "7.0.2",
-		"vite": "8.4.2",
-		"wrangler": "4.173.1"
+		"vite": "8.4.2"
 	}
 }

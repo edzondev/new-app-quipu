@@ -36,6 +36,7 @@ jobs:
       group: quipu-deploy-develop
       cancel-in-progress: false
     env:
+      CF_SEND_TELEMETRY: "false"
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
@@ -53,7 +54,6 @@ jobs:
           test -n "$CONVEX_DEPLOY_KEY"
           test -n "$VITE_CONVEX_SITE_URL"
           test -n "$VITE_SITE_URL"
-          echo "CLOUDFLARE_ENV=develop" > apps/web/.env.develop
       - name: Deploy Convex and build web
         working-directory: packages/backend
         run: >-
@@ -62,4 +62,4 @@ jobs:
           --cmd-url-env-var-name VITE_CONVEX_URL
       - name: Deploy worker
         working-directory: apps/web
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt --mode develop
