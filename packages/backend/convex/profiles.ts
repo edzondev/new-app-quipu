@@ -1,17 +1,18 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
-import { applyIncome, ZERO_AMOUNTS } from "../shared/budget";
-import { getLimaDate } from "../shared/dates";
-import { nameSchema } from "../shared/name";
-import { isValidPlan, isValidSplit } from "../shared/plan";
+import { getLimaDate } from "../shared/format";
+import { applyIncome, ZERO_AMOUNTS, createFirstCycle } from "./cycles";
 import { components } from "./_generated/api";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
-import { createFirstCycle } from "./model/cycles";
-import { BAD_INPUT, parseInput } from "./model/input";
-import { hasPlus, plusHistory } from "./model/plus";
-import { checkAccess, getHousehold, getPersonalSpace, requireUser } from "./model/spaces";
+import { authComponent } from "./auth";
 import { plan, split } from "./schema";
 
+export function requireUser(ctx: QueryCtx) {
+	return authComponent.getAuthUser(ctx);
+}
+function checkAccess(ctx: QueryCtx) {
+	return authComponent.safeGetAuthUser(ctx);
+}
 export function getProfile(ctx: QueryCtx, userId: string) {
 	return ctx.db
 		.query("profiles")
@@ -26,38 +27,25 @@ export const myProfile = query({
 		v.object({
 			name: v.string(),
 			plan: v.union(plan, v.null()),
-			nextPlan: v.union(plan, v.null()),
-			hasHousehold: v.boolean(),
-			hasPlus: v.boolean(),
-			plusHistory: v.union(v.literal("none"), v.literal("paid")),
-			welcomeSeen: v.boolean(),
-			// When the account will be deleted unless the person cancels; null when no deletion is pending.
-			deletionRunsAt: v.union(v.number(), v.null()),
 		}),
 	),
 	handler: async (ctx) => {
 		const user = await checkAccess(ctx);
 		if (!user) return null;
 		const profile = await getProfile(ctx, user._id);
-		if (!profile) return null;
 		return {
 			name: user.name,
-			plan: profile.plan ?? null,
-			nextPlan: profile.nextPlan ?? null,
-			hasHousehold: (await getHousehold(ctx, user._id)) !== null,
-			hasPlus: await hasPlus(ctx, user._id),
-			plusHistory: await plusHistory(ctx, user._id),
-			welcomeSeen: profile.welcomeSeenAt !== undefined,
-			deletionRunsAt: profile.deletionRunsAt ?? null,
+			plan: profile?.plan ?? null,
 		};
 	},
 });
 
-export async function requireProfile(ctx: MutationCtx) {
+async function requireProfile(ctx: MutationCtx) {
 	const user = await requireUser(ctx);
 	const profile = await getProfile(ctx, user._id);
-	if (!profile) throw new ConvexError("No encontramos tu perfil.");
-	return { user, profile };
+	// Signing in again does not rerun Better Auth's user creation trigger.
+	const profileId = profile?._id ?? (await ctx.db.insert("profiles", { userId: user._id }));
+	return { user, profileId, plan: profile?.plan };
 }
 
 /** The name lives in Better Auth's user, not in the profile. */
@@ -76,51 +64,42 @@ export const completeOnboarding = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, { name, split: splitValue, todayCents, ...planValue }) => {
-		const { user, profile } = await requireProfile(ctx);
+		const { user, profileId, plan: currentPlan } = await requireProfile(ctx);
 
-		const cleanName = parseInput(nameSchema, name);
-		parseInput(z.int().check(z.nonnegative()), todayCents);
-		if (!isValidPlan(planValue) || !isValidSplit(splitValue)) throw new ConvexError(BAD_INPUT);
+		const cleanName = z.string().check(z.trim(), z.minLength(1), z.maxLength(40)).safeParse(name);
+		const { needs, wants, savings } = splitValue;
+		const day =
+			planValue.cadence === "weekly"
+				? z.int().check(z.minimum(0), z.maximum(6))
+				: z.union([z.literal("last"), z.int().check(z.minimum(1), z.maximum(31))]);
+		if (
+			!cleanName.success ||
+			!day.safeParse(planValue.cycleStartDay).success ||
+			!z.optional(z.int().check(z.positive())).safeParse(planValue.incomeCents).success ||
+			!z.int().check(z.nonnegative()).safeParse(todayCents).success ||
+			![needs, wants, savings].every((p) => p >= 0 && p <= 100) ||
+			Math.round((needs + wants + savings) * 100) !== 10000
+		)
+			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 
-		// First onboarding wins. Later changes go through Ajustes, so a second call
-		// must not rewrite the plan while leaving the first cycle untouched.
-		if (await getPersonalSpace(ctx, user._id)) return null;
+		if (currentPlan) return null;
 
 		// Same mutation as the plan, so a plan never exists without a name.
-		await saveUserName(ctx, user._id, cleanName);
+		await saveUserName(ctx, user._id, cleanName.data);
 		const today = getLimaDate();
-		await ctx.db.patch("profiles", profile._id, { plan: planValue });
-		const spaceId = await ctx.db.insert("spaces", {
-			kind: "personal",
-			ownerId: user._id,
-			fundCents: 0,
-		});
-		const cycleId = await createFirstCycle(ctx, spaceId, planValue, splitValue, today);
+		await ctx.db.patch("profiles", profileId, { plan: planValue });
+		const cycleId = await createFirstCycle(ctx, user._id, planValue, splitValue, today);
 		if (todayCents > 0) {
 			const { envelopes, allocation } = applyIncome(ZERO_AMOUNTS, todayCents, splitValue);
 			await ctx.db.patch("cycles", cycleId, { envelopes });
 			await ctx.db.insert("transactions", {
 				kind: "income",
-				spaceId,
 				cycleId,
 				userId: user._id,
 				amountCents: todayCents,
 				date: today,
 				allocation,
 			});
-		}
-		return null;
-	},
-});
-
-/** A notice closed on one device stays closed on all of them; the first close is the one kept. */
-export const markWelcomeSeen = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		const { profile } = await requireProfile(ctx);
-		if (profile.welcomeSeenAt === undefined) {
-			await ctx.db.patch("profiles", profile._id, { welcomeSeenAt: Date.now() });
 		}
 		return null;
 	},

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import { FormSheet } from "#/components/form-sheet";
-import { EditSavingForm } from "#/modules/savings/components/edit-saving-form";
+import { ContributeForm } from "#/modules/savings/components/contribute-dialog";
 import type { Draft, SavingDraft } from "./movement-draft";
 import { RegisterForm } from "./register-form";
 
@@ -30,7 +30,7 @@ export function RegisterProvider({ children }: { children: React.ReactNode }) {
 			{children}
 			<FormSheet open={open} onOpenChange={setOpen}>
 				{"row" in draft ? (
-					<EditSavingForm key={session} row={draft.row} onDone={close} />
+					<ContributeForm key={session} row={draft.row} onDone={close} />
 				) : (
 					<RegisterForm key={session} draft={draft} onDone={close} />
 				)}

@@ -6,14 +6,14 @@ import { ensureOpenQueryKey, runEnsureOpen } from "#/lib/ensure-open-cycle";
  * Subscribes to the ensureOpen cache populated by `_app` beforeLoad.
  * Depends on today so a Lima day flip re-runs ensureOpen without a navigation.
  */
-export function useEnsureOpenCycle(space: "personal" | "household", today: string) {
+export function useEnsureOpenCycle(today: string) {
 	const { convexQueryClient } = useRouteContext({ from: "__root__" });
 
 	const ensureOpen = useQuery({
-		queryKey: ensureOpenQueryKey(space, today),
+		queryKey: ensureOpenQueryKey(today),
 		staleTime: Number.POSITIVE_INFINITY,
-		queryFn: () => runEnsureOpen(convexQueryClient, space),
+		queryFn: () => runEnsureOpen(convexQueryClient),
 	});
 
-	return { isSuccess: ensureOpen.isSuccess, isError: ensureOpen.isError };
+	return { cycle: ensureOpen.data, isSuccess: ensureOpen.isSuccess, isError: ensureOpen.isError };
 }

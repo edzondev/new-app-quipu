@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { api, components } from "../convex/_generated/api";
-import { type Harness, harness, onboardUser, START } from "./couple";
+import { components } from "../convex/_generated/api";
+import { type Harness, harness, onboardUser, START } from "./harness";
 import { polarSubscription } from "./polar-fixtures";
+import { hasPlus as paid } from "../convex/model/plus";
 
 const SECRET = `whsec_${btoa("quipu-test-secret-0123456789abcd")}`;
 
@@ -65,7 +66,8 @@ async function payer() {
 }
 
 type Person = Awaited<ReturnType<typeof lapsedUser>>["user"];
-const hasPlus = async (user: Person) => (await user.as.query(api.profiles.myProfile, {}))?.hasPlus;
+
+const hasPlus = (user: Person) => user.as.run((ctx) => paid(ctx, user.userId));
 
 test("a signed subscription event is stored and gives its customer Plus", async () => {
 	const { t, user } = await payer();

@@ -1,4 +1,4 @@
-/** How long a sign-in or deletion code lasts. Better Auth reads it too (`expiresIn`, in seconds). */
+/** How long a sign-in code lasts. Better Auth reads it too (`expiresIn`, in seconds). */
 export const OTP_EXPIRES_IN_MINUTES = 5;
 
 const LOGO_LIGHT = "https://assets.quipu-finance.app/email/logo-quipu.png";
@@ -12,23 +12,15 @@ const MONO =
 const escapeHtml = (value: string) =>
 	value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function otpEmail({
-	otp,
-	email,
-	deletion,
-}: {
-	otp: string;
-	email: string;
-	deletion: boolean;
-}): { subject: string; html: string; text: string } {
-	const subject = deletion ? "Código para eliminar tu cuenta de Quipu" : "Tu código de Quipu";
-	const lead = deletion
-		? "Usa este código para eliminar tu cuenta de Quipu."
-		: "Usa este código para entrar a Quipu.";
+export function otpEmail({ otp, email }: { otp: string; email: string }): {
+	subject: string;
+	html: string;
+	text: string;
+} {
+	const subject = "Tu código de Quipu";
+	const lead = "Usa este código para entrar a Quipu.";
 	const expiry = `Vence en ${OTP_EXPIRES_IN_MINUTES} minutos.`;
-	const gray = deletion
-		? "Si no fuiste tú, no lo compartas con nadie."
-		: "Si no lo pediste, ignora este correo.";
+	const gray = "Si no lo pediste, ignora este correo.";
 
 	const safeOtp = escapeHtml(otp);
 	const safeEmail = escapeHtml(email);

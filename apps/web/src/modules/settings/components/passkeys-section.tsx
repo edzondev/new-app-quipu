@@ -1,4 +1,5 @@
-import { formatPastDay, getLimaDate } from "@quipu/backend/shared/dates";
+import { getLimaDate } from "@quipu/backend/shared/format";
+import { formatPastDay } from "#/lib/dates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -11,7 +12,7 @@ import {
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
-import { type AuthError, getAuthErrorMessage } from "@quipu/backend/shared/auth-errors";
+import { type AuthError, getAuthErrorMessage } from "#/lib/auth-errors";
 import { EYEBROW } from "#/lib/typography";
 import { type Passkey, passkeysQuery, unwrap } from "../auth-queries";
 import { AuthErrorNotice } from "./auth-error-notice";

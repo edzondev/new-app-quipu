@@ -13,7 +13,7 @@ const SUBSCRIPTION_EVENTS = new Set([
 ]);
 const PRODUCT_EVENTS = new Set(["product.created", "product.updated"]);
 
-export type PolarEvent =
+type PolarEvent =
 	| { kind: "subscription"; subscription: Subscription; userId: string | null }
 	| { kind: "product" }
 	| { kind: "ignored" }
@@ -65,7 +65,7 @@ const POLAR_TIME =
  * close events apart; only the whole seconds go through Date, to apply the offset.
  * Null when the text is not an ISO date-time.
  */
-export function sortableTime(text: string): string | null {
+function sortableTime(text: string): string | null {
 	const match = POLAR_TIME.exec(text);
 	if (!match) return null;
 	const [, year, month, day, hour, minute, second, fraction = "", zone, sign, offH, offM] = match;
@@ -86,7 +86,7 @@ export function isOlderThanStored(incoming: string | null, stored: string | null
 const envelope = z.object({ type: z.string(), data: z.unknown() });
 const rawTimes = z.object({ modified_at: z.string().nullable() });
 
-export const issuePaths = (error: { issues: readonly { path: readonly PropertyKey[] }[] }) =>
+const issuePaths = (error: { issues: readonly { path: readonly PropertyKey[] }[] }) =>
 	error.issues.map((issue) => issue.path.map(String).join(".")).join(", ");
 
 /** Never throws: a body that cannot be read comes back as "unreadable" with the fields to blame. */

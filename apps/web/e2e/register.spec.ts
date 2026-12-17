@@ -2,12 +2,12 @@ import { expect, type Page, test } from "@playwright/test";
 import { open } from "./support/open";
 import { registerExpense } from "./support/register";
 
-/** The "Disponible hoy" figure at the foot of Movimientos, read after a fresh load. */
+/** The "Te queda hoy" figure at the foot of Movimientos, read after a fresh load. */
 async function readDaily(page: Page) {
 	await open(page, "/movements");
-	const footer = await page.getByText(/Disponible hoy S\/ [\d,.]+/).textContent();
-	const amount = footer?.match(/Disponible hoy S\/ ([\d,.]+)/)?.[1];
-	if (!amount) throw new Error("No se encontró «Disponible hoy» en Movimientos");
+	const footer = await page.getByText(/Te queda hoy S\/ [\d,.]+/).textContent();
+	const amount = footer?.match(/Te queda hoy S\/ ([\d,.]+)/)?.[1];
+	if (!amount) throw new Error("No se encontró «Te queda hoy» en Movimientos");
 	return Number(amount.replaceAll(",", ""));
 }
 

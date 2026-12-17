@@ -1,27 +1,12 @@
-import { convexQuery } from "@convex-dev/react-query";
-import { api } from "@quipu/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
-import { planRowLine } from "@quipu/backend/shared/billing";
-import { cn } from "cn";
-import type { FunctionReturnType } from "convex/server";
-import { ReloadError } from "#/components/reload-error";
-import { Skeleton } from "#/components/ui/skeleton";
-import { useEnsureOpenCycle } from "#/hooks/use-ensure-open-cycle";
-import { useLimaDate } from "#/hooks/use-lima-date";
 import { ACTION } from "#/lib/typography";
-import { getCycleLines } from "../cycle-summary";
 import { passkeysQuery } from "../auth-queries";
-import { CycleDialog } from "./cycle-dialog";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { SecurityDialog } from "./security-dialog";
 import { SettingsGroup, SettingsRow } from "./settings-row";
-import { SplitDialog } from "./split-dialog";
-
-const LEGAL_LINKS = [
-	{ title: "Política de privacidad", href: "https://quipu-finance.app/privacidad" },
-	{ title: "Términos y condiciones", href: "https://quipu-finance.app/terminos" },
-];
+import { useSignOut } from "#/hooks/use-sign-out";
+import { getAuthErrorMessage } from "#/lib/auth-errors";
+import { Button } from "#/components/ui/button";
 
 function describePasskeys(count: number | undefined) {
 	if (count === undefined) return "Llaves de acceso y sesiones activas";
@@ -30,88 +15,8 @@ function describePasskeys(count: number | undefined) {
 }
 
 export function SettingsPage() {
-	const today = useLimaDate();
-	// Remount when the Lima day flips so the open cycle is read again.
-	return <Settings key={today} today={today} />;
-}
-
-type Profile = NonNullable<FunctionReturnType<typeof api.profiles.myProfile>>;
-type Plan = NonNullable<Profile["plan"]>;
-
-function Loading() {
-	return (
-		<div role="status" className="space-y-6 pt-6" aria-busy="true" aria-label="Cargando">
-			<Skeleton className="h-10 w-40" />
-			<Skeleton className="h-20" />
-			<Skeleton className="h-20" />
-		</div>
-	);
-}
-
-/** P8c: someone who joined without a Personal plan arms it from here. */
-function NoPlanGroup() {
-	return (
-		<SettingsGroup title="Tu plan">
-			<SettingsRow
-				title="Plan personal"
-				action={
-					<Link to="/onboarding" search={{ redirect: "/settings" }} className={ACTION}>
-						Armar
-					</Link>
-				}
-			>
-				<p>Tus sobres personales, cuando quieras.</p>
-			</SettingsRow>
-		</SettingsGroup>
-	);
-}
-
-function SpaceRow() {
-	const household = useQuery(convexQuery(api.household.get, {}));
-	if (!household.data) return null;
-	const { partnerName, invite } = household.data;
-	return (
-		<SettingsRow
-			title="Nuestro espacio"
-			action={
-				<Link to="/space" className={ACTION}>
-					Abrir
-				</Link>
-			}
-		>
-			<p>
-				{partnerName ? `Con ${partnerName}` : invite ? "1 invitación pendiente" : "Sin pareja aún"}
-			</p>
-		</SettingsRow>
-	);
-}
-
-/** The whole row opens Tu plan: the tap area of the link stretches over it. */
-function PlusRow({ today }: { today: string }) {
-	const status = useQuery(convexQuery(api.billing.status, {}));
-	return (
-		<SettingsRow
-			title="Quipu Plus"
-			action={
-				<Link to="/settings/subscription" className={cn(ACTION, "static after:inset-0")}>
-					Abrir
-				</Link>
-			}
-		>
-			{status.data ? <p>{planRowLine(status.data, today)}</p> : null}
-		</SettingsRow>
-	);
-}
-
-function Settings({ today }: { today: string }) {
-	const profile = useQuery(convexQuery(api.profiles.myProfile, {}));
 	const passkeys = useQuery(passkeysQuery);
-	const { eliminar } = useSearch({ from: "/_app/settings" });
-
-	if (profile.isError) return <ReloadError message="No pudimos cargar tus ajustes." />;
-	if (!profile.data) return <Loading />;
-	const { plan, nextPlan, hasHousehold } = profile.data;
-
+	const signOut = useSignOut("current");
 	return (
 		<div className="max-w-2xl">
 			<header>
@@ -121,83 +26,39 @@ function Settings({ today }: { today: string }) {
 				<p className="mt-1.5 text-sm leading-normal text-muted-foreground">Tu cuenta, sin ruido.</p>
 			</header>
 
-			{plan ? <PlanGroup today={today} plan={plan} nextPlan={nextPlan} /> : <NoPlanGroup />}
-
-			<SettingsGroup title="Suscripción">
-				<PlusRow today={today} />
-			</SettingsGroup>
-
 			<SettingsGroup title="Cuenta">
-				{hasHousehold ? <SpaceRow /> : null}
 				<SettingsRow title="Llaves y sesiones" action={<SecurityDialog />}>
 					<p>{describePasskeys(passkeys.data?.length)}</p>
 				</SettingsRow>
 			</SettingsGroup>
 
 			<SettingsGroup title="Legal">
-				{LEGAL_LINKS.map((link) => (
-					<SettingsRow
-						key={link.href}
-						title={link.title}
-						action={
-							<a href={link.href} target="_blank" rel="noopener noreferrer" className={ACTION}>
-								Abrir ↗
-							</a>
-						}
-					/>
-				))}
+				<SettingsRow
+					title="Política de privacidad"
+					action={
+						<a
+							href="https://quipu-finance.app/privacidad"
+							target="_blank"
+							rel="noopener noreferrer"
+							className={ACTION}
+						>
+							Abrir ↗
+						</a>
+					}
+				/>
 			</SettingsGroup>
 
-			<div className="mt-8">
-				<DeleteAccountDialog hasHousehold={hasHousehold} defaultOpen={!!eliminar} />
+			<div className="mt-8 flex flex-wrap items-center gap-5">
+				<Button onClick={() => signOut.mutate()} loading={signOut.isPending}>
+					Cerrar sesión
+				</Button>
+				{signOut.isError && (
+					<p role="alert" className="text-warning-foreground">
+						{getAuthErrorMessage(signOut.error)}
+					</p>
+				)}
+				<DeleteAccountDialog />
 			</div>
 		</div>
-	);
-}
-
-function PlanGroup({
-	today,
-	plan,
-	nextPlan,
-}: {
-	today: string;
-	plan: Plan;
-	nextPlan: Plan | null;
-}) {
-	// Ajustes always edits the personal plan, whatever space the bar was on.
-	const ensureOpen = useEnsureOpenCycle("personal", today);
-	const home = useQuery(
-		convexQuery(api.balances.getHome, ensureOpen.isSuccess ? { space: "personal", today } : "skip"),
-	);
-	if (ensureOpen.isError || home.isError)
-		return <ReloadError message="No pudimos cargar tus ajustes." />;
-	if (!home.data) return <Skeleton className="mt-10 h-40" />;
-	const { split } = home.data;
-	return (
-		<SettingsGroup title="Tu plan">
-			<SettingsRow
-				title="Ciclo"
-				action={
-					<CycleDialog
-						space="personal"
-						plan={plan}
-						nextPlan={nextPlan}
-						currentEnd={home.data.endDate}
-					/>
-				}
-			>
-				{getCycleLines({ plan, nextPlan, currentEnd: home.data.endDate }).map((line) => (
-					<p key={line}>{line}</p>
-				))}
-			</SettingsRow>
-			<SettingsRow
-				title="Reparto"
-				action={<SplitDialog home={home.data} space="personal" label="Cambiar" />}
-			>
-				<p>
-					Necesidades {split.needs}% · Gustos {split.wants}% · Ahorro {split.savings}%
-				</p>
-			</SettingsRow>
-		</SettingsGroup>
 	);
 }

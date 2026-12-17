@@ -1,20 +1,17 @@
-import { convexQuery } from "@convex-dev/react-query";
-import { api } from "@quipu/backend/convex/_generated/api";
-import { ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
-import { formatDay, monthName } from "@quipu/backend/shared/dates";
-import { useQuery } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { formatCents } from "@quipu/backend/shared/format";
+import { ENVELOPE_LABELS } from "#/lib/budget";
+import { formatDay, monthName } from "#/lib/dates";
+
 import { cn } from "cn";
 import { ENVELOPE_DOT } from "#/lib/envelope-dot";
-import { canEdit, editDraft, type Movement } from "#/modules/register/movement-draft";
-import { useHouseholdGate, useReadOnlyGate } from "#/modules/household/use-read-only-gate";
+import { editDraft, type Movement } from "#/modules/register/movement-draft";
+
 import { useRegister } from "#/modules/register/register-dialog";
 
 const KIND = {
 	expense: { name: "Gasto", adds: false },
 	income: { name: "Ingreso", adds: true },
-	withdrawal: { name: "Retiro del fondo", adds: true },
-} satisfies Record<"expense" | "income" | "withdrawal", { name: string; adds: boolean }>;
+} satisfies Record<"expense" | "income", { name: string; adds: boolean }>;
 
 function incomeLabel(row: Movement, when?: string) {
 	if (row.extra) return "Ingreso · Extra";
@@ -22,20 +19,8 @@ function incomeLabel(row: Movement, when?: string) {
 	return when ? "Ingreso" : "Ingreso · Para este ciclo";
 }
 
-function rowText(row: Movement, inHousehold: boolean, when?: string) {
+function rowText(row: Movement, when?: string) {
 	const label = (envelope: Movement["envelope"]) => (envelope ? ENVELOPE_LABELS[envelope] : "");
-	if (row.kind === "contribution") {
-		const to = label(row.toEnvelope);
-		if (!inHousehold) {
-			return {
-				name: "Aporte a Nuestro espacio",
-				envelope: `Personal · ${label(row.envelope)} → Nuestro espacio · ${to}`,
-				sign: null,
-			};
-		}
-		const name = row.mine ? "Tu aporte" : `Aporte de ${row.who}`;
-		return { name, envelope: `${to} · no es gasto`, sign: "+" };
-	}
 	if (row.kind === "saving")
 		return { name: "Ahorro", envelope: "Ahorro · no es gasto", sign: null };
 	const { name, adds } = KIND[row.kind];
@@ -45,20 +30,9 @@ function rowText(row: Movement, inHousehold: boolean, when?: string) {
 
 export function MovementRow({ row, when }: { row: Movement; when?: string }) {
 	const openRegister = useRegister();
-	const readOnlyGate = useReadOnlyGate();
-	const { space } = useSearch({ from: "/_app" });
-	const inHousehold = space === "household";
-	// An aporte is changed in the household too: it needs one the person can still write in.
-	const aporte = row.kind === "contribution";
-	const household = useQuery(convexQuery(api.household.get, aporte ? {} : "skip"));
-	const householdGate = useHouseholdGate(aporte);
-	const gate = aporte ? householdGate : readOnlyGate;
-	const editable = canEdit(row, inHousehold) && (!aporte || Boolean(household.data));
-	const { name, envelope, sign } = rowText(row, inHousehold, when);
+	const { name, envelope, sign } = rowText(row, when);
 	const adds = sign === "+";
-	// Personal leaves who null; household sends the author's first name. Only the author changes a row.
-	const whoLabel = row.who === null ? null : row.mine ? "Tú" : `Anotó ${row.who}`;
-	const detail = [envelope, whoLabel, when].filter(Boolean).join(" · ");
+	const detail = [envelope, when].filter(Boolean).join(" · ");
 	const amount = formatCents(row.amountCents);
 	const signedAmount = sign ? `${sign} S/ ${amount}` : `S/ ${amount}`;
 	const text = (
@@ -90,18 +64,14 @@ export function MovementRow({ row, when }: { row: Movement; when?: string }) {
 
 	return (
 		<li className="border-b border-border/60">
-			{editable ? (
-				<button
-					type="button"
-					onClick={() => openRegister(editDraft(row))}
-					{...gate}
-					className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left"
-				>
-					{text}
-				</button>
-			) : (
-				<div className="flex min-h-[60px] items-center justify-between gap-4 py-2.5">{text}</div>
-			)}
+			<button
+				type="button"
+				onClick={() => openRegister(editDraft(row))}
+
+				className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left"
+			>
+				{text}
+			</button>
 		</li>
 	);
 }

@@ -1,8 +1,8 @@
-import { safeRedirect } from "@quipu/backend/shared/household";
+import { safeRedirect } from "#/lib/safe-redirect";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { QuipuHeader } from "#/components/quipu-header";
 import { ThemeToggle } from "#/components/theme-toggle";
-import { Cords } from "#/modules/landing/components/cords";
+import { Cords } from "#/components/cords";
 
 export const Route = createFileRoute("/_auth")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
