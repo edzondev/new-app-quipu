@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "uniwind";
 
+/* The fonts registered in with-fonts.js. There is no Manrope 400: text at weight 400 uses 500. */
+@theme {
+	--font-display: "Fraunces400";
+	--font-display-medium: "Fraunces500";
+	--font-sans: "Manrope500";
+	--font-sans-semibold: "Manrope600";
+}
+
 @layer theme {
 	:root {
 		@variant light {

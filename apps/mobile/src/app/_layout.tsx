@@ -3,13 +3,17 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { Stack } from "expo-router";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaListener } from "react-native-safe-area-context";
-import { Uniwind } from "uniwind";
+import { Uniwind, withUniwind } from "uniwind";
 import { authClient } from "@/lib/auth-client";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 if (!convexUrl) throw new Error("Falta EXPO_PUBLIC_CONVEX_URL");
+
+// Swiping a movement needs the gesture root.
+const GestureRoot = withUniwind(GestureHandlerRootView);
 
 const convex = new ConvexReactClient(convexUrl, {
 	expectAuth: true,
@@ -18,11 +22,13 @@ const convex = new ConvexReactClient(convexUrl, {
 
 export default function RootLayout() {
 	return (
-		<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-			<ConvexBetterAuthProvider client={convex} authClient={authClient}>
-				<RootStack />
-			</ConvexBetterAuthProvider>
-		</SafeAreaListener>
+		<GestureRoot className="flex-1">
+			<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
+				<ConvexBetterAuthProvider client={convex} authClient={authClient}>
+					<RootStack />
+				</ConvexBetterAuthProvider>
+			</SafeAreaListener>
+		</GestureRoot>
 	);
 }
 
@@ -46,6 +52,7 @@ function RootStack() {
 			</Stack.Protected>
 			<Stack.Protected guard={hasPlan}>
 				<Stack.Screen name="(tabs)" />
+				<Stack.Screen name="write" />
 			</Stack.Protected>
 		</Stack>
 	);

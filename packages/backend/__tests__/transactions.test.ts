@@ -228,6 +228,24 @@ test("updateIncome S/ 100 → S/ 50 fails after saving S/ 120 from that income's
 	).rejects.toThrow("Ya usaste parte de este ingreso en tu ahorro.");
 });
 
+test("a saving without a goal is free savings: Ahorro goes down and goals.list counts it as free", async () => {
+	const t = harness();
+	const ana = await anaOnOct20(t);
+	await ana.mutation(api.transactions.addSaving, { amountCents: 2_500, note: "Alcancía" });
+
+	const balances = await ana.query(api.balances.getHome, { today: getLimaDate() });
+	expect(balances.savingsCents).toBe(10_000 - 2_500);
+	expect(await ana.query(api.goals.list, {})).toEqual({ freeCents: 2_500, goals: [] });
+	const { rows } = await ana.query(api.transactions.list, { today: getLimaDate() });
+	expect(rows[0]).toMatchObject({
+		kind: "saving",
+		amountCents: 2_500,
+		envelope: "savings",
+		goalId: null,
+		note: "Alcancía",
+	});
+});
+
 test("list returns the open cycle newest first and leaves out the other cycle", async () => {
 	const t = harness();
 	const ana = await anaOnOct20(t);
