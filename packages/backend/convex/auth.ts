@@ -1,4 +1,3 @@
-import { expo } from "@better-auth/expo";
 import { passkey } from "@better-auth/passkey";
 import { createClient } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
@@ -6,8 +5,6 @@ import { Resend } from "@convex-dev/resend";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins";
-
-import { normalizeEmail } from "../shared/email";
 
 import { components, internal } from "./_generated/api";
 import { env } from "./_generated/server";
@@ -29,9 +26,8 @@ if (polarServer) {
 	}
 }
 
-export const resend = new Resend(components.resend, { testMode: false });
+const resend = new Resend(components.resend, { testMode: false });
 
-export const siteUrl = env.SITE_URL;
 const authFunctions: AuthFunctions = internal.auth;
 
 export const authComponent = createClient<DataModel, typeof authSchema>(components.betterAuth, {
@@ -64,7 +60,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 	const rpID = env.PASSKEY_RP_ID ?? new URL(baseURL).hostname;
 	return {
 		baseURL,
-		trustedOrigins: [baseURL, "quipu://"],
+		trustedOrigins: [baseURL],
 		database: authComponent.adapter(ctx),
 		emailAndPassword: { enabled: false }, // no passwords
 		disabledPaths: [
@@ -83,13 +79,14 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 					throw new APIError("BAD_REQUEST");
 				}
 				if (!("runMutation" in ctx)) throw new Error("OTP solo se envía desde una acción");
-				const email = normalizeEmail(String(authCtx.body?.email ?? ""));
+				const email = String(authCtx.body?.email ?? "")
+					.trim()
+					.toLowerCase();
 				const { ok } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
 				if (!ok) throw new APIError("TOO_MANY_REQUESTS");
 			}),
 		},
 		plugins: [
-			expo(),
 			convex({ authConfig }),
 			passkey({
 				rpID,

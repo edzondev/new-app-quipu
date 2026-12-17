@@ -10,7 +10,7 @@ async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 	const { adapter, internalAdapter } = await createAuth(ctx).$context;
 	for (const query of [
 		ctx.db.query("transactions").withIndex("by_userId_kind", (q) => q.eq("userId", userId)),
-		ctx.db.query("cycles").withIndex("by_user_closedAt", (q) => q.eq("userId", userId)),
+		ctx.db.query("cycles").withIndex("by_user_start", (q) => q.eq("userId", userId)),
 		ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId)),
 		ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId)),
 	]) {

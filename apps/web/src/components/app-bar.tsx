@@ -27,7 +27,7 @@ import {
 	MenuTrigger,
 } from "#/components/ui/menu";
 import { useSignOut } from "#/hooks/use-sign-out";
-import { getAuthErrorMessage } from "@quipu/backend/shared/auth-errors";
+import { getAuthErrorMessage } from "#/lib/auth-errors";
 import { setTheme, THEMES, useTheme } from "#/lib/theme";
 import { useRegister } from "#/modules/register/register-dialog";
 

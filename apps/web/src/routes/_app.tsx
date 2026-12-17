@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { getLimaDate } from "@quipu/backend/shared/dates";
+import { getLimaDate } from "@quipu/backend/shared/format";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppBar } from "#/components/app-bar";
 import { ensureOpenCycle } from "#/lib/ensure-open-cycle";

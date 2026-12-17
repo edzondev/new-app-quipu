@@ -4,13 +4,24 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { readError } from "#/lib/read-error";
-import { parseCents } from "@quipu/backend/shared/budget";
+import { parseCents } from "#/lib/budget";
 import { safeRedirect } from "#/lib/safe-redirect";
-import { resolveCycle } from "@quipu/backend/shared/start-day";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { QuipuHeader } from "#/components/quipu-header";
-import { NAME_MAX, nameSchema } from "@quipu/backend/shared/name";
 import { Input } from "#/components/ui/input";
+
+import * as z from "zod/mini";
+
+const NAME_MAX = 40;
+
+/** The name asked in onboarding. The web form and the server check the same rule. */
+const nameSchema = z
+	.string()
+	.check(
+		z.trim(),
+		z.minLength(1, "Escribe tu nombre."),
+		z.maxLength(NAME_MAX, `Máximo ${NAME_MAX} caracteres.`),
+	);
 
 export const Route = createFileRoute("/onboarding")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
@@ -41,7 +52,8 @@ function OnboardingPage() {
 			const incomeCents = parseCents(income);
 			await complete({
 				name,
-				...resolveCycle("variable", "1"),
+				cadence: "monthly",
+				cycleStartDay: 1,
 				...(incomeCents ? { incomeCents } : {}),
 				todayCents,
 				split: { needs: 50, wants: 30, savings: 20 },

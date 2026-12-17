@@ -34,24 +34,17 @@ export function post(t: Harness, path: string, body: object) {
 	});
 }
 
-/** Runs `send` with the code going to the log, and returns the code that was sent to `email`. */
-export async function captureOtp(email: string, send: () => Promise<unknown>) {
+export async function sendCode(t: Harness, email: string) {
 	const lines: string[] = [];
 	const log = console.log;
 	console.log = (...args: unknown[]) => lines.push(args.map(String).join(" "));
 	try {
-		await send();
+		const sent = await post(t, "/email-otp/send-verification-otp", { email, type: "sign-in" });
+		expect(sent.ok, await sent.clone().text()).toBe(true);
 	} finally {
 		console.log = log;
 	}
 	return lines.find((l) => l.startsWith(`OTP ${email}: `))?.slice(`OTP ${email}: `.length);
-}
-
-export async function sendCode(t: Harness, email: string) {
-	return await captureOtp(email, async () => {
-		const sent = await post(t, "/email-otp/send-verification-otp", { email, type: "sign-in" });
-		expect(sent.ok, await sent.clone().text()).toBe(true);
-	});
 }
 
 async function login(t: Harness, email: string, name: string) {
@@ -74,7 +67,7 @@ export async function signIn(t: Harness, email: string, name: string) {
 	return t.withIdentity({ subject: user._id, sessionId: session._id });
 }
 
-export async function signUp(t: Harness, email: string, name: string) {
+async function signUp(t: Harness, email: string, name: string) {
 	const { user } = await login(t, email, name);
 	// Stretch the 7-day session so tests can jump weeks ahead.
 	await t.mutation(components.betterAuth.adapter.updateOne, {
@@ -91,7 +84,7 @@ export async function signUp(t: Harness, email: string, name: string) {
 	return { as: t.withIdentity({ subject: user._id, sessionId: session._id }), userId: user._id };
 }
 
-export const monthly15 = {
+const monthly15 = {
 	cadence: "monthly" as const,
 	cycleStartDay: 15,
 	todayCents: 50_000,

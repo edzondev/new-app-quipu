@@ -1,7 +1,7 @@
-import { getLimaDate } from "../shared/dates";
+import { getLimaDate } from "../shared/format";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { splitIncome } from "../shared/budget";
+import { splitIncome } from "../convex/cycles";
 import { type Harness, harness, signIn } from "./harness";
 
 afterEach(() => {
@@ -681,4 +681,20 @@ test("an expense of 10.5 cents is rejected and stores nothing; 299 cents saves e
 	const after = await ana.query(api.balances.getHome, { today: getLimaDate() });
 	expect(after.needsCents).toBe(before.needsCents - 299);
 	expect((await expenseRows()).map((row) => row.amountCents)).toEqual([299]);
+});
+
+test("movement validation rejects invalid cents, excess amounts and long notes", async () => {
+	const ana = await anaOnOct20(harness());
+	for (const amountCents of [0, -1, 1.5, 100000000.5]) {
+		await expect(ana.mutation(api.transactions.addIncome, { amountCents })).rejects.toThrow(
+			"Revisa los datos",
+		);
+	}
+	await expect(
+		ana.mutation(api.transactions.addIncome, { amountCents: 100000001 }),
+	).rejects.toThrow("El monto máximo es S/ 1 000 000");
+	await expect(
+		ana.mutation(api.transactions.addIncome, { amountCents: 1, note: "a".repeat(41) }),
+	).rejects.toThrow("Revisa los datos");
+	await ana.mutation(api.transactions.addIncome, { amountCents: 100000000 });
 });

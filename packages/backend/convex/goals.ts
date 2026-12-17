@@ -1,20 +1,16 @@
 import { requireUser } from "./profiles";
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
-import { centsSchema } from "../shared/budget";
-import { nameSchema } from "../shared/name";
-import { monthSchema } from "../shared/dates";
 import { limitWrites } from "./rateLimits";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
-import { parseInput } from "./model/input";
 
 const NOT_FOUND = "No encontramos este dato.";
 
 const goalFieldsSchema = z.object({
-	name: nameSchema,
-	targetCents: centsSchema,
-	targetMonth: z.optional(monthSchema),
+	name: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)),
+	targetCents: z.int().check(z.positive()),
+	targetMonth: z.optional(z.string().check(z.regex(/^\d{4}-(0[1-9]|1[0-2])$/))),
 });
 
 async function requireWriter(ctx: MutationCtx, id?: Id<"goals">) {
@@ -67,7 +63,9 @@ export const add = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const userId = await requireWriter(ctx);
-		await ctx.db.insert("goals", { userId, ...parseInput(goalFieldsSchema, args) });
+		const result = goalFieldsSchema.safeParse(args);
+		if (!result.success) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+		await ctx.db.insert("goals", { userId, ...result.data });
 		return null;
 	},
 });
@@ -76,8 +74,10 @@ export const update = mutation({
 	returns: v.null(),
 	handler: async (ctx, { id, ...args }) => {
 		await requireWriter(ctx, id);
+		const result = goalFieldsSchema.safeParse(args);
+		if (!result.success) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 		await ctx.db.patch("goals", id, {
-			...parseInput(goalFieldsSchema, args),
+			...result.data,
 			targetMonth: args.targetMonth,
 		});
 		return null;

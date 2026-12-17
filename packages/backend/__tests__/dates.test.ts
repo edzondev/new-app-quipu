@@ -1,31 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { getLimaDate } from "../shared/format";
 import {
 	dayInMonth,
-	formatDayHeading,
-	formatDaysLeft,
-	formatLimaTime,
-	formatPastDay,
-	formatRangeWithYear,
-	formatRecentDay,
-	isEarlyIncomeWindow,
-	monthName,
 	getCycleRange,
 	getFirstCycleRange,
-	getLimaDate,
 	getNextCycleRange,
-} from "../shared/dates";
-
-describe("formatDayHeading", () => {
-	test("today and yesterday are named, other days start with the weekday", () => {
-		expect(formatDayHeading("2026-10-30", "2026-10-30")).toBe("Hoy · vie 30 oct");
-		expect(formatDayHeading("2026-10-29", "2026-10-30")).toBe("Ayer · jue 29 oct");
-		expect(formatDayHeading("2026-10-27", "2026-10-30")).toBe("Mar 27 oct");
-	});
-
-	test("yesterday crosses a month boundary", () => {
-		expect(formatDayHeading("2026-10-31", "2026-11-01")).toBe("Ayer · sáb 31 oct");
-	});
-});
+	isEarlyIncomeWindow,
+} from "../convex/cycles";
 
 describe("getCycleRange", () => {
 	test("monthly from day 1", () => {
@@ -168,51 +149,6 @@ describe("getFirstCycleRange", () => {
 	});
 });
 
-describe("formatDaysLeft", () => {
-	test("the last day is singular, the rest are plural", () => {
-		expect(formatDaysLeft(16)).toBe("quedan 16 días");
-		expect(formatDaysLeft(1)).toBe("queda 1 día");
-		expect(formatDaysLeft(0)).toBe("quedan 0 días");
-	});
-});
-
-describe("formatRecentDay", () => {
-	test("today and yesterday are named, the rest of the week by weekday, older by date", () => {
-		expect(formatRecentDay("2026-10-30", "2026-10-30")).toBe("hoy");
-		expect(formatRecentDay("2026-10-29", "2026-10-30")).toBe("ayer");
-		expect(formatRecentDay("2026-10-26", "2026-10-30")).toBe("lun");
-		expect(formatRecentDay("2026-10-23", "2026-10-30")).toBe("23 oct");
-	});
-
-	test("a future date reads as today", () => {
-		expect(formatRecentDay("2026-10-31", "2026-10-30")).toBe("hoy");
-	});
-
-	test("a date from another year carries the year", () => {
-		expect(formatRecentDay("2026-12-20", "2027-01-05")).toBe("20 dic 2026");
-	});
-});
-
-describe("formatPastDay", () => {
-	test("a day of this year has no year", () => {
-		expect(formatPastDay("2026-07-22", "2026-10-30")).toBe("22 jul");
-	});
-
-	test("a day of another year carries it", () => {
-		expect(formatPastDay("2026-12-31", "2027-01-02")).toBe("31 dic 2026");
-	});
-});
-
-describe("formatRangeWithYear", () => {
-	test("inside one year the year is written once, at the end", () => {
-		expect(formatRangeWithYear("2026-09-01", "2026-09-30")).toBe("1 set → 30 set 2026");
-	});
-
-	test("across two years each end carries its own", () => {
-		expect(formatRangeWithYear("2026-12-15", "2027-01-14")).toBe("15 dic 2026 → 14 ene 2027");
-	});
-});
-
 describe("isEarlyIncomeWindow", () => {
 	test("monthly counts the last 3 days, today included", () => {
 		expect(isEarlyIncomeWindow("monthly", "2026-10-28", "2026-10-31")).toBe(false);
@@ -229,10 +165,6 @@ describe("isEarlyIncomeWindow", () => {
 		expect(isEarlyIncomeWindow("weekly", "2026-10-30", "2026-10-31")).toBe(false);
 		expect(isEarlyIncomeWindow("weekly", "2026-10-31", "2026-10-31")).toBe(true);
 	});
-});
-
-test("monthName gives the full lowercase month", () => {
-	expect(monthName("2026-11-01")).toBe("noviembre");
 });
 
 describe("getNextCycleRange", () => {
@@ -281,9 +213,4 @@ describe("getNextCycleRange", () => {
 			endDate: "2026-11-04",
 		});
 	});
-});
-
-test("formatLimaTime shows the hour in Lima, not in UTC", () => {
-	expect(formatLimaTime(Date.parse("2026-11-09T15:42:00.000Z"))).toBe("10:42");
-	expect(formatLimaTime(Date.parse("2026-11-10T04:05:00.000Z"))).toBe("23:05");
 });

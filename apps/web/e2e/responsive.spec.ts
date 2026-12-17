@@ -1,5 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
-import { NOTE_MAX_LENGTH } from "@quipu/backend/shared/budget";
+import { NOTE_MAX_LENGTH } from "../src/lib/budget";
 import { open } from "./support/open";
 import { registerExpense } from "./support/register";
 

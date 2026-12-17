@@ -1,18 +1,12 @@
 import { Polar } from "@convex-dev/polar";
-import { PolarCore } from "@polar-sh/sdk/core.js";
 import { components } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 
-export const polar = new Polar(components.polar, {
+const polar = new Polar(components.polar, {
 	getUserInfo: () => {
 		throw new Error("Polar client helpers are disabled");
 	},
 	organizationToken: env.POLAR_ORGANIZATION_TOKEN,
-	server: env.POLAR_SERVER,
-});
-
-export const polarCore = new PolarCore({
-	accessToken: env.POLAR_ORGANIZATION_TOKEN,
 	server: env.POLAR_SERVER,
 });
 

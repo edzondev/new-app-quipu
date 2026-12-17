@@ -19,7 +19,7 @@ export const amounts = v.object({
 	savingsCents: v.number(),
 });
 
-export const spendableAmounts = v.object({
+const spendableAmounts = v.object({
 	needsCents: v.number(),
 	wantsCents: v.number(),
 });
@@ -57,9 +57,7 @@ export default defineSchema({
 		split,
 		envelopes: amounts,
 		carryIn: spendableAmounts,
-	})
-		.index("by_user_closedAt", ["userId", "closedAt"])
-		.index("by_user_start", ["userId", "startDate"]),
+	}).index("by_user_start", ["userId", "startDate"]),
 
 	transactions: defineTable(
 		v.union(

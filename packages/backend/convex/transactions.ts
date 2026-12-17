@@ -1,22 +1,34 @@
 import { getProfile } from "./profiles";
-import { formatCents } from "../shared/budget";
+import { formatCents } from "../shared/format";
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import {
-	AMOUNT_KEYS,
+	addDays,
+	isEarlyIncomeWindow,
 	applyIncome,
 	type EnvelopeAmounts,
-	noteSchema,
 	subtractAmounts,
 	ZERO_AMOUNTS,
-} from "../shared/budget";
-import { addDays, isEarlyIncomeWindow, isoDateSchema } from "../shared/dates";
+	requireOpenCycle,
+	requireWritableOpenCycle,
+} from "./cycles";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
-import { requireOpenCycle, requireWritableOpenCycle } from "./model/cycles";
-import { BAD_INPUT, parseInput, parseMovementCents } from "./model/input";
 import { envelope, extraType, movementKind, spendable } from "./schema";
 
+const AMOUNT_KEYS = {
+	needs: "needsCents",
+	wants: "wantsCents",
+	savings: "savingsCents",
+} as const;
+
+const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
+const movement = z.object({
+	amountCents: z
+		.int(BAD_INPUT)
+		.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000")),
+	note: z.optional(z.string().check(z.trim(), z.maxLength(40, BAD_INPUT))),
+});
 type TxKind = Doc<"transactions">["kind"];
 
 const NOT_FOUND = "No encontramos este dato.";
@@ -60,7 +72,8 @@ export const addExpense = mutation({
 	returns: v.null(),
 	handler: async (ctx, { amountCents, envelope, note }) => {
 		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		const key = AMOUNT_KEYS[envelope];
 		await ctx.db.insert("transactions", {
 			kind: "expense",
@@ -69,7 +82,7 @@ export const addExpense = mutation({
 			amountCents,
 			date: today,
 			envelope,
-			note: parseInput(noteSchema, note),
+			note: result.data.note || undefined,
 		});
 		await ctx.db.patch("cycles", cycle._id, {
 			envelopes: patchEnvelope(cycle.envelopes, key, -amountCents),
@@ -89,7 +102,8 @@ export const updateExpense = mutation({
 	handler: async (ctx, { id, amountCents, envelope, note }) => {
 		const { cycle, row } = await requireOwnOpenRow(ctx, id, "expense");
 		if (row.kind !== "expense") throw new ConvexError(NOT_FOUND);
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		const oldKey = AMOUNT_KEYS[row.envelope];
 		const newKey = AMOUNT_KEYS[envelope];
 		let envelopes = patchEnvelope(cycle.envelopes, oldKey, row.amountCents);
@@ -97,7 +111,7 @@ export const updateExpense = mutation({
 		await ctx.db.patch("transactions", id, {
 			amountCents,
 			envelope,
-			note: parseInput(noteSchema, note),
+			note: result.data.note || undefined,
 		});
 		await ctx.db.patch("cycles", cycle._id, { envelopes });
 
@@ -135,7 +149,8 @@ export const addIncome = mutation({
 	returns: v.null(),
 	handler: async (ctx, { amountCents, extra, forNextCycle: chosen, note }) => {
 		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		const plan = (await getProfile(ctx, userId))?.plan;
 		if (!plan) throw new ConvexError(BAD_INPUT);
 		const forNextCycle =
@@ -156,7 +171,7 @@ export const addIncome = mutation({
 			toSavings: extra?.toSavings,
 			forNextCycle: forNextCycle || undefined,
 			allocation,
-			note: parseInput(noteSchema, note),
+			note: result.data.note || undefined,
 		});
 		if (!forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
 		return null;
@@ -173,7 +188,8 @@ export const updateIncome = mutation({
 	handler: async (ctx, { id, amountCents, note }) => {
 		const { cycle, row } = await requireOwnOpenRow(ctx, id, "income");
 		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		const { envelopes, allocation } = applyIncome(
 			subtractAmounts(cycle.envelopes, row.forNextCycle ? ZERO_AMOUNTS : row.allocation),
 			amountCents,
@@ -184,7 +200,7 @@ export const updateIncome = mutation({
 		await ctx.db.patch("transactions", id, {
 			amountCents,
 			allocation,
-			note: parseInput(noteSchema, note),
+			note: result.data.note || undefined,
 		});
 		if (!row.forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
 
@@ -217,7 +233,8 @@ export const addSaving = mutation({
 	returns: v.null(),
 	handler: async (ctx, { amountCents, goalId, note }) => {
 		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		if (amountCents > cycle.envelopes.savingsCents)
 			throw new ConvexError(savingOverAhorro(cycle.envelopes.savingsCents));
 
@@ -230,7 +247,7 @@ export const addSaving = mutation({
 			amountCents,
 			date: today,
 			goalId,
-			note: parseInput(noteSchema, note),
+			note: result.data.note || undefined,
 		});
 		await ctx.db.patch("cycles", cycle._id, {
 			envelopes: patchEnvelope(cycle.envelopes, "savingsCents", -amountCents),
@@ -261,9 +278,10 @@ export const updateSaving = mutation({
 		const { cycle, row } = await requireOwnOpenRow(ctx, id, "saving");
 		if (row.kind !== "saving") throw new ConvexError(NOT_FOUND);
 		const max = cycle.envelopes.savingsCents + row.amountCents;
-		parseMovementCents(amountCents);
+		const result = movement.safeParse({ amountCents, note });
+		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		if (amountCents > max) throw new ConvexError(savingOverAhorro(max));
-		const cleanNote = parseInput(noteSchema, note);
+		const cleanNote = result.data.note || undefined;
 		await moveSaving(ctx, cycle, row, amountCents);
 		await ctx.db.patch("transactions", id, { amountCents, note: cleanNote });
 		return null;
@@ -282,7 +300,7 @@ export const deleteSaving = mutation({
 		return null;
 	},
 });
-export function newestFirst(a: Doc<"transactions">, b: Doc<"transactions">) {
+function newestFirst(a: Doc<"transactions">, b: Doc<"transactions">) {
 	return b.date.localeCompare(a.date) || b._creationTime - a._creationTime;
 }
 
@@ -308,8 +326,8 @@ export const list = query({
 		),
 	}),
 	handler: async (ctx, { today, limit }) => {
-		parseInput(isoDateSchema, today);
-		parseInput(limitSchema, limit);
+		if (!z.iso.date().safeParse(today).success || !limitSchema.safeParse(limit).success)
+			throw new ConvexError(BAD_INPUT);
 		const { cycle } = await requireOpenCycle(ctx, today);
 		const take = limit ?? MAX_LISTED;
 		const own = await ctx.db

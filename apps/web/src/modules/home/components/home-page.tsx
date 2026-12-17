@@ -1,7 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents } from "@quipu/backend/shared/budget";
-import { formatDaysLeft } from "@quipu/backend/shared/dates";
+import { formatCents } from "@quipu/backend/shared/format";
+import { formatDaysLeft } from "#/lib/dates";
 import { useQuery } from "@tanstack/react-query";
 import { ReloadError } from "#/components/reload-error";
 import { useEnsureOpenCycle } from "#/hooks/use-ensure-open-cycle";

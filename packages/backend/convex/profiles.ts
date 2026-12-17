@@ -1,13 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
-import { applyIncome, ZERO_AMOUNTS } from "../shared/budget";
-import { getLimaDate } from "../shared/dates";
-import { nameSchema } from "../shared/name";
-import { isValidPlan, isValidSplit } from "../shared/plan";
+import { getLimaDate } from "../shared/format";
+import { applyIncome, ZERO_AMOUNTS, createFirstCycle } from "./cycles";
 import { components } from "./_generated/api";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
-import { createFirstCycle } from "./model/cycles";
-import { BAD_INPUT, parseInput } from "./model/input";
 import { authComponent } from "./auth";
 import { plan, split } from "./schema";
 
@@ -44,7 +40,7 @@ export const myProfile = query({
 	},
 });
 
-export async function requireProfile(ctx: MutationCtx) {
+async function requireProfile(ctx: MutationCtx) {
 	const user = await requireUser(ctx);
 	const profile = await getProfile(ctx, user._id);
 	// Signing in again does not rerun Better Auth's user creation trigger.
@@ -70,14 +66,26 @@ export const completeOnboarding = mutation({
 	handler: async (ctx, { name, split: splitValue, todayCents, ...planValue }) => {
 		const { user, profileId, plan: currentPlan } = await requireProfile(ctx);
 
-		const cleanName = parseInput(nameSchema, name);
-		parseInput(z.int().check(z.nonnegative()), todayCents);
-		if (!isValidPlan(planValue) || !isValidSplit(splitValue)) throw new ConvexError(BAD_INPUT);
+		const cleanName = z.string().check(z.trim(), z.minLength(1), z.maxLength(40)).safeParse(name);
+		const { needs, wants, savings } = splitValue;
+		const day =
+			planValue.cadence === "weekly"
+				? z.int().check(z.minimum(0), z.maximum(6))
+				: z.union([z.literal("last"), z.int().check(z.minimum(1), z.maximum(31))]);
+		if (
+			!cleanName.success ||
+			!day.safeParse(planValue.cycleStartDay).success ||
+			!z.optional(z.int().check(z.positive())).safeParse(planValue.incomeCents).success ||
+			!z.int().check(z.nonnegative()).safeParse(todayCents).success ||
+			![needs, wants, savings].every((p) => p >= 0 && p <= 100) ||
+			Math.round((needs + wants + savings) * 100) !== 10000
+		)
+			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 
 		if (currentPlan) return null;
 
 		// Same mutation as the plan, so a plan never exists without a name.
-		await saveUserName(ctx, user._id, cleanName);
+		await saveUserName(ctx, user._id, cleanName.data);
 		const today = getLimaDate();
 		await ctx.db.patch("profiles", profileId, { plan: planValue });
 		const cycleId = await createFirstCycle(ctx, user._id, planValue, splitValue, today);

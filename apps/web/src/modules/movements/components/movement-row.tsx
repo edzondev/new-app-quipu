@@ -1,5 +1,6 @@
-import { ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
-import { formatDay, monthName } from "@quipu/backend/shared/dates";
+import { formatCents } from "@quipu/backend/shared/format";
+import { ENVELOPE_LABELS } from "#/lib/budget";
+import { formatDay, monthName } from "#/lib/dates";
 
 import { cn } from "cn";
 import { ENVELOPE_DOT } from "#/lib/envelope-dot";

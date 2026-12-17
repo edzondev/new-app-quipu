@@ -1,7 +1,8 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
-import { formatDayHeading, formatRange } from "@quipu/backend/shared/dates";
+import { formatCents } from "@quipu/backend/shared/format";
+import { ENVELOPE_LABELS } from "#/lib/budget";
+import { formatDayHeading, formatRange } from "#/lib/dates";
 import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "cn";

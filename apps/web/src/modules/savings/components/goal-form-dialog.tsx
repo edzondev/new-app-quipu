@@ -1,7 +1,7 @@
-import { NAME_MAX } from "@quipu/backend/shared/name";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, toCents } from "@quipu/backend/shared/budget";
+import { formatCents } from "@quipu/backend/shared/format";
+import { toCents } from "#/lib/budget";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { cn } from "cn";
@@ -109,7 +109,7 @@ function GoalForm({ goal, onClose }: GoalFormProps) {
 									<Input
 										aria-invalid={message ? true : undefined}
 										placeholder="ej. Viaje a Cusco"
-										maxLength={NAME_MAX}
+										maxLength={40}
 										value={field.state.value}
 										onChange={(event) => field.handleChange(event.target.value)}
 										className={cn(message && "border-warning")}

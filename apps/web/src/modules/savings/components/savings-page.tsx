@@ -3,7 +3,7 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { formatCents } from "@quipu/backend/shared/budget";
+import { formatCents } from "@quipu/backend/shared/format";
 import { useLimaDate } from "#/hooks/use-lima-date";
 import { useEnsureOpenCycle } from "#/hooks/use-ensure-open-cycle";
 import { GoalsSection } from "./goals-section";

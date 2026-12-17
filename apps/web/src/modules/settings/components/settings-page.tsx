@@ -5,7 +5,7 @@ import { DeleteAccountDialog } from "./delete-account-dialog";
 import { SecurityDialog } from "./security-dialog";
 import { SettingsGroup, SettingsRow } from "./settings-row";
 import { useSignOut } from "#/hooks/use-sign-out";
-import { getAuthErrorMessage } from "@quipu/backend/shared/auth-errors";
+import { getAuthErrorMessage } from "#/lib/auth-errors";
 import { Button } from "#/components/ui/button";
 
 function describePasskeys(count: number | undefined) {
