@@ -18,3 +18,5 @@ permissions:
 skills:
   dirs:
     - .claude/skills
+minimumReleaseAgeExclude:
+  - "@expo/ui@58.2.0"
