@@ -1,40 +1,77 @@
-<!-- BEGIN:turborepo-agent-rules -->
+## Stack
 
-# This is NOT the Turborepo you know
+- Kipu es un monorepo pnpm con TypeScript estricto.
+- Móvil en `apps/mobile` con Expo, React Native y Expo Router.
+- EAS para compilaciones y actualizaciones OTA.
+- Uniwind con `className` y tokens de `apps/mobile/src/global.css`.
+- Web en `apps/web` con Vite y React.
+- React Compiler activo.
+- Backend en `packages/backend` con Convex, sin acciones de IA.
+- El intérprete de voz se ejecuta solo en el teléfono.
+- Datos en móvil solo mediante hooks de Convex. TanStack Query solo en web.
+- Better Auth sobre Convex para autenticación.
+- Polar para pagos. Solo su webhook cambia el estado de pago.
+- Zod en los límites de entrada.
+- Pruebas con Vitest en backend y móvil, y `node:test` en web.
+- Cloudflare con la CLI `cf` y `cloudflare.config.ts`, sin Wrangler.
+- CI con GitHub Actions.
 
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+## Reglas no negociables
 
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+- Mantén el backend mínimo. Borra antes de abstraer. Evita la arquitectura hexagonal, onion o modular, los patrones extra y las capas preventivas.
+- Pide autorización antes de crear tablas, campos o carpetas.
+- Organiza por feature, sin carpetas por capas. En `app/` deja solo rutas delgadas que importen la pantalla de su feature.
+- Para importar desde otra feature usa solo su `index`.
+- Sin `any` ni `as`. Usa Zod solo en el borde para entradas de usuario, webhooks y argumentos de Convex.
+- Reserva `try/catch` para el borde. Deja que los errores se propaguen desde las funciones internas.
+- En móvil usa solo `className` de Uniwind con tokens de `src/global.css`. Sin `StyleSheet`, colores hexadecimales ni clases construidas concatenando o interpolando cadenas.
+- Evita `useMemo`, `useCallback` y `memo` manuales salvo que demuestres que React Compiler omite la optimización (bailout).
+- Muestra los errores en línea y en ámbar. Nunca en rojo ni con toasts.
+- Reproduce el diseño al pie de la letra. No inventes lógica, formato, interfaz ni textos legales. Pregunta si falta una definición.
 
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": true` in the root `turbo.json` or `turbo.jsonc` to opt in; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->
+## Antes de tocar código
 
-# Quipu
+Lista los archivos que vas a crear o cambiar y explica el motivo de cada uno.
 
-Finanzas personales en soles (Lima). Tres sobres por ciclo: Necesidades, Gustos, Ahorro. El número del día usa solo Necesidades + Gustos libres, menos compromisos por pagar, entre los días que quedan. Espacios: Personal y Nuestro espacio (exactamente 2 personas). Web: solo bugs y ajustes. Móvil: Expo Android, pantalla por pantalla.
+## Comandos
 
-## Verificación
+Ejecuta desde la raíz, en este orden.
 
-`pnpm verify` — typecheck, oxlint, convenciones (`tools/agent-audit/check-conventions.mjs`), tests backend y móvil. Bundle móvil antes de cerrar pantalla: `pnpm --filter mobile exec expo export --platform android`.
+```sh
+pnpm run lint
+pnpm --filter web run generate-routes
+pnpm run typecheck
+pnpm test
+pnpm run build
+```
 
-## Diseño
+## Terminado
 
-1. Móvil: `docs/diseno/diseno-android.html` (manda). Pantalla a pantalla: `node .claude/skills/quipu-pantalla/leer-w.mjs <id>`.
-2. Web: `docs/diseno/inventario-pantallas-web.md`.
+Lint, tipos, pruebas y build deben estar en verde. Si falla algún comando, no abras un PR. Revisa tu propio diff en el mismo PR antes de entregarlo.
 
-Si no está definido, pregunta. `docs/` es local (no en clon limpio); en worktree: `$(git rev-parse --path-format=absolute --git-common-dir)/../docs`.
+## Ramas
 
-## Flujo
+Usa `feature/*` para funcionalidades y `bugfix/*` para correcciones. Mantén un solo PR por tarea.
 
-- Unidad de trabajo: `.claude/skills/start-flow/SKILL.md`
-- Estado del proyecto: `.claude/skills/quipu-estado/SKILL.md` → `docs/estado.md`
-- Pantalla / Convex / revisión / PR: skills `quipu-*` en `.claude/skills/`
-- Convenciones por carpeta: `.claude/rules/`
+## Skills
 
-## Judgment (no automatizable)
+- `kipu-codigo-simple` al escribir, simplificar o revisar código de Kipu.
+- `vercel-react-native-skills` al implementar componentes, listas o interacciones en React Native.
+- `expo-project-structure` al decidir dónde ubicar archivos nuevos en Expo, respetando la estructura por feature.
+- `expo-router` al definir rutas, layouts y navegación móvil.
+- `uniwind` al aplicar estilos y tokens móviles con `className`.
+- `convex` al trabajar con consultas, mutaciones, esquemas o el webhook en Convex.
+- `convex-authz` al revisar identidad, permisos y acceso a datos de cada usuario.
 
-- Sin dependencias nuevas sin permiso de Edzon. Skills de Expo/Uniwind no son permiso.
-- Solo lo pedido; sin estados para casos imposibles hoy.
-- Un PR por unidad; merge solo con permiso de Edzon.
-- Git: agrega por nombre (`git add <archivo>`); nunca `git add -A`, `restore`, `stash`, `clean`. No subas `docs/` ni HTML de diseño.
-- Móvil visual: Edzon prueba en dispositivo; dile qué recorrer.
+## Fuentes de verdad
+
+- Diseño en `docs/disenio.html`. Mira únicamente la pantalla solicitada y reproduce su diseño visual con fidelidad. No leas el HTML completo ni crees scripts para leerlo. No deduzcas del diseño reglas de negocio, contratos de datos ni alcance.
+- Aún no existe un documento de corte de producto. Sigue el alcance explícito de la tarea y pregunta si falta una decisión de producto.
+
+## El agente nunca
+
+- Instala dependencias sin pedir permiso.
+- Crea capas o carpetas `shared`.
+- Toca secretos o archivos `.env`.
+- Hace push a `main` o `develop`.
+- Hace merge.
