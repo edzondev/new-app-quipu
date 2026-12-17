@@ -6,8 +6,8 @@
 - Uniwind con `className` y tokens de `apps/mobile/src/global.css`.
 - Web en `apps/web` con Vite y React.
 - React Compiler activo.
-- Backend en `packages/backend` con Convex, sin acciones de IA.
-- El intérprete de voz se ejecuta solo en el teléfono.
+- Backend en `packages/backend` con Convex.
+- IA: planificada para una fase posterior (interpretar lo que dice el usuario y extraer varios movimientos desde Convex). En v1 el intérprete de voz corre en el teléfono. No agregues IA en el servidor hasta que una tarea lo pida.
 - Datos en móvil solo mediante hooks de Convex. TanStack Query solo en web.
 - Better Auth sobre Convex para autenticación.
 - Polar para pagos. Solo su webhook cambia el estado de pago.
