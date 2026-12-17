@@ -1,9 +1,9 @@
 ---
-name: kipu-codigo-simple
-description: Usa esta skill para escribir, simplificar o revisar código de Kipu en móvil, web y Convex. Aplica KISS y verifica que cada abstracción tenga un motivo concreto.
+name: quipu-codigo-simple
+description: Usa esta skill para escribir, simplificar o revisar código de Quipu en móvil, web y Convex. Aplica KISS y verifica que cada abstracción tenga un motivo concreto.
 ---
 
-# Código simple en Kipu
+# Código simple en Quipu
 
 - Aplica KISS. Empieza con lo más simple que funcione. Elimina lo innecesario y evita diseñar para casos futuros.
 - Aplica DRY solo en la tercera repetición si las tres cambian por la misma razón. Conserva duplicados que cambien por motivos distintos.

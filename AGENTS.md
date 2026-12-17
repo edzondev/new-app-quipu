@@ -1,6 +1,6 @@
 ## Stack
 
-- Kipu es un monorepo pnpm con TypeScript estricto.
+- Quipu es un monorepo pnpm con TypeScript estricto.
 - Móvil en `apps/mobile` con Expo, React Native y Expo Router.
 - EAS para compilaciones y actualizaciones OTA.
 - Uniwind con `className` y tokens de `apps/mobile/src/global.css`.
@@ -55,7 +55,7 @@ Usa `feature/*` para funcionalidades y `bugfix/*` para correcciones. Mantén un 
 
 ## Skills
 
-- `kipu-codigo-simple` al escribir, simplificar o revisar código de Kipu.
+- `quipu-codigo-simple` al escribir, simplificar o revisar código de Quipu.
 - `vercel-react-native-skills` al implementar componentes, listas o interacciones en React Native.
 - `expo-project-structure` al decidir dónde ubicar archivos nuevos en Expo, respetando la estructura por feature.
 - `expo-router` al definir rutas, layouts y navegación móvil.
