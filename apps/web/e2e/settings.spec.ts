@@ -1,28 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { open } from "./support/open";
 import { addVirtualAuthenticator, copyPasskeys } from "./support/passkey";
-import { registerExpense } from "./support/register";
 import { signUp } from "./support/sign-up";
 
 async function openAvatarMenu(page: Page) {
 	await page.getByRole("button", { name: "Cuenta" }).click();
-}
-
-/** "Puedes gastar hoy" as Inicio paints it, whole and cents in separate spans. */
-async function readDailyNumber(page: Page) {
-	const text = await page
-		.locator("section")
-		.filter({ hasText: "Puedes gastar hoy" })
-		.locator("p.font-mono")
-		.innerText();
-	return text.replace(/\s/g, "");
-}
-
-async function setSplit(page: Page, [needs, wants, savings]: [string, string, string]) {
-	const dialog = page.getByRole("dialog");
-	await dialog.getByLabel("Porcentaje de Necesidades").fill(needs);
-	await dialog.getByLabel("Porcentaje de Gustos").fill(wants);
-	await dialog.getByLabel("Porcentaje de Ahorro").fill(savings);
 }
 
 test("el menú del avatar tiene Ajustes, Tema y Cerrar sesión, y lleva a Ajustes", async ({
@@ -40,36 +22,6 @@ test("el menú del avatar tiene Ajustes, Tema y Cerrar sesión, y lleva a Ajuste
 	await page.getByRole("menuitem", { name: "Ajustes" }).click();
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByRole("heading", { name: "Ajustes", level: 1 })).toBeVisible();
-});
-
-test("Ajustes tiene Ciclo, Reparto, Llaves y sesiones y Legal, y nada de lo que aún no existe", async ({
-	page,
-}) => {
-	await open(page, "/settings");
-
-	for (const title of ["Ciclo", "Reparto", "Llaves y sesiones", "Legal"]) {
-		await expect(page.getByText(title, { exact: true })).toBeVisible();
-	}
-	await expect(page.getByText("Necesidades 50% · Gustos 30% · Ahorro 20%")).toBeVisible();
-	for (const missing of ["Apariencia", "Cerrar sesión", "Suscripción"]) {
-		await expect(page.getByText(missing)).toHaveCount(0);
-	}
-});
-
-test("Legal abre la política y los términos en otra pestaña", async ({ page }) => {
-	await open(page, "/settings");
-
-	const privacy = page.getByRole("listitem").filter({ hasText: "Política de privacidad" });
-	const terms = page.getByRole("listitem").filter({ hasText: "Términos y condiciones" });
-	for (const [row, href] of [
-		[privacy, "https://quipu-finance.app/privacidad"],
-		[terms, "https://quipu-finance.app/terminos"],
-	] as const) {
-		const link = row.getByRole("link", { name: "Abrir ↗" });
-		await expect(link).toHaveAttribute("href", href);
-		await expect(link).toHaveAttribute("target", "_blank");
-		await expect(link).toHaveAttribute("rel", /noopener/);
-	}
 });
 
 test("«Oscuro» se guarda y sigue ahí al recargar, aunque no cargue ningún script de la app", async ({
@@ -134,89 +86,6 @@ test.describe("con «reducir movimiento»", () => {
 		await expect(page.locator("html")).toHaveClass(/dark/);
 		await expect(page.locator("html")).not.toHaveAttribute("data-vt", /.+/);
 	});
-});
-
-test("cambiar el ciclo lo deja pendiente, sin tocar el ciclo actual ni el número de hoy", async ({
-	page,
-}) => {
-	await open(page, "/home");
-	const rangeBefore = await page.getByText(/^Ciclo .* → /).innerText();
-	const dailyBefore = await readDailyNumber(page);
-
-	await open(page, "/settings");
-	await page.getByRole("listitem").filter({ hasText: "Ciclo" }).getByRole("button").click();
-	const dialog = page.getByRole("dialog");
-	await dialog.getByRole("button", { name: "Cada semana" }).click();
-	await dialog.getByLabel("Empieza el").selectOption({ label: "Lunes" });
-	await dialog.getByRole("button", { name: "Guardar" }).click();
-	await expect(dialog).toBeHidden();
-
-	const row = page.getByRole("listitem").filter({ hasText: "Ciclo" });
-	await expect(row).toContainText("Ahora: Cada mes · empieza el día");
-	await expect(row).toContainText("Tu ciclo actual cierra el");
-	await expect(row).toContainText(/Desde el \d+ \w+: Cada semana · empieza el lunes\./);
-
-	await open(page, "/home");
-	await expect(page.getByText(/^Ciclo .* → /)).toHaveText(rangeBefore);
-	expect(await readDailyNumber(page)).toBe(dailyBefore);
-
-	// Going back to the current plan clears the pending change.
-	await open(page, "/settings");
-	await row.getByRole("button").click();
-	await dialog.getByRole("button", { name: "Cada mes" }).click();
-	await dialog.getByLabel("Empieza el").selectOption({ label: "Día 1" });
-	await dialog.getByRole("button", { name: "Guardar" }).click();
-	await expect(dialog).toBeHidden();
-	await expect(row).toContainText("los cambios aplican desde el próximo ciclo");
-	await expect(row).not.toContainText("Desde el");
-});
-
-test("el reparto se edita desde Ajustes y desde Inicio, y la previa es el número que queda en Inicio", async ({
-	page,
-}) => {
-	await open(page, "/home");
-	await registerExpense(page, { amount: "10", note: "Prueba de reparto" });
-
-	await open(page, "/settings");
-	await page.getByRole("listitem").filter({ hasText: "Reparto" }).getByRole("button").click();
-	const dialog = page.getByRole("dialog");
-
-	await setSplit(page, ["90", "30", "20"]);
-	await expect(dialog.getByText("Los tres sobres tienen que sumar 100%.")).toBeVisible();
-	await expect(dialog.getByRole("button", { name: "Guardar" })).toBeDisabled();
-
-	await setSplit(page, ["40", "40", "20"]);
-	const preview = dialog.getByText(/Con este reparto, hoy puedes gastar/);
-	await expect(preview).toBeVisible();
-	const promised = (await preview.innerText()).match(/S\/\s*([\d,]+\.\d{2})/)?.[1];
-	await dialog.getByRole("button", { name: "Guardar" }).click();
-	await expect(dialog).toBeHidden();
-	await expect(page.getByText("Necesidades 40% · Gustos 40% · Ahorro 20%")).toBeVisible();
-
-	await open(page, "/home");
-	expect(await readDailyNumber(page)).toBe(`S/${promised}`);
-
-	// The same editor opens from "Tus sobres" and starts from what was saved.
-	await page.getByRole("button", { name: "Editar reparto" }).click();
-	await expect(dialog.getByLabel("Porcentaje de Necesidades")).toHaveValue("40");
-	await setSplit(page, ["50", "30", "20"]);
-	await dialog.getByRole("button", { name: "Guardar" }).click();
-	await expect(dialog).toBeHidden();
-});
-
-test("el editor de reparto limpia lo que se escribe o se pega", async ({ page }) => {
-	await open(page, "/settings");
-	await page.getByRole("listitem").filter({ hasText: "Reparto" }).getByRole("button").click();
-	const needs = page.getByRole("dialog").getByLabel("Porcentaje de Necesidades");
-
-	await needs.fill("");
-	await expect(needs).toHaveValue("0");
-	// A number field drops what is not a number, so a paste of "a b,c" cannot reach the split.
-	await needs.focus();
-	await page.keyboard.insertText("a b,c");
-	await expect(needs).toHaveValue("0");
-	await page.keyboard.insertText("5");
-	expect(Number(await needs.inputValue())).toBe(5);
 });
 
 test.describe("sesiones y llaves, con un usuario nuevo", () => {
@@ -320,7 +189,7 @@ test.describe("sesiones y llaves, con un usuario nuevo", () => {
 		await copyPasskeys(first, await addVirtualAuthenticator(otherContext, other));
 		await open(other, "/sign-in");
 		await other.getByRole("button", { name: "Entrar con huella o rostro" }).click();
-		await expect(other).not.toHaveURL(/\/sign-in$/);
+		await expect(other).not.toHaveURL((url) => url.pathname === "/sign-in");
 		// Right after a passkey sign-in the app lands on /onboarding; Inicio loads on a second request.
 		await open(other, "/home");
 		await expect(other.getByRole("heading", { name: "Hola, Carla" })).toBeVisible();
@@ -342,7 +211,7 @@ test.describe("sesiones y llaves, con un usuario nuevo", () => {
 		await expect(dialog.getByText("Este navegador")).toBeVisible();
 
 		await open(other, "/home");
-		await expect(other).toHaveURL(/\/sign-in$/);
+		await expect(other).toHaveURL((url) => url.pathname === "/sign-in");
 		await otherContext.close();
 	});
 
@@ -362,9 +231,9 @@ test.describe("sesiones y llaves, con un usuario nuevo", () => {
 		await expect(confirm.getByText("También saldrás de este dispositivo.")).toBeVisible();
 		await confirm.getByRole("button", { name: "Cerrar todas" }).click();
 
-		await expect(page).toHaveURL(/\/sign-in$/);
+		await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
 		await open(page, "/home");
-		await expect(page).toHaveURL(/\/sign-in$/);
+		await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
 	});
 
 	test("«Cerrar sesión» del avatar lleva a /sign-in", async ({ page }) => {
@@ -372,7 +241,7 @@ test.describe("sesiones y llaves, con un usuario nuevo", () => {
 		await openAvatarMenu(page);
 		await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
 
-		await expect(page).toHaveURL(/\/sign-in$/);
+		await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
 	});
 
 	test("una sesión antigua ofrece «Volver a iniciar sesión»", async ({ page }) => {
@@ -396,6 +265,29 @@ test.describe("sesiones y llaves, con un usuario nuevo", () => {
 			page.getByText("Por seguridad, vuelve a iniciar sesión para ver tus sesiones"),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Volver a iniciar sesión" }).click();
-		await expect(page).toHaveURL(/\/sign-in$/);
+		await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
 	});
+});
+
+test("Ajustes conserva seguridad, privacidad y confirmación para eliminar", async ({ page }) => {
+	await open(page, "/settings");
+	await expect(page.getByText("Llaves y sesiones", { exact: true })).toBeVisible();
+	await expect(page.locator('a[href="https://quipu-finance.app/privacidad"]')).toBeVisible();
+	await page.getByRole("button", { name: "Eliminar cuenta" }).click();
+	await page.getByRole("button", { name: "Cancelar" }).click();
+});
+
+test.describe("eliminación inmediata", () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+	for (const path of ["/settings", "/eliminar-cuenta"]) {
+		test("borra una cuenta nueva desde " + path, async ({ page }) => {
+			await signUp(page, "Julia");
+			await open(page, path);
+			if (path === "/settings") await page.getByRole("button", { name: "Eliminar cuenta" }).click();
+			await page.getByRole("dialog").getByRole("button", { name: "Eliminar cuenta" }).click();
+			await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
+			await open(page, "/home");
+			await expect(page).toHaveURL((url) => url.pathname === "/sign-in");
+		});
+	}
 });

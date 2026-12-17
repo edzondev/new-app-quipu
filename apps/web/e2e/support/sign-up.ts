@@ -22,10 +22,9 @@ export async function signUp(page: Page, name: string) {
 	await page.getByRole("button", { name: "Ahora no" }).click();
 
 	await page.getByLabel("Tu nombre").fill(name);
+	await page.getByLabel("Cuánto ganas").fill("500");
 	await page.getByRole("button", { name: "Continuar" }).click();
 	await page.getByLabel("Cuánto tienes hoy").fill("500");
-	await page.getByLabel("Cuánto ganas por ciclo").fill("500");
-	await page.getByRole("button", { name: "Continuar" }).click();
 	await page.getByRole("button", { name: "Empezar" }).click();
 
 	await expect(page.getByRole("heading", { name: `Hola, ${name}` })).toBeVisible();

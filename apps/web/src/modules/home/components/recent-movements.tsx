@@ -1,4 +1,4 @@
-import { formatRecentDay } from "@quipu/backend/shared/dates";
+import { formatRecentDay } from "#/lib/dates";
 import { MovementRow } from "#/modules/movements/components/movement-row";
 import type { Movement } from "#/modules/register/movement-draft";
 import { SectionHeading } from "./section-heading";

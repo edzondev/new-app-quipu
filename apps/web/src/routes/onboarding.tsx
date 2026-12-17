@@ -1,27 +1,27 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { toCents } from "@quipu/backend/shared/budget";
-import { getLimaDate } from "@quipu/backend/shared/dates";
-import { safeRedirect } from "@quipu/backend/shared/household";
-import {
-	cycleStepSchema,
-	nameStepSchema,
-	splitStepSchema,
-	todayStepSchema,
-} from "@quipu/backend/shared/onboarding-schemas";
-import { isFrequency, resolveCycle } from "@quipu/backend/shared/start-day";
-import { revalidateLogic } from "@tanstack/react-form";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { cn } from "cn";
-import { ConvexError } from "convex/values";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { Button } from "#/components/ui/button";
+import { readError } from "#/lib/read-error";
+import { parseCents } from "#/lib/budget";
+import { safeRedirect } from "#/lib/safe-redirect";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { QuipuHeader } from "#/components/quipu-header";
-import { useAppForm } from "#/hooks/use-app-form";
-import { CycleStep } from "#/modules/onboarding/components/cycle-step";
-import { NameStep } from "#/modules/onboarding/components/name-step";
-import { SplitStep } from "#/modules/onboarding/components/split-step";
-import { TodayStep } from "#/modules/onboarding/components/today-step";
-import { emptyValues } from "#/modules/onboarding/default-values";
+import { Input } from "#/components/ui/input";
+
+import * as z from "zod/mini";
+
+const NAME_MAX = 40;
+
+/** The name asked in onboarding. The web form and the server check the same rule. */
+const nameSchema = z
+	.string()
+	.check(
+		z.trim(),
+		z.minLength(1, "Escribe tu nombre."),
+		z.maxLength(NAME_MAX, `Máximo ${NAME_MAX} caracteres.`),
+	);
 
 export const Route = createFileRoute("/onboarding")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
@@ -34,156 +34,97 @@ export const Route = createFileRoute("/onboarding")({
 		// An account made before the name moved here already has one.
 		return { profileName: profile?.name ?? "" };
 	},
-	head: () => ({
-		meta: [
-			{ title: "Quipu — Primeros pasos" },
-			{
-				name: "description",
-				content: "Tu ingreso y tus sobres, en tres pasos.",
-			},
-		],
-	}),
 	component: OnboardingPage,
 });
 
-const STEPS = ["name", "cycle", "today", "split"] as const;
-type Step = (typeof STEPS)[number];
-
-const validationLogic = revalidateLogic();
-
 function OnboardingPage() {
-	const { redirect = "/home" } = Route.useSearch();
 	const { profileName } = Route.useRouteContext();
+	const { redirect: to } = Route.useSearch();
 	const navigate = useNavigate();
-	const completeOnboarding = useConvexMutation(api.profiles.completeOnboarding);
-	const [step, setStep] = useState<Step>("name");
-	const [saveError, setSaveError] = useState<string | null>(null);
-	const [today] = useState(() => getLimaDate());
-	const stepNumber = STEPS.indexOf(step) + 1;
-
-	const form = useAppForm({
-		defaultValues: { ...emptyValues, nameStep: { name: profileName } },
-		onSubmit: async ({ value: { nameStep, cycleStep, todayStep, splitStep } }) => {
-			// The cycle group does not let an unpicked frequency through; this narrows the type.
-			if (!isFrequency(cycleStep.frequency)) return;
-			setSaveError(null);
-			try {
-				await completeOnboarding({
-					name: nameStep.name,
-					...resolveCycle(cycleStep.frequency, cycleStep.startDay),
-					// Left empty, the usual income is omitted from the plan instead of saved as 0.
-					incomeCents: toCents(cycleStep.cycleIncome) || undefined,
-					todayCents: toCents(todayStep.todayAmount),
-					split: splitStep.split,
-				});
-				await navigate({ to: redirect, replace: true });
-			} catch (error) {
-				setSaveError(
-					error instanceof ConvexError
-						? String(error.data)
-						: "No pudimos guardar. Inténtalo otra vez.",
-				);
-			}
+	const [name, setName] = useState(profileName);
+	const [income, setIncome] = useState("");
+	const [today, setToday] = useState("");
+	const [first, setFirst] = useState(true);
+	const [error, setError] = useState("");
+	const complete = useConvexMutation(api.profiles.completeOnboarding);
+	const save = useMutation({
+		mutationFn: async (todayCents: number) => {
+			const incomeCents = parseCents(income);
+			await complete({
+				name,
+				cadence: "monthly",
+				cycleStartDay: 1,
+				...(incomeCents ? { incomeCents } : {}),
+				todayCents,
+				split: { needs: 50, wants: 30, savings: 20 },
+			});
+			await navigate({ to: to ?? "/home", replace: true });
 		},
 	});
-
+	const title = first ? "¿Cuánto ganas?" : "¿Cuánto tienes hoy?";
 	return (
-		<div className="min-h-svh bg-background text-foreground">
+		<>
 			<QuipuHeader />
-
-			<main className="mx-auto w-full max-w-170 px-7 pb-16 pt-6 sm:pt-12">
-				<div className="flex items-center gap-4">
-					<div
-						role="progressbar"
-						aria-label="Primeros pasos"
-						aria-valuemin={1}
-						aria-valuemax={STEPS.length}
-						aria-valuenow={stepNumber}
-						className="flex flex-1 gap-1.5"
-					>
-						{STEPS.map((s, i) => (
-							<span
-								key={s}
-								className={cn(
-									"h-1 flex-1 rounded-full",
-									i < stepNumber ? "bg-foreground" : "bg-muted",
-								)}
-							/>
-						))}
-					</div>
-					<span className="text-xs tabular-nums text-muted-foreground">
-						{stepNumber} de {STEPS.length}
-					</span>
-				</div>
-
-				{step === "name" && (
-					<form.FormGroup
-						name="nameStep"
-						validationLogic={validationLogic}
-						validators={{ onDynamic: nameStepSchema }}
-						onGroupSubmit={() => {
-							form.setFieldValue("nameStep.name", (name) => name.trim());
-							setStep("cycle");
+			<form
+				className="mx-auto grid max-w-md gap-5 px-6 py-12"
+				onSubmit={(event) => {
+					event.preventDefault();
+					setError("");
+					const result = nameSchema.safeParse(name);
+					if (!result.success) {
+						setError(result.error.issues[0]?.message ?? "Escribe tu nombre.");
+						return;
+					}
+					const amount = parseCents(first ? income : today);
+					if (amount === null) {
+						setError("Revisa el monto.");
+						return;
+					}
+					if (first) setFirst(false);
+					else save.mutate(amount);
+				}}
+			>
+				<p>{first ? 1 : 2} DE 2</p>
+				{first && (
+					<label>
+						Tu nombre
+						<Input
+							aria-label="Tu nombre"
+							maxLength={NAME_MAX}
+							value={name}
+							onChange={(e) => setName(e.target.value)}
+						/>
+					</label>
+				)}
+				<h1 className="font-heading text-3xl">{title}</h1>
+				<p>{first ? "Por ciclo de cobro." : "Lo que tienes ahora, sumando efectivo y cuentas."}</p>
+				<Input
+					aria-label={title}
+					inputMode="decimal"
+					value={first ? income : today}
+					onChange={(e) => (first ? setIncome : setToday)(e.target.value)}
+				/>
+				{(error || save.isError) && (
+					<p role="alert" className="text-warning-foreground">
+						{error || readError(save.error)}
+					</p>
+				)}
+				<Button type="submit" loading={save.isPending}>
+					{first ? "Continuar" : "Empezar"}
+				</Button>
+				{!first && (
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => {
+							setFirst(true);
+							setError("");
 						}}
 					>
-						{(group) => <NameStep form={form} onSubmit={() => void group.handleSubmit()} />}
-					</form.FormGroup>
+						Volver
+					</Button>
 				)}
-				{step === "cycle" && (
-					<form.FormGroup
-						name="cycleStep"
-						validationLogic={validationLogic}
-						validators={{ onDynamic: cycleStepSchema }}
-						onGroupSubmit={() => setStep("today")}
-					>
-						{(group) => (
-							<CycleStep
-								form={form}
-								today={today}
-								onBack={() => setStep("name")}
-								onSubmit={() => void group.handleSubmit()}
-							/>
-						)}
-					</form.FormGroup>
-				)}
-				{step === "today" && (
-					<form.FormGroup
-						name="todayStep"
-						validationLogic={validationLogic}
-						validators={{ onDynamic: todayStepSchema }}
-						onGroupSubmit={() => setStep("split")}
-					>
-						{(group) => (
-							<TodayStep
-								form={form}
-								onBack={() => setStep("cycle")}
-								onSubmit={() => void group.handleSubmit()}
-							/>
-						)}
-					</form.FormGroup>
-				)}
-				{step === "split" && (
-					// form.handleSubmit doesn't run group validators: the group passes first.
-					<form.FormGroup
-						name="splitStep"
-						validationLogic={validationLogic}
-						validators={{ onDynamic: splitStepSchema }}
-						onGroupSubmit={() => form.handleSubmit()}
-					>
-						{(group) => (
-							<SplitStep
-								form={form}
-								saveError={saveError}
-								onBack={() => {
-									setSaveError(null);
-									setStep("today");
-								}}
-								onSubmit={() => void group.handleSubmit()}
-							/>
-						)}
-					</form.FormGroup>
-				)}
-			</main>
-		</div>
+			</form>
+		</>
 	);
 }

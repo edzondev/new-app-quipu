@@ -1,11 +1,10 @@
-import { safeRedirect } from "@quipu/backend/shared/household";
+import { safeRedirect } from "#/lib/safe-redirect";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient, reloadTo } from "#/lib/auth-client";
 import { EmailStep } from "#/modules/auth/components/email-step";
 import { OtpStep } from "#/modules/auth/components/otp-step";
 import { PasskeyStep } from "#/modules/auth/components/passkey-step";
-import { InviteLine } from "#/modules/household/components/invite-line";
 
 export const Route = createFileRoute("/_auth/sign-in")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
@@ -35,7 +34,6 @@ function SignInPage() {
 	if (step === "passkey") return <PasskeyStep onDone={() => void reloadTo(to)} />;
 	return (
 		<>
-			<InviteLine redirect={to} action="Entra" />
 			<EmailStep
 				redirect={to}
 				defaultEmail={email}

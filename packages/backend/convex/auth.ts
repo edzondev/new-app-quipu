@@ -1,4 +1,3 @@
-import { expo } from "@better-auth/expo";
 import { passkey } from "@better-auth/passkey";
 import { createClient } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
@@ -7,8 +6,6 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins";
 
-import { normalizeEmail } from "../shared/email";
-import { DELETION_CODE_TYPE } from "../shared/deletion";
 import { components, internal } from "./_generated/api";
 import { env } from "./_generated/server";
 import authConfig from "./auth.config";
@@ -19,7 +16,7 @@ import type { DataModel } from "./_generated/dataModel";
 import type { AuthFunctions, GenericCtx } from "@convex-dev/better-auth";
 
 // App env is present at push; the betterAuth component isolate that imports this file does not see it.
-const polarServer = process.env.POLAR_SERVER;
+const polarServer = env.POLAR_SERVER;
 if (polarServer) {
 	if (env.OTP_DELIVERY === "log" && polarServer === "production") {
 		throw new Error("OTP_DELIVERY=log no se puede con POLAR_SERVER=production");
@@ -29,9 +26,8 @@ if (polarServer) {
 	}
 }
 
-export const resend = new Resend(components.resend, { testMode: false });
+const resend = new Resend(components.resend, { testMode: false });
 
-export const siteUrl = env.SITE_URL;
 const authFunctions: AuthFunctions = internal.auth;
 
 export const authComponent = createClient<DataModel, typeof authSchema>(components.betterAuth, {
@@ -60,11 +56,11 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 	// Placeholder only for betterAuth component analyze (no app env there). Deploy still requires SITE_URL.
-	const baseURL = process.env.SITE_URL ?? "http://localhost:3000";
+	const baseURL = env.SITE_URL ?? "http://localhost:3000";
 	const rpID = env.PASSKEY_RP_ID ?? new URL(baseURL).hostname;
 	return {
 		baseURL,
-		trustedOrigins: [baseURL, "quipu://"],
+		trustedOrigins: [baseURL],
 		database: authComponent.adapter(ctx),
 		emailAndPassword: { enabled: false }, // no passwords
 		disabledPaths: [
@@ -78,18 +74,19 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 			// Before Better Auth replaces the previous code with a new one.
 			before: createAuthMiddleware(async (authCtx) => {
 				if (authCtx.path !== "/email-otp/send-verification-otp") return;
-				// HTTP only: auth.api (requestCode, etc.) has no request and may send other types.
+
 				if (authCtx.request && authCtx.body?.type !== "sign-in") {
 					throw new APIError("BAD_REQUEST");
 				}
 				if (!("runMutation" in ctx)) throw new Error("OTP solo se envía desde una acción");
-				const email = normalizeEmail(String(authCtx.body?.email ?? ""));
+				const email = String(authCtx.body?.email ?? "")
+					.trim()
+					.toLowerCase();
 				const { ok } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
 				if (!ok) throw new APIError("TOO_MANY_REQUESTS");
 			}),
 		},
 		plugins: [
-			expo(),
 			convex({ authConfig }),
 			passkey({
 				rpID,
@@ -105,7 +102,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 				expiresIn: OTP_EXPIRES_IN_MINUTES * 60,
 				allowedAttempts: 3,
 				storeOTP: "hashed",
-				sendVerificationOTP: async ({ email, otp, type }) => {
+				sendVerificationOTP: async ({ email, otp }) => {
 					if (env.OTP_DELIVERY === "log") {
 						console.log(`OTP ${email}: ${otp}`);
 						return;
@@ -115,7 +112,6 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 					const { subject, html, text } = otpEmail({
 						otp,
 						email,
-						deletion: type === DELETION_CODE_TYPE,
 					});
 					await resend.sendEmail(ctx, { from: env.RESEND_FROM, to: email, subject, html, text });
 				},

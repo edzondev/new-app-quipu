@@ -1,4 +1,4 @@
-import { formatMonthYear, monthsOfYear, shiftMonth } from "@quipu/backend/shared/dates";
+import { formatMonthYear, monthsOfYear, shiftMonth } from "#/lib/dates";
 import { cn } from "cn";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";

@@ -34,7 +34,9 @@
 						"backgroundColor": "#332014"
 					}
 				}
-			]
+			],
+			"expo-speech-recognition",
+			"./with-fonts.js"
 		],
 		"experiments": {
 			"typedRoutes": true,

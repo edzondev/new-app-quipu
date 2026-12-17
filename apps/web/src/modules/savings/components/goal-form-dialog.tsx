@@ -1,10 +1,11 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents, NAME_MAX_LENGTH, toCents } from "@quipu/backend/shared/budget";
+import { formatCents } from "@quipu/backend/shared/format";
+import { toCents } from "#/lib/budget";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { cn } from "cn";
-import type { FunctionArgs } from "convex/server";
+
 import { useState } from "react";
 import * as z from "zod/mini";
 import {
@@ -31,9 +32,9 @@ import { MonthField } from "#/components/month-field";
 import { useLimaDate } from "#/hooks/use-lima-date";
 import { positiveMoney } from "#/lib/money-schema";
 import { readError } from "#/lib/read-error";
-import { AmountField } from "#/modules/commitments/components/amount-field";
-import { FieldError } from "#/modules/commitments/components/field-error";
-import { needsPlus } from "#/modules/plus/needs-plus";
+import { AmountField } from "#/components/amount-field";
+import { FieldError } from "#/components/field-error";
+
 import type { Goal } from "./goal-card";
 
 const goalSchema = z.object({
@@ -42,17 +43,14 @@ const goalSchema = z.object({
 	month: z.string(),
 });
 
-export type GoalValues = z.infer<typeof goalSchema>;
+type GoalValues = z.infer<typeof goalSchema>;
 
 type GoalFormProps = {
-	space: FunctionArgs<typeof api.goals.add>["space"];
 	goal?: Goal;
-	draft?: GoalValues;
 	onClose: () => void;
-	onNeedsPlus: (draft: GoalValues) => void;
 };
 
-function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
+function GoalForm({ goal, onClose }: GoalFormProps) {
 	const today = useLimaDate();
 	const add = useConvexMutation(api.goals.add);
 	const update = useConvexMutation(api.goals.update);
@@ -62,7 +60,6 @@ function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
 	const save = useMutation({
 		mutationFn: (value: GoalValues) => {
 			const fields = {
-				space,
 				name: value.name,
 				targetCents: toCents(value.amount),
 				...(value.month ? { targetMonth: value.month } : {}),
@@ -70,15 +67,12 @@ function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
 			return goal ? update({ ...fields, id: goal.id }) : add(fields);
 		},
 		onSuccess: onClose,
-		onError: (error, value) => {
-			if (needsPlus(error)) onNeedsPlus(value);
-		},
 	});
 	const erase = useMutation({
-		mutationFn: (id: Goal["id"]) => remove({ space, id }),
+		mutationFn: (id: Goal["id"]) => remove({ id }),
 		onSuccess: onClose,
 	});
-	const defaultValues: GoalValues = draft ?? {
+	const defaultValues: GoalValues = {
 		name: goal?.name ?? "",
 		amount: goal ? formatCents(goal.targetCents) : "",
 		month: goal?.targetMonth ?? "",
@@ -115,7 +109,7 @@ function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
 									<Input
 										aria-invalid={message ? true : undefined}
 										placeholder="ej. Viaje a Cusco"
-										maxLength={NAME_MAX_LENGTH}
+										maxLength={40}
 										value={field.state.value}
 										onChange={(event) => field.handleChange(event.target.value)}
 										className={cn(message && "border-warning")}
@@ -147,9 +141,7 @@ function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
 						)}
 					</form.Field>
 
-					{save.isError && !needsPlus(save.error) ? (
-						<FieldError>{readError(save.error)}</FieldError>
-					) : null}
+					{save.isError ? <FieldError>{readError(save.error)}</FieldError> : null}
 
 					{goal ? (
 						<div>
@@ -179,7 +171,7 @@ function GoalForm({ space, goal, draft, onClose, onNeedsPlus }: GoalFormProps) {
 							<AlertDialogTitle>¿Borrar la meta?</AlertDialogTitle>
 							<AlertDialogDescription>
 								{goal.savedCents > 0
-									? `Lo que ahorraste en «${goal.name}», S/ ${formatCents(goal.savedCents)}, pasa a tu fondo de emergencia. No se pierde nada.`
+									? `Lo que ahorraste en «${goal.name}», S/ ${formatCents(goal.savedCents)}, pasa a tu ahorro libre. No se pierde nada.`
 									: `«${goal.name}» no tiene dinero ahorrado. Solo se borra la meta.`}
 							</AlertDialogDescription>
 						</AlertDialogHeader>

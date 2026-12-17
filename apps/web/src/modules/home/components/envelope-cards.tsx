@@ -1,5 +1,6 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
-import { AMOUNT_KEYS, ENVELOPE_LABELS, formatCents } from "@quipu/backend/shared/budget";
+import { formatCents } from "@quipu/backend/shared/format";
+import { AMOUNT_KEYS, ENVELOPE_LABELS } from "#/lib/budget";
 import { cn } from "cn";
 import type { FunctionReturnType } from "convex/server";
 import { ENVELOPE_DOT } from "#/lib/envelope-dot";
