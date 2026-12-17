@@ -62,10 +62,11 @@ Usa `feature/*` para funcionalidades y `bugfix/*` para correcciones. Mantén un 
 - `uniwind` al aplicar estilos y tokens móviles con `className`.
 - `convex` al trabajar con consultas, mutaciones, esquemas o el webhook en Convex.
 - `convex-authz` al revisar identidad, permisos y acceso a datos de cada usuario.
+- Si una skill contradice este archivo, manda este archivo (estructura por feature, uniwind, sin memo manual).
 
 ## Fuentes de verdad
 
-- Diseño en `docs/disenio.html`. Mira únicamente la pantalla solicitada y reproduce su diseño visual con fidelidad. No leas el HTML completo ni crees scripts para leerlo. No deduzcas del diseño reglas de negocio, contratos de datos ni alcance.
+- El diseño no vive en el repo: Edzon lo mantiene en local dentro de `docs/` (excluido de git). Pídele la pantalla a reproducir. Mira únicamente la pantalla solicitada y reproduce su diseño visual con fidelidad. No leas el HTML completo ni crees scripts para leerlo. No deduzcas del diseño reglas de negocio, contratos de datos ni alcance.
 - Aún no existe un documento de corte de producto. Sigue el alcance explícito de la tarea y pregunta si falta una decisión de producto.
 
 ## El agente nunca
