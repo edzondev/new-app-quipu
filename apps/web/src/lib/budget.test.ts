@@ -15,6 +15,18 @@ describe("toCents", () => {
 		assert.equal(toCents("1,500"), 150_000);
 		assert.equal(toCents("1,234"), 123_400);
 		assert.equal(toCents("1,240.50"), 124_050);
+		assert.equal(toCents("1,234,567"), 123_456_700);
+		assert.equal(toCents("1,500,50"), 150_050);
+	});
+
+	test("a comma anywhere else is rejected, never dropped", () => {
+		for (const raw of ["12,3456", "1234,567", "1,23,456", "1,500,5000", "1,,500", "12,50.5"]) {
+			assert.equal(toCents(raw), 0);
+		}
+	});
+
+	test("an amount too large to be exact in cents is rejected", () => {
+		assert.equal(parseCents("9".repeat(20)), null);
 	});
 
 	test("a dot with one or two decimals is exact in cents", () => {
