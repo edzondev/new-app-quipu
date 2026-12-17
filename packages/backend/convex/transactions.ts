@@ -1,10 +1,8 @@
 import { getProfile } from "./profiles";
-import { formatCents } from "../shared/format";
+import { addDays, formatCents, isEarlyIncomeWindow } from "../shared/format";
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import {
-	addDays,
-	isEarlyIncomeWindow,
 	applyIncome,
 	type EnvelopeAmounts,
 	subtractAmounts,
@@ -32,17 +30,20 @@ const movement = z.object({
 type TxKind = Doc<"transactions">["kind"];
 
 const NOT_FOUND = "No encontramos este dato.";
-const NOT_AUTHOR = "Solo quien lo registró puede cambiarlo.";
 const INCOME_ALREADY_SAVED = "Ya usaste parte de este ingreso en tu ahorro.";
 const savingOverAhorro = (max: number) =>
 	`Solo tienes S/ ${formatCents(max)} para este ahorro. Baja el monto.`;
 async function requireOwnOpenRow(ctx: MutationCtx, id: Id<"transactions">, expected: TxKind) {
 	const open = await requireWritableOpenCycle(ctx);
 	const row = await ctx.db.get("transactions", id);
-	if (!row || row.kind !== expected || row.cycleId !== open.cycle._id) {
+	if (
+		!row ||
+		row.userId !== open.userId ||
+		row.kind !== expected ||
+		row.cycleId !== open.cycle._id
+	) {
 		throw new ConvexError(NOT_FOUND);
 	}
-	if (row.userId !== open.userId) throw new ConvexError(NOT_AUTHOR);
 	return { ...open, row };
 }
 

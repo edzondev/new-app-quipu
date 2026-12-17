@@ -1,33 +1,12 @@
-type Cadence = "weekly" | "monthly" | "biweekly";
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { addDays, daysBetween, fromUtc, toUtc } from "@quipu/backend/shared/format";
+
 const MONTHS = "ene feb mar abr may jun jul ago set oct nov dic".split(" ");
 const MONTH_NAMES =
 	"enero febrero marzo abril mayo junio julio agosto setiembre octubre noviembre diciembre".split(
 		" ",
 	);
 const WEEKDAYS = "dom lun mar mié jue vie sáb".split(" ");
-function toUtc(date: string): number {
-	return Date.parse(`${date}T00:00:00Z`);
-}
 
-function fromUtc(ms: number): string {
-	return new Date(ms).toISOString().slice(0, 10);
-}
-
-export function addDays(date: string, days: number): string {
-	return fromUtc(toUtc(date) + days * DAY_MS);
-}
-
-function daysBetween(from: string, to: string): number {
-	return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-}
-
-const EARLY_INCOME_DAYS: Record<Cadence, number> = { monthly: 3, biweekly: 2, weekly: 1 };
-
-/** The last days of a cycle (3 monthly, 2 biweekly, 1 weekly), today included. */
-export function isEarlyIncomeWindow(cadence: Cadence, today: string, endDate: string): boolean {
-	return daysBetween(today, endDate) < EARLY_INCOME_DAYS[cadence];
-}
 export function monthName(date: string): string {
 	return MONTH_NAMES[Number(date.split("-")[1]) - 1];
 }

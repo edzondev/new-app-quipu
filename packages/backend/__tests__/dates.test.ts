@@ -1,12 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { getLimaDate } from "../shared/format";
-import {
-	dayInMonth,
-	getCycleRange,
-	getFirstCycleRange,
-	getNextCycleRange,
-	isEarlyIncomeWindow,
-} from "../convex/cycles";
+import { getLimaDate, isEarlyIncomeWindow } from "../shared/format";
+import { dayInMonth, getCycleRange, getFirstCycleRange, getNextCycleRange } from "../convex/cycles";
 
 describe("getCycleRange", () => {
 	test("monthly from day 1", () => {

@@ -1,8 +1,8 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { formatCents } from "@quipu/backend/shared/format";
+import { formatCents, isEarlyIncomeWindow } from "@quipu/backend/shared/format";
 import { AMOUNT_KEYS, ENVELOPE_LABELS, NOTE_MAX_LENGTH, toCents } from "#/lib/budget";
-import { isEarlyIncomeWindow, cycleNames, formatDay } from "#/lib/dates";
+import { cycleNames, formatDay } from "#/lib/dates";
 import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";

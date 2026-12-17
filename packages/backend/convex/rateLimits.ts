@@ -40,5 +40,3 @@ export async function limitWrites(ctx: MutationCtx, userId: string) {
 	const result = await limiter.limit(ctx, "writes", { key: userId });
 	if (!result.ok) throw new ConvexError(TOO_FAST);
 }
-
-/** 5 Polar checkout/portal opens per minute per user. Actions call this directly. */

@@ -8,19 +8,17 @@ const BATCH_SIZE = 1000;
 async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 	const userId = user._id;
 	const { adapter, internalAdapter } = await createAuth(ctx).$context;
-	for (const query of [
-		ctx.db.query("transactions").withIndex("by_userId_kind", (q) => q.eq("userId", userId)),
-		ctx.db.query("cycles").withIndex("by_user_start", (q) => q.eq("userId", userId)),
-		ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId)),
-		ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId)),
-	]) {
+	for (const [table, query] of [
+		[
+			"transactions",
+			ctx.db.query("transactions").withIndex("by_userId_kind", (q) => q.eq("userId", userId)),
+		],
+		["cycles", ctx.db.query("cycles").withIndex("by_user_start", (q) => q.eq("userId", userId))],
+		["goals", ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId))],
+		["profiles", ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId))],
+	] as const) {
 		const rows = await query.take(BATCH_SIZE);
-		for (const row of rows) {
-			if ("cycleId" in row) await ctx.db.delete("transactions", row._id);
-			else if ("startDate" in row) await ctx.db.delete("cycles", row._id);
-			else if ("targetCents" in row) await ctx.db.delete("goals", row._id);
-			else await ctx.db.delete("profiles", row._id);
-		}
+		for (const row of rows) await ctx.db.delete(table, row._id);
 		if (rows.length === BATCH_SIZE) {
 			await internalAdapter.deleteUserSessions(userId);
 			await ctx.scheduler.runAfter(0, internal.accountDeletion.continueDeletion, { userId });

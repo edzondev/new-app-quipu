@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import type { plan, split, amounts } from "./schema";
 import { mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
-import { getLimaDate } from "../shared/format";
+import { addDays, daysBetween, fromUtc, getLimaDate, toUtc } from "../shared/format";
 import type { Doc, Id } from "./_generated/dataModel";
 import { getProfile, requireUser } from "./profiles";
 
@@ -53,30 +53,6 @@ export function applyIncome(
 		? { ...ZERO_AMOUNTS, savingsCents: amountCents }
 		: splitIncome(amountCents, split);
 	return { envelopes: addAmounts(envelopes, allocation), allocation };
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-function toUtc(date: string): number {
-	return Date.parse(`${date}T00:00:00Z`);
-}
-
-function fromUtc(ms: number): string {
-	return new Date(ms).toISOString().slice(0, 10);
-}
-
-export function addDays(date: string, days: number): string {
-	return fromUtc(toUtc(date) + days * DAY_MS);
-}
-
-function daysBetween(from: string, to: string): number {
-	return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-}
-
-const EARLY_INCOME_DAYS: Record<Cadence, number> = { monthly: 3, biweekly: 2, weekly: 1 };
-
-/** The last days of a cycle (3 monthly, 2 biweekly, 1 weekly), today included. */
-export function isEarlyIncomeWindow(cadence: Cadence, today: string, endDate: string): boolean {
-	return daysBetween(today, endDate) < EARLY_INCOME_DAYS[cadence];
 }
 
 // month is 0-based and may overflow (-1, 12); Date.UTC rolls the year.
