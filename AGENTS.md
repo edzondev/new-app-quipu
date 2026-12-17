@@ -9,6 +9,7 @@
 - Backend en `packages/backend` con Convex.
 - IA: planificada para una fase posterior (interpretar lo que dice el usuario y extraer varios movimientos desde Convex). En v1 el intérprete de voz corre en el teléfono. No agregues IA en el servidor hasta que una tarea lo pida.
 - Datos en móvil solo mediante hooks de Convex. TanStack Query solo en web.
+- Formularios en móvil con `@tanstack/react-form` mediante `createFormHook` (`apps/mobile/src/lib/form.tsx`): campos reutilizables con su error en ámbar y `useOneAtATime` contra el doble envío.
 - Better Auth sobre Convex para autenticación.
 - Polar para pagos. Solo su webhook cambia el estado de pago.
 - Zod en los límites de entrada.
