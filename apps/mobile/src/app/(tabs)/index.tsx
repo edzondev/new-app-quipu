@@ -11,7 +11,13 @@ export default function HomePlaceholder() {
 			<Text className="text-3xl text-foreground">{profile?.name}</Text>
 			<Pressable
 				className="h-14 items-center justify-center rounded-full border-[1.5px] border-input"
-				onPress={() => authClient.signOut()}
+				onPress={async () => {
+					// The phone forgets the session before the request goes out, so this screen is already gone
+					// when it fails: catching it only avoids an unhandled rejection.
+					try {
+						await authClient.signOut();
+					} catch {}
+				}}
 			>
 				<Text className="text-base font-medium text-foreground">Cerrar sesión</Text>
 			</Pressable>

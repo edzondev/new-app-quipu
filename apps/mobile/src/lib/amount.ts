@@ -1,19 +1,21 @@
+// Whole part: plain digits, or digits with commas only in groups of three ("1,500").
+// Decimal mark: a dot with any digits, or a final comma with 1–2 digits ("12,50", "1,500,50").
+const AMOUNT = /^(\d*|\d{1,3}(?:,\d{3})+)(?:\.(\d*)|,(\d{1,2}))?$/;
+
 /** Splits a typed amount into whole and fraction digits, or null when it is not a plain number. */
 function splitAmount(raw: string): { whole: string; fraction: string } | null {
-	// A trailing comma with 1–2 digits is the decimal mark ("12,50"). Any other comma groups thousands.
-	const text = raw.trim();
-	const decimalComma = !text.includes(".") && /,\d{1,2}$/.test(text);
-	const normalized = decimalComma
-		? text.replace(/,(\d{1,2})$/, ".$1").replace(/,/g, "")
-		: text.replace(/,/g, "");
-	const match = /^(\d*)(?:\.(\d*))?$/.exec(normalized);
-	if (!match || (match[1] === "" && !match[2])) return null;
-	return { whole: match[1] || "0", fraction: match[2] ?? "" };
+	const match = AMOUNT.exec(raw.trim());
+	if (!match) return null;
+	const whole = (match[1] ?? "").replace(/,/g, "");
+	const fraction = match[2] ?? match[3] ?? "";
+	if (whole === "" && fraction === "") return null;
+	return { whole: whole || "0", fraction };
 }
 
-/** A typed amount in whole cents, or null when it is empty, not a number or has more than 2 decimals. */
+/** A typed amount in whole cents, or null when it is empty, not a number, has more than 2 decimals or is too large. */
 export function parseCents(raw: string): number | null {
 	const parts = splitAmount(raw);
 	if (!parts || parts.fraction.length > 2) return null;
-	return Number(parts.whole + parts.fraction.padEnd(2, "0"));
+	const cents = Number(parts.whole + parts.fraction.padEnd(2, "0"));
+	return Number.isSafeInteger(cents) ? cents : null;
 }

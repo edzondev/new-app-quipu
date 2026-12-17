@@ -33,13 +33,15 @@ function RootStack() {
 	if (isLoading || (isAuthenticated && profile === undefined)) {
 		return <View className="flex-1 bg-background" />;
 	}
+	// null with a token: the session was closed elsewhere while the token is still valid. That is no account, not an account without a plan.
+	const hasAccount = isAuthenticated && profile != null;
 	const hasPlan = Boolean(profile?.plan);
 	return (
 		<Stack screenOptions={{ headerShown: false }}>
-			<Stack.Protected guard={!isAuthenticated}>
+			<Stack.Protected guard={!hasAccount}>
 				<Stack.Screen name="sign-in" />
 			</Stack.Protected>
-			<Stack.Protected guard={isAuthenticated && !hasPlan}>
+			<Stack.Protected guard={hasAccount && !hasPlan}>
 				<Stack.Screen name="onboarding" />
 			</Stack.Protected>
 			<Stack.Protected guard={hasPlan}>
