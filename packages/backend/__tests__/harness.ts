@@ -12,11 +12,6 @@ export const DAY = 24 * 60 * 60 * 1000;
 export const START = "2026-10-20T17:00:00.000Z";
 export const TODAY = "2026-10-20";
 
-/** A Polar subscription that runs for a year: some tests move the clock past 30 days. */
-export const YEAR_OF_PLUS = {
-	currentPeriodEnd: new Date(Date.parse(START) + 365 * DAY).toISOString(),
-};
-
 const modules = import.meta.glob("../convex/**/*.ts");
 const componentModules = import.meta.glob("../convex/betterAuth/**/*.ts");
 
@@ -112,39 +107,6 @@ export async function onboardUser(t: Harness, email: string, name: string) {
 	return user;
 }
 
-/** The same person with a year of Polar Plus. */
-export async function startUser(t: Harness, email: string, name: string) {
-	const user = await onboardUser(t, email, name);
-	await subscribe(t, user.userId, YEAR_OF_PLUS);
-	return user;
-}
-
-/** Camila ("Camila Rojas") created the household; Renzo ("Renzo Paz") is signed in, not yet inside. */
-export async function couple() {
-	const t = harness();
-	const ana = await startUser(t, "camila@correo.com", "Camila Rojas");
-	const luis = await startUser(t, "renzo@correo.com", "Renzo Paz");
-	const { code } = await ana.as.mutation(api.household.createHousehold, {});
-	return { t, ana, luis, code };
-}
-
-/** Both inside the household. */
-export async function joinedCouple() {
-	const pair = await couple();
-	expect(await pair.luis.as.mutation(api.household.joinHousehold, { code: pair.code })).toEqual({
-		ok: true,
-	});
-	return pair;
-}
-
-export async function householdSpaceId(t: Harness) {
-	return await t.run(async (ctx) => {
-		const space = (await ctx.db.query("spaces").take(10)).find((row) => row.kind === "household");
-		if (!space) throw new Error("missing household");
-		return space._id;
-	});
-}
-
 const subscriptionBase: Subscription = {
 	id: "sub_test",
 	customerId: "cus_test",
@@ -173,59 +135,6 @@ export async function subscribe(t: Harness, userId: string, over: Partial<Subscr
 			id: `sub_${userId}`,
 			customerId: `cus_${userId}`,
 			...over,
-		},
-	});
-}
-
-/** Takes one person's Plus away: the subscription is canceled (revoked) and its paid period closed. */
-export async function lapse(t: Harness, userId: string) {
-	await subscribe(t, userId, {
-		status: "canceled",
-		currentPeriodEnd: new Date(Date.now() - DAY).toISOString(),
-	});
-}
-
-/** For tests that sign in by hand and only know the email: the same year of Plus as startUser. */
-export async function subscribeByEmail(t: Harness, email: string) {
-	const user = await t.query(components.betterAuth.adapter.findOne, {
-		model: "user",
-		where: [{ field: "email", value: email }],
-	});
-	await subscribe(t, user._id, YEAR_OF_PLUS);
-}
-
-/** A product as the component stores it, for billing.offer. */
-export async function addProduct(
-	t: Harness,
-	id: string,
-	interval: "month" | "year" | null,
-	prices: { currency: string; amount: number; archived?: boolean }[],
-) {
-	await t.mutation(components.polar.lib.createProduct, {
-		product: {
-			id,
-			organizationId: "org_test",
-			name: "Quipu Plus",
-			description: null,
-			isRecurring: interval !== null,
-			isArchived: false,
-			createdAt: START,
-			modifiedAt: null,
-			recurringInterval: interval,
-			medias: [],
-			prices: prices.map((price) => ({
-				id: `${id}_${price.currency}`,
-				productId: id,
-				amountType: "fixed",
-				isArchived: price.archived ?? false,
-				createdAt: START,
-				modifiedAt: null,
-				recurringInterval: interval,
-				type: "recurring",
-				source: "catalog",
-				priceAmount: price.amount,
-				priceCurrency: price.currency,
-			})),
 		},
 	});
 }

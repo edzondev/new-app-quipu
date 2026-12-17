@@ -1,11 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
 	applyIncome,
-	freeAmounts,
 	getDailyBudget,
 	hasTooManyDecimals,
 	parseCents,
-	reallocateFree,
 	splitIncome,
 	subtractAmounts,
 	toCents,
@@ -13,7 +11,6 @@ import {
 } from "../shared/budget";
 
 const SPLIT_50_30_20 = { needs: 50, wants: 30, savings: 20 };
-const SPLIT_40_40_20 = { needs: 40, wants: 40, savings: 20 };
 
 describe("toCents", () => {
 	test("a comma with one or two trailing digits is the decimal mark", () => {
@@ -123,12 +120,12 @@ describe("applyIncome", () => {
 	test("free Wants already there stays; the income only adds its own share", () => {
 		const envelopes = { needsCents: 500, wantsCents: 200, savingsCents: 100 };
 		const spent = { needsCents: 0, wantsCents: 50, savingsCents: 0 };
-		expect(freeAmounts(envelopes, spent, ZERO_AMOUNTS).wantsCents).toBe(150);
+		expect(subtractAmounts(envelopes, spent).wantsCents).toBe(150);
 
 		const result = applyIncome(envelopes, 1000, SPLIT_50_30_20);
 
 		expect(result.allocation).toEqual({ needsCents: 500, wantsCents: 300, savingsCents: 200 });
-		expect(freeAmounts(result.envelopes, spent, ZERO_AMOUNTS)).toEqual({
+		expect(subtractAmounts(result.envelopes, spent)).toEqual({
 			needsCents: 1000,
 			wantsCents: 450,
 			savingsCents: 300,
@@ -142,49 +139,7 @@ describe("applyIncome", () => {
 		expect(envelopes).toEqual({ needsCents: 600, wantsCents: 350, savingsCents: 225 });
 		expect(subtractAmounts(envelopes, allocation)).toEqual(before);
 	});
-
-	test("deleting an income after a split change subtracts its original allocation", () => {
-		const first = applyIncome(ZERO_AMOUNTS, 1001, SPLIT_50_30_20);
-		const second = applyIncome(first.envelopes, 1000, SPLIT_50_30_20);
-		expect(second.envelopes).toEqual({ needsCents: 1001, wantsCents: 600, savingsCents: 400 });
-
-		const afterSplit = reallocateFree(second.envelopes, ZERO_AMOUNTS, ZERO_AMOUNTS, SPLIT_40_40_20);
-		expect(afterSplit).toEqual({ needsCents: 801, wantsCents: 800, savingsCents: 400 });
-
-		const afterDelete = subtractAmounts(afterSplit, first.allocation);
-
-		expect(afterDelete).toEqual({ needsCents: 300, wantsCents: 500, savingsCents: 200 });
-		expect(afterDelete).not.toEqual(subtractAmounts(afterSplit, splitIncome(1001, SPLIT_40_40_20)));
-	});
 });
-
-describe("reallocateFree", () => {
-	test("spent and reserved money keeps its envelope; only the free pool is redistributed", () => {
-		const envelopes = { needsCents: 500, wantsCents: 300, savingsCents: 200 };
-		const spent = { needsCents: 0, wantsCents: 100, savingsCents: 0 };
-		const reserved = { needsCents: 50, wantsCents: 0, savingsCents: 0 };
-
-		const result = reallocateFree(envelopes, spent, reserved, SPLIT_50_30_20);
-
-		expect(result).toEqual({ needsCents: 475, wantsCents: 355, savingsCents: 170 });
-		expect(result.needsCents + result.wantsCents + result.savingsCents).toBe(1000);
-	});
-
-	test("a negative free envelope keeps its deficit and only the positive free money is shared", () => {
-		// Free: needs -50, wants +200, savings +100. Positive pool 300 at 40/40/20 = 120/120/60.
-		const envelopes = { needsCents: 450, wantsCents: 200, savingsCents: 100 };
-		const spent = { needsCents: 500, wantsCents: 0, savingsCents: 0 };
-
-		const result = reallocateFree(envelopes, spent, ZERO_AMOUNTS, SPLIT_40_40_20);
-
-		expect(freeAmounts(result, spent, ZERO_AMOUNTS)).toEqual({
-			needsCents: 70,
-			wantsCents: 120,
-			savingsCents: 60,
-		});
-	});
-});
-
 describe("getDailyBudget", () => {
 	test("floors to the cent", () => {
 		expect(getDailyBudget({ freeCents: 100, spentTodayCents: 0, daysLeft: 3 })).toMatchObject({

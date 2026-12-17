@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { splitIncome } from "../shared/budget";
-import { getFirstCycleRange, getLimaDate } from "../shared/dates";
-import { type Harness, harness, onboardUser, post, sendCode, signIn, START } from "./couple";
+
+import { type Harness, harness, post, sendCode, signIn } from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -29,105 +29,6 @@ const planOnly = {
 	cycleStartDay: good.cycleStartDay,
 	incomeCents: good.incomeCents,
 };
-
-test("anonymous gets null; new profile has no plan; complete sets plan, space and cycle", async () => {
-	const t = harness();
-	expect(await t.query(api.profiles.myProfile, {})).toBeNull();
-	await expect(t.mutation(api.profiles.completeOnboarding, good)).rejects.toThrow(
-		"Unauthenticated",
-	);
-
-	const ana = await signIn(t, "ana@correo.com", "Ana");
-	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
-		name: "Ana",
-		plan: null,
-		nextPlan: null,
-		hasHousehold: false,
-		hasPlus: false,
-		plusHistory: "none",
-		welcomeSeen: false,
-		deletionRunsAt: null,
-	});
-
-	const today = getLimaDate();
-	const expectedCycle = getFirstCycleRange("monthly", "last", today);
-	const allocation = splitIncome(good.todayCents, good.split);
-	await ana.mutation(api.profiles.completeOnboarding, { ...good, name: "Ana" });
-	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
-		name: "Ana",
-		plan: planOnly,
-		nextPlan: null,
-		hasHousehold: false,
-		hasPlus: false,
-		plusHistory: "none",
-		welcomeSeen: false,
-		deletionRunsAt: null,
-	});
-
-	const first = await t.run(async (ctx) => {
-		const spaces = await ctx.db.query("spaces").take(5);
-		const cycles = await ctx.db.query("cycles").take(5);
-		const commitments = await ctx.db.query("commitments").take(5);
-		const incomes = await ctx.db
-			.query("transactions")
-			.withIndex("by_spaceId_kind", (q) => q.eq("spaceId", spaces[0]._id).eq("kind", "income"))
-			.take(5);
-		return { spaces, cycles, commitments, incomes };
-	});
-	expect(first.spaces).toHaveLength(1);
-	expect(first.spaces[0]).toMatchObject({ kind: "personal" });
-	expect(first.cycles).toHaveLength(1);
-	expect(first.cycles[0]).toMatchObject({
-		spaceId: first.spaces[0]._id,
-		startDate: expectedCycle.startDate,
-		endDate: expectedCycle.endDate,
-		split: good.split,
-		envelopes: allocation,
-		carryIn: { needsCents: 0, wantsCents: 0 },
-	});
-	expect(first.cycles[0].closedAt).toBeUndefined();
-	expect(first.incomes).toHaveLength(1);
-	expect(first.incomes[0]).toMatchObject({
-		kind: "income",
-		amountCents: good.todayCents,
-		allocation,
-		date: today,
-	});
-	expect(first.commitments).toHaveLength(0);
-
-	// A second call does not rewrite the plan or create another space or cycle.
-	await ana.mutation(api.profiles.completeOnboarding, {
-		...good,
-		cadence: "weekly",
-		cycleStartDay: 1,
-		split: { needs: 40, wants: 40, savings: 20 },
-	});
-	expect((await ana.query(api.profiles.myProfile, {}))?.plan).toEqual(planOnly);
-	const second = await t.run(async (ctx) => {
-		const spaces = await ctx.db.query("spaces").take(5);
-		const cycles = await ctx.db.query("cycles").take(5);
-		const commitments = await ctx.db.query("commitments").take(5);
-		return {
-			spaces: spaces.length,
-			cycles: cycles.length,
-			commitments: commitments.length,
-			split: cycles[0]?.split,
-		};
-	});
-	expect(second).toEqual({ spaces: 1, cycles: 1, commitments: 0, split: good.split });
-
-	const luis = await signIn(t, "luis@correo.com", "Luis");
-	expect(await luis.query(api.profiles.myProfile, {})).toEqual({
-		name: "Luis",
-		plan: null,
-		nextPlan: null,
-		hasHousehold: false,
-		hasPlus: false,
-		plusHistory: "none",
-		welcomeSeen: false,
-		deletionRunsAt: null,
-	});
-});
 
 test("Oct 20 with payday day 1 → cycle 20–31 with S/ 500 and plan.incomeCents 150000", async () => {
 	const t = harness();
@@ -191,7 +92,7 @@ test("S/ 0 today creates the cycle with no income movement", async () => {
 	expect(snap.txs).toHaveLength(0);
 });
 
-test("without a usual income the plan is saved without the key and Inicio reports null", async () => {
+test("without a usual income the plan is saved without the key", async () => {
 	const t = harness();
 	const ana = await signIn(t, "ana@correo.com", "Ana");
 	vi.useFakeTimers({ now: new Date("2026-10-20T17:00:00.000Z") });
@@ -206,8 +107,6 @@ test("without a usual income the plan is saved without the key and Inicio report
 	const plan = await t.run(async (ctx) => (await ctx.db.query("profiles").take(1))[0].plan);
 	expect(plan).toEqual({ cadence: "monthly", cycleStartDay: 1 });
 	expect(plan).not.toHaveProperty("incomeCents");
-	const home = await ana.query(api.balances.getHome, { space: "personal", today: "2026-10-20" });
-	expect(home.planIncomeCents).toBeNull();
 });
 
 test("payday today starts a full cycle with the income in it", async () => {
@@ -230,7 +129,7 @@ test("payday today starts a full cycle with the income in it", async () => {
 	});
 });
 
-test("a repeated call keeps one space, one cycle and one income, and the first plan", async () => {
+test("a repeated call keeps one cycle and one income, and the first plan", async () => {
 	const t = harness();
 	const ana = await signIn(t, "ana@correo.com", "Ana");
 	await ana.mutation(api.profiles.completeOnboarding, { ...good, name: "Ana" });
@@ -243,12 +142,11 @@ test("a repeated call keeps one space, one cycle and one income, and the first p
 	});
 
 	const snap = await t.run(async (ctx) => ({
-		spaces: await ctx.db.query("spaces").take(5),
 		cycles: await ctx.db.query("cycles").take(5),
 		txs: await ctx.db.query("transactions").take(5),
 		plan: (await ctx.db.query("profiles").take(1))[0].plan,
 	}));
-	expect(snap.spaces).toHaveLength(1);
+
 	expect(snap.cycles).toHaveLength(1);
 	expect(snap.txs).toHaveLength(1);
 	expect(snap.plan).toEqual(planOnly);
@@ -344,31 +242,4 @@ test("a second code within 90 s is refused", async () => {
 		type: "sign-in",
 	});
 	expect(again.status).toBe(429);
-});
-
-test("the welcome is marked once and stays seen", async () => {
-	const t = harness();
-	const user = await onboardUser(t, "camila@correo.com", "Camila Rojas");
-	const welcomeSeenAt = () =>
-		t.run(async (ctx) => {
-			const row = await ctx.db
-				.query("profiles")
-				.withIndex("by_userId", (q) => q.eq("userId", user.userId))
-				.unique();
-			return row?.welcomeSeenAt;
-		});
-	expect((await user.as.query(api.profiles.myProfile, {}))?.welcomeSeen).toBe(false);
-	await user.as.mutation(api.profiles.markWelcomeSeen, {});
-	expect((await user.as.query(api.profiles.myProfile, {}))?.welcomeSeen).toBe(true);
-
-	// A second close on another device keeps the first one.
-	vi.setSystemTime(Date.parse(START) + 24 * 60 * 60 * 1000);
-	await user.as.mutation(api.profiles.markWelcomeSeen, {});
-	expect(await welcomeSeenAt()).toBe(Date.parse(START));
-});
-
-test("without a session there is no welcome to mark", async () => {
-	await expect(harness().mutation(api.profiles.markWelcomeSeen, {})).rejects.toThrow(
-		"Unauthenticated",
-	);
 });

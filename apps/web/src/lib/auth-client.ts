@@ -1,7 +1,7 @@
 import { passkeyClient } from "@better-auth/passkey/client";
 import { convexClient } from "@convex-dev/better-auth/client/plugins";
 import { emailOTPClient } from "better-auth/client/plugins";
-import { safeRedirect } from "@quipu/backend/shared/household";
+import { safeRedirect } from "#/lib/safe-redirect";
 import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({

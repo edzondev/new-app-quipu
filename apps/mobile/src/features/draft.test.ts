@@ -8,7 +8,6 @@ it("prepara la misma revisión desde voz y teclado y guarda las correcciones", (
 	expect(draft).toEqual({ raw: "35.00", concept: "Almuerzo con amigos", envelope: "wants" });
 	expect(expenseArgs({ ...draft, raw: "25,50", concept: " Almuerzo ", envelope: "needs" })).toEqual(
 		{
-			space: "personal",
 			amountCents: 2550,
 			envelope: "needs",
 			note: "Almuerzo",

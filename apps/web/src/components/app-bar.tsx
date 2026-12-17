@@ -1,7 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useRouterState, useSearch } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
 import { useState } from "react";
 import { QuipuMark } from "#/components/quipu-mark";
@@ -26,24 +26,20 @@ import {
 	MenuSeparator,
 	MenuTrigger,
 } from "#/components/ui/menu";
-import { SegmentedControl, SegmentedControlItem } from "#/components/ui/segmented-control";
 import { useSignOut } from "#/hooks/use-sign-out";
-import { useReadOnlyGate } from "#/modules/household/use-read-only-gate";
 import { getAuthErrorMessage } from "@quipu/backend/shared/auth-errors";
 import { setTheme, THEMES, useTheme } from "#/lib/theme";
 import { useRegister } from "#/modules/register/register-dialog";
 
 // The menu items are 44 px tall on touch screens.
 const tapTarget = "pointer-coarse:min-h-11";
-const spaceItem = "h-11 rounded-[22px] px-4 text-sm font-semibold sm:h-11";
 const navLink = "flex h-11 items-center rounded-[22px] px-[18px] text-[15px] font-semibold";
 
 const NAV_LINKS = [
 	{ to: "/home", label: "Inicio" },
 	{ to: "/movements", label: "Movimientos" },
-	{ to: "/progress", label: "Progreso" },
+
 	{ to: "/savings", label: "Ahorros" },
-	{ to: "/commitments", label: "Compromisos" },
 ] as const;
 
 function NavLinks({ onSelect }: { onSelect?: () => void }) {
@@ -61,69 +57,11 @@ function NavLinks({ onSelect }: { onSelect?: () => void }) {
 	));
 }
 
-/**
- * One pill that slides: the indicator follows whichever item has `aria-current`. `exact` matters:
- * without it the Personal link, whose search is empty, is "active" in every space and the pill
- * stays put. `preload="render"` loads the data of the other space as soon as the bar shows, so
- * switching is instant.
- */
-function SpaceSwitch({ onSelect }: { onSelect?: () => void }) {
-	const { space } = useSearch({ from: "/_app" });
-
-	return (
-		<SegmentedControl
-			role="tablist"
-			aria-label="Espacio"
-			className="rounded-3xl p-0.5 [&_[data-slot=segmented-control-indicator]]:rounded-[22px]"
-		>
-			<SegmentedControlItem
-				className={spaceItem}
-				render={
-					<Link
-						to="."
-						role="tab"
-						aria-selected={!space}
-						aria-current={space ? undefined : "page"}
-						search={(prev) => ({ ...prev, space: undefined })}
-						activeOptions={{ exact: true }}
-						preload="render"
-						onClick={onSelect}
-					/>
-				}
-			>
-				Personal
-			</SegmentedControlItem>
-			<SegmentedControlItem
-				className={spaceItem}
-				render={
-					<Link
-						to="."
-						role="tab"
-						aria-selected={space === "household"}
-						aria-current={space === "household" ? "page" : undefined}
-						search={(prev) => ({ ...prev, space: "household" })}
-						activeOptions={{ exact: true }}
-						preload="render"
-						onClick={onSelect}
-					/>
-				}
-			>
-				Nuestro espacio
-			</SegmentedControlItem>
-		</SegmentedControl>
-	);
-}
-
 export function AppBar() {
 	const profile = useQuery(convexQuery(api.profiles.myProfile, {}));
 	const signOut = useSignOut("current");
 	const theme = useTheme();
 	const openRegister = useRegister();
-	const gate = useReadOnlyGate();
-	const { space } = useSearch({ from: "/_app" });
-	// Nuestro espacio without a household, or Personal without a plan, has no sobres to register in.
-	const canRegister =
-		space === "household" ? profile.data?.hasHousehold === true : !!profile.data?.plan;
 	// The menu is open only for the address it was opened on, so back and forward close it
 	// without an effect. Choosing the page you are already on has to close it by hand.
 	const href = useRouterState({ select: (state) => state.location.href });
@@ -162,7 +100,6 @@ export function AppBar() {
 								<DrawerTitle>Menú</DrawerTitle>
 							</DrawerHeader>
 							<DrawerPanel className="flex flex-col gap-4">
-								<SpaceSwitch onSelect={closeMenu} />
 								<nav aria-label="Secciones" className="flex flex-col gap-1">
 									<NavLinks onSelect={closeMenu} />
 								</nav>
@@ -179,15 +116,9 @@ export function AppBar() {
 				</div>
 
 				<div className="flex items-center gap-2.5">
-					<div className="hidden lg:block">
-						<SpaceSwitch />
-					</div>
-
-					{canRegister ? (
-						<Button type="button" onClick={() => openRegister()} className="rounded-full" {...gate}>
-							+ Registrar
-						</Button>
-					) : null}
+					<Button type="button" onClick={() => openRegister()} className="rounded-full">
+						+ Registrar
+					</Button>
 
 					<Menu>
 						<MenuTrigger
@@ -197,10 +128,7 @@ export function AppBar() {
 							{initial}
 						</MenuTrigger>
 						<MenuPopup sideOffset={8} align="end">
-							<MenuLinkItem
-								render={<Link to="/settings" search={{ space: undefined }} />}
-								className={tapTarget}
-							>
+							<MenuLinkItem render={<Link to="/settings" />} className={tapTarget}>
 								Ajustes
 							</MenuLinkItem>
 							<MenuSeparator />

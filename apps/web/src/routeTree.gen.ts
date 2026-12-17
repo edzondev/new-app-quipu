@@ -12,22 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
-import { Route as EliminandoCuentaRouteImport } from './routes/eliminando-cuenta'
 import { Route as EliminarCuentaRouteImport } from './routes/eliminar-cuenta'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as AppCommitmentsRouteImport } from './routes/_app/commitments'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppMovementsRouteImport } from './routes/_app/movements'
-import { Route as AppProgressRouteImport } from './routes/_app/progress'
 import { Route as AppSavingsRouteImport } from './routes/_app/savings'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
-import { Route as AppSpaceRouteImport } from './routes/_app/space'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
-import { Route as UnirmeIndexRouteImport } from './routes/unirme/index'
-import { Route as UnirmeCodeRouteImport } from './routes/unirme/$code'
-import { Route as AppSettingsSubscriptionRouteImport } from './routes/_app/settings_.subscription'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,11 +33,6 @@ const AppRoute = AppRouteImport.update({
 } as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EliminandoCuentaRoute = EliminandoCuentaRouteImport.update({
-  id: '/eliminando-cuenta',
-  path: '/eliminando-cuenta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EliminarCuentaRoute = EliminarCuentaRouteImport.update({
@@ -63,16 +50,6 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppCommitmentsRoute = AppCommitmentsRouteImport.update({
-  id: '/commitments',
-  path: '/commitments',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppHomeRoute = AppHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -81,11 +58,6 @@ const AppHomeRoute = AppHomeRouteImport.update({
 const AppMovementsRoute = AppMovementsRouteImport.update({
   id: '/movements',
   path: '/movements',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppProgressRoute = AppProgressRouteImport.update({
-  id: '/progress',
-  path: '/progress',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSavingsRoute = AppSavingsRouteImport.update({
@@ -98,30 +70,10 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSpaceRoute = AppSpaceRouteImport.update({
-  id: '/space',
-  path: '/space',
-  getParentRoute: () => AppRoute,
-} as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
   getParentRoute: () => AuthRoute,
-} as any)
-const UnirmeIndexRoute = UnirmeIndexRouteImport.update({
-  id: '/unirme/',
-  path: '/unirme/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UnirmeCodeRoute = UnirmeCodeRouteImport.update({
-  id: '/unirme/$code',
-  path: '/unirme/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppSettingsSubscriptionRoute = AppSettingsSubscriptionRouteImport.update({
-  id: '/settings_/subscription',
-  path: '/settings/subscription',
-  getParentRoute: () => AppRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -131,42 +83,26 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/eliminando-cuenta': typeof EliminandoCuentaRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/commitments': typeof AppCommitmentsRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
-  '/progress': typeof AppProgressRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
-  '/space': typeof AppSpaceRoute
   '/sign-in': typeof AuthSignInRoute
-  '/unirme/$code': typeof UnirmeCodeRoute
-  '/unirme/': typeof UnirmeIndexRoute
-  '/settings/subscription': typeof AppSettingsSubscriptionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/eliminando-cuenta': typeof EliminandoCuentaRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/commitments': typeof AppCommitmentsRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
-  '/progress': typeof AppProgressRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
-  '/space': typeof AppSpaceRoute
   '/sign-in': typeof AuthSignInRoute
-  '/unirme/$code': typeof UnirmeCodeRoute
-  '/unirme': typeof UnirmeIndexRoute
-  '/settings/subscription': typeof AppSettingsSubscriptionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -174,86 +110,54 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
-  '/eliminando-cuenta': typeof EliminandoCuentaRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/_app/commitments': typeof AppCommitmentsRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/movements': typeof AppMovementsRoute
-  '/_app/progress': typeof AppProgressRoute
   '/_app/savings': typeof AppSavingsRoute
   '/_app/settings': typeof AppSettingsRoute
-  '/_app/space': typeof AppSpaceRoute
   '/_auth/sign-in': typeof AuthSignInRoute
-  '/unirme/$code': typeof UnirmeCodeRoute
-  '/unirme/': typeof UnirmeIndexRoute
-  '/_app/settings_/subscription': typeof AppSettingsSubscriptionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/eliminando-cuenta'
     | '/eliminar-cuenta'
     | '/onboarding'
     | '/robots.txt'
-    | '/sitemap.xml'
-    | '/commitments'
     | '/home'
     | '/movements'
-    | '/progress'
     | '/savings'
     | '/settings'
-    | '/space'
     | '/sign-in'
-    | '/unirme/$code'
-    | '/unirme/'
-    | '/settings/subscription'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/eliminando-cuenta'
     | '/eliminar-cuenta'
     | '/onboarding'
     | '/robots.txt'
-    | '/sitemap.xml'
-    | '/commitments'
     | '/home'
     | '/movements'
-    | '/progress'
     | '/savings'
     | '/settings'
-    | '/space'
     | '/sign-in'
-    | '/unirme/$code'
-    | '/unirme'
-    | '/settings/subscription'
     | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/_auth'
-    | '/eliminando-cuenta'
     | '/eliminar-cuenta'
     | '/onboarding'
     | '/robots.txt'
-    | '/sitemap.xml'
-    | '/_app/commitments'
     | '/_app/home'
     | '/_app/movements'
-    | '/_app/progress'
     | '/_app/savings'
     | '/_app/settings'
-    | '/_app/space'
     | '/_auth/sign-in'
-    | '/unirme/$code'
-    | '/unirme/'
-    | '/_app/settings_/subscription'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -261,13 +165,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
-  EliminandoCuentaRoute: typeof EliminandoCuentaRoute
   EliminarCuentaRoute: typeof EliminarCuentaRoute
   OnboardingRoute: typeof OnboardingRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  UnirmeCodeRoute: typeof UnirmeCodeRoute
-  UnirmeIndexRoute: typeof UnirmeIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -294,13 +194,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/eliminando-cuenta': {
-      id: '/eliminando-cuenta'
-      path: '/eliminando-cuenta'
-      fullPath: '/eliminando-cuenta'
-      preLoaderRoute: typeof EliminandoCuentaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/eliminar-cuenta': {
       id: '/eliminar-cuenta'
       path: '/eliminar-cuenta'
@@ -322,20 +215,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/commitments': {
-      id: '/_app/commitments'
-      path: '/commitments'
-      fullPath: '/commitments'
-      preLoaderRoute: typeof AppCommitmentsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/home': {
       id: '/_app/home'
       path: '/home'
@@ -348,13 +227,6 @@ declare module '@tanstack/react-router' {
       path: '/movements'
       fullPath: '/movements'
       preLoaderRoute: typeof AppMovementsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/progress': {
-      id: '/_app/progress'
-      path: '/progress'
-      fullPath: '/progress'
-      preLoaderRoute: typeof AppProgressRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/savings': {
@@ -371,40 +243,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/space': {
-      id: '/_app/space'
-      path: '/space'
-      fullPath: '/space'
-      preLoaderRoute: typeof AppSpaceRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_auth/sign-in': {
       id: '/_auth/sign-in'
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof AuthSignInRouteImport
       parentRoute: typeof AuthRoute
-    }
-    '/unirme/': {
-      id: '/unirme/'
-      path: '/unirme'
-      fullPath: '/unirme/'
-      preLoaderRoute: typeof UnirmeIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/unirme/$code': {
-      id: '/unirme/$code'
-      path: '/unirme/$code'
-      fullPath: '/unirme/$code'
-      preLoaderRoute: typeof UnirmeCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/settings_/subscription': {
-      id: '/_app/settings_/subscription'
-      path: '/settings/subscription'
-      fullPath: '/settings/subscription'
-      preLoaderRoute: typeof AppSettingsSubscriptionRouteImport
-      parentRoute: typeof AppRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -417,25 +261,17 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
-  AppCommitmentsRoute: typeof AppCommitmentsRoute
   AppHomeRoute: typeof AppHomeRoute
   AppMovementsRoute: typeof AppMovementsRoute
-  AppProgressRoute: typeof AppProgressRoute
   AppSavingsRoute: typeof AppSavingsRoute
   AppSettingsRoute: typeof AppSettingsRoute
-  AppSpaceRoute: typeof AppSpaceRoute
-  AppSettingsSubscriptionRoute: typeof AppSettingsSubscriptionRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppCommitmentsRoute: AppCommitmentsRoute,
   AppHomeRoute: AppHomeRoute,
   AppMovementsRoute: AppMovementsRoute,
-  AppProgressRoute: AppProgressRoute,
   AppSavingsRoute: AppSavingsRoute,
   AppSettingsRoute: AppSettingsRoute,
-  AppSpaceRoute: AppSpaceRoute,
-  AppSettingsSubscriptionRoute: AppSettingsSubscriptionRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -454,13 +290,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
-  EliminandoCuentaRoute: EliminandoCuentaRoute,
   EliminarCuentaRoute: EliminarCuentaRoute,
   OnboardingRoute: OnboardingRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
-  SitemapDotxmlRoute: SitemapDotxmlRoute,
-  UnirmeCodeRoute: UnirmeCodeRoute,
-  UnirmeIndexRoute: UnirmeIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

@@ -8,10 +8,15 @@ import { components } from "./_generated/api";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { createFirstCycle } from "./model/cycles";
 import { BAD_INPUT, parseInput } from "./model/input";
-import { hasPlus, plusHistory } from "./model/plus";
-import { checkAccess, getHousehold, getPersonalSpace, requireUser } from "./model/spaces";
+import { authComponent } from "./auth";
 import { plan, split } from "./schema";
 
+export function requireUser(ctx: QueryCtx) {
+	return authComponent.getAuthUser(ctx);
+}
+function checkAccess(ctx: QueryCtx) {
+	return authComponent.safeGetAuthUser(ctx);
+}
 export function getProfile(ctx: QueryCtx, userId: string) {
 	return ctx.db
 		.query("profiles")
@@ -26,13 +31,6 @@ export const myProfile = query({
 		v.object({
 			name: v.string(),
 			plan: v.union(plan, v.null()),
-			nextPlan: v.union(plan, v.null()),
-			hasHousehold: v.boolean(),
-			hasPlus: v.boolean(),
-			plusHistory: v.union(v.literal("none"), v.literal("paid")),
-			welcomeSeen: v.boolean(),
-			// When the account will be deleted unless the person cancels; null when no deletion is pending.
-			deletionRunsAt: v.union(v.number(), v.null()),
 		}),
 	),
 	handler: async (ctx) => {
@@ -43,12 +41,6 @@ export const myProfile = query({
 		return {
 			name: user.name,
 			plan: profile.plan ?? null,
-			nextPlan: profile.nextPlan ?? null,
-			hasHousehold: (await getHousehold(ctx, user._id)) !== null,
-			hasPlus: await hasPlus(ctx, user._id),
-			plusHistory: await plusHistory(ctx, user._id),
-			welcomeSeen: profile.welcomeSeenAt !== undefined,
-			deletionRunsAt: profile.deletionRunsAt ?? null,
 		};
 	},
 });
@@ -82,45 +74,24 @@ export const completeOnboarding = mutation({
 		parseInput(z.int().check(z.nonnegative()), todayCents);
 		if (!isValidPlan(planValue) || !isValidSplit(splitValue)) throw new ConvexError(BAD_INPUT);
 
-		// First onboarding wins. Later changes go through Ajustes, so a second call
-		// must not rewrite the plan while leaving the first cycle untouched.
-		if (await getPersonalSpace(ctx, user._id)) return null;
+		if (profile.plan) return null;
 
 		// Same mutation as the plan, so a plan never exists without a name.
 		await saveUserName(ctx, user._id, cleanName);
 		const today = getLimaDate();
 		await ctx.db.patch("profiles", profile._id, { plan: planValue });
-		const spaceId = await ctx.db.insert("spaces", {
-			kind: "personal",
-			ownerId: user._id,
-			fundCents: 0,
-		});
-		const cycleId = await createFirstCycle(ctx, spaceId, planValue, splitValue, today);
+		const cycleId = await createFirstCycle(ctx, user._id, planValue, splitValue, today);
 		if (todayCents > 0) {
 			const { envelopes, allocation } = applyIncome(ZERO_AMOUNTS, todayCents, splitValue);
 			await ctx.db.patch("cycles", cycleId, { envelopes });
 			await ctx.db.insert("transactions", {
 				kind: "income",
-				spaceId,
 				cycleId,
 				userId: user._id,
 				amountCents: todayCents,
 				date: today,
 				allocation,
 			});
-		}
-		return null;
-	},
-});
-
-/** A notice closed on one device stays closed on all of them; the first close is the one kept. */
-export const markWelcomeSeen = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		const { profile } = await requireProfile(ctx);
-		if (profile.welcomeSeenAt === undefined) {
-			await ctx.db.patch("profiles", profile._id, { welcomeSeenAt: Date.now() });
 		}
 		return null;
 	},

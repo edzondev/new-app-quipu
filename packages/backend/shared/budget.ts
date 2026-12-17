@@ -25,13 +25,12 @@ export const ENVELOPE_LABELS: Record<Envelope, string> = {
 };
 
 export const NOTE_MAX_LENGTH = 40;
-export const NAME_MAX_LENGTH = 40;
 
 export const centsSchema = z.int().check(z.positive());
 /** One movement (expense, income, contribution, saving, withdrawal): at most S/ 1 000 000. */
 export const MAX_MOVEMENT_CENTS = 100_000_000;
 export const movementCentsSchema = centsSchema.check(z.maximum(MAX_MOVEMENT_CENTS));
-export const nameSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(NAME_MAX_LENGTH));
+
 /** An absent or blank note is stored as no note. */
 export const noteSchema = z.optional(
 	z.pipe(
@@ -81,16 +80,6 @@ export function formatCents(cents: number): string {
 	return moneyFormat.format(cents / 100);
 }
 
-/** "1,240" for exact soles, "1,240.50" when there are cents. The caller adds "S/". */
-export function wholeSoles(cents: number) {
-	const text = formatCents(cents);
-	return text.endsWith(".00") ? text.slice(0, -3) : text;
-}
-
-export function sumAmounts(amounts: EnvelopeAmounts): number {
-	return amounts.needsCents + amounts.wantsCents + amounts.savingsCents;
-}
-
 // Floor wants and savings; Needs absorbs the leftover so the three always sum to incomeCents.
 export function splitIncome(incomeCents: number, split: Split): EnvelopeAmounts {
 	const share = (percent: number) => Math.floor((incomeCents * percent) / 100);
@@ -128,32 +117,8 @@ export function applyIncome(
 	return { envelopes: addAmounts(envelopes, allocation), allocation };
 }
 
-export function freeAmounts(
-	envelopes: EnvelopeAmounts,
-	spent: EnvelopeAmounts,
-	reserved: EnvelopeAmounts,
-): EnvelopeAmounts {
-	return subtractAmounts(envelopes, addAmounts(spent, reserved));
-}
-
-// Only positive free money is redistributed; a negative free envelope keeps its deficit.
-export function reallocateFree(
-	envelopes: EnvelopeAmounts,
-	spent: EnvelopeAmounts,
-	reserved: EnvelopeAmounts,
-	split: Split,
-): EnvelopeAmounts {
-	const free = freeAmounts(envelopes, spent, reserved);
-	const positive: EnvelopeAmounts = {
-		needsCents: Math.max(0, free.needsCents),
-		wantsCents: Math.max(0, free.wantsCents),
-		savingsCents: Math.max(0, free.savingsCents),
-	};
-	return addAmounts(subtractAmounts(envelopes, positive), splitIncome(sumAmounts(positive), split));
-}
-
 /**
- * Today's number. `freeCents` is Needs + Wants minus pending commitments, after today's spending.
+ * Today's number. `freeCents` is Needs + Wants, after today's spending.
  * The base is what was free when the day began over the days left, so it holds still while you spend.
  * `tomorrowCents` is null on the last day, when there is no tomorrow.
  */

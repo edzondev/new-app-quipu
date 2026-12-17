@@ -18,7 +18,6 @@ export function expenseArgs(draft: Draft) {
 	if (!amount.amountCents) return { error: "Revisa el monto." };
 	if (draft.envelope === "savings") return { error: "Para un gasto elige Necesidades o Gustos." };
 	return {
-		space: "personal",
 		amountCents: amount.amountCents,
 		envelope: draft.envelope,
 		note: draft.concept.trim() || undefined,
