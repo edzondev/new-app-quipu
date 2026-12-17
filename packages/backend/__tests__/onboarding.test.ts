@@ -30,6 +30,23 @@ const planOnly = {
 	incomeCents: good.incomeCents,
 };
 
+test("an existing auth user without a profile can finish onboarding exactly once", async () => {
+	const t = harness();
+	const ana = await signIn(t, "ana@correo.com", "Ana");
+	await t.run(async (ctx) => {
+		const profile = await ctx.db.query("profiles").unique();
+		if (!profile) throw new Error("Expected profile on sign-up");
+		await ctx.db.delete("profiles", profile._id);
+	});
+	expect(await ana.query(api.profiles.myProfile, {})).toEqual({ name: "Ana", plan: null });
+	await ana.mutation(api.profiles.completeOnboarding, good);
+	await ana.mutation(api.profiles.completeOnboarding, good);
+	expect(await ana.query(api.profiles.myProfile, {})).toEqual({ name: "Ana", plan: planOnly });
+	for (const table of ["profiles", "cycles", "transactions"] as const) {
+		expect(await t.run((ctx) => ctx.db.query(table).take(2))).toHaveLength(1);
+	}
+});
+
 test("Oct 20 with payday day 1 → cycle 20–31 with S/ 500 and plan.incomeCents 150000", async () => {
 	const t = harness();
 	const ana = await signIn(t, "ana@correo.com", "Ana");
