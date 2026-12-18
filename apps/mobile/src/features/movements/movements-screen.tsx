@@ -5,6 +5,7 @@ import type { ErrorBoundaryProps } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useRef, useState } from "react";
 import { ScrollView, SectionList, View } from "react-native";
+import { ScrollView as GestureScrollView } from "react-native-gesture-handler";
 import ReanimatedSwipeable, {
 	type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -70,6 +71,9 @@ export function MovementsScreen() {
 			<SectionList
 				sections={today ? groupByDay(shown, today) : []}
 				keyExtractor={(row) => row.id}
+				// The rows' swipe is a gesture-handler pan: with React Native's scroll view it cancels a
+				// scroll that drifts 10 px sideways. This one keeps the scroll once it has started.
+				renderScrollComponent={(props) => <GestureScrollView {...props} />}
 				stickySectionHeadersEnabled={false}
 				contentContainerClassName="px-6 pt-3.5 pb-[130px]"
 				ListHeaderComponent={
