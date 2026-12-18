@@ -225,10 +225,11 @@ export const deleteIncome = mutation({
 		return null;
 	},
 });
+/** Without `goalId` it is free savings: it counts in `goals.list` as `freeCents`. */
 export const addSaving = mutation({
 	args: {
 		amountCents: v.number(),
-		goalId: v.id("goals"),
+		goalId: v.optional(v.id("goals")),
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
@@ -239,8 +240,10 @@ export const addSaving = mutation({
 		if (amountCents > cycle.envelopes.savingsCents)
 			throw new ConvexError(savingOverAhorro(cycle.envelopes.savingsCents));
 
-		const goal = await ctx.db.get("goals", goalId);
-		if (!goal || goal.userId !== userId) throw new ConvexError(NOT_FOUND);
+		if (goalId) {
+			const goal = await ctx.db.get("goals", goalId);
+			if (!goal || goal.userId !== userId) throw new ConvexError(NOT_FOUND);
+		}
 		await ctx.db.insert("transactions", {
 			kind: "saving",
 			cycleId: cycle._id,

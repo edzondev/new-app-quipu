@@ -57,6 +57,7 @@ Usa `feature/*` para funcionalidades y `bugfix/*` para correcciones. Mantén un 
 ## Skills
 
 - `quipu-codigo-simple` al escribir, simplificar o revisar código de Quipu.
+- `quipu-verificar` antes de dar por terminada una tarea y antes de abrir o actualizar un PR.
 - `vercel-react-native-skills` al implementar componentes, listas o interacciones en React Native.
 - `expo-project-structure` al decidir dónde ubicar archivos nuevos en Expo, respetando la estructura por feature.
 - `expo-router` al definir rutas, layouts y navegación móvil.

@@ -5,6 +5,8 @@ import { authClient, sendSignInCode } from "@/lib/auth-client";
 import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
 import { emailSchema, formatCountdown, getAuthErrorMessage, otpSchema } from "./sign-in-rules";
 
+export { SignOutScreen } from "./sign-out-screen";
+
 const RESEND_WAIT_MS = 90_000;
 const CODE_SLOTS = [0, 1, 2, 3, 4, 5];
 
