@@ -33,7 +33,7 @@ const SEGMENT_OFF =
 
 type Option = { label: string; dot?: string; on: boolean; onPress: () => void };
 
-function Segmented({ options }: { options: Option[] }) {
+function Segmented({ options, disabled }: { options: Option[]; disabled?: boolean }) {
 	return (
 		<View className="flex-row gap-1.5 rounded-full bg-muted p-1">
 			{options.map((option) => (
@@ -41,7 +41,8 @@ function Segmented({ options }: { options: Option[] }) {
 					key={option.label}
 					className={option.on ? SEGMENT_ON : SEGMENT_OFF}
 					accessibilityRole="radio"
-					accessibilityState={{ selected: option.on }}
+					accessibilityState={{ selected: option.on, disabled }}
+					disabled={disabled}
 					onPress={option.onPress}
 				>
 					{option.dot ? <View className={option.dot} /> : null}
@@ -60,15 +61,18 @@ export function Choice({
 	movement,
 	onChange,
 	editing = false,
+	disabled,
 }: {
 	movement: Movement;
 	onChange: (movement: Movement) => void;
 	editing?: boolean;
+	disabled?: boolean;
 }) {
 	if (movement.kind === "income") {
 		if (editing) return null;
 		return (
 			<Segmented
+				disabled={disabled}
 				options={[
 					{
 						label: "Para este ciclo",
@@ -88,6 +92,7 @@ export function Choice({
 	const pockets: Envelope[] = editing ? ["needs", "wants"] : ENVELOPES;
 	return (
 		<Segmented
+			disabled={disabled}
 			options={pockets.map((pocket) => ({
 				label: ENVELOPE_LABELS[pocket],
 				dot: ENVELOPE_DOT[pocket],
@@ -98,19 +103,21 @@ export function Choice({
 	);
 }
 
-/** Kind, amount (touch it to correct it), concept and the choice. */
+/** Kind, amount (touch it to correct it), concept and the choice. `disabled` while saving. */
 export function MovementCard({
 	movement,
 	onChange,
 	onAmountPress,
 	size,
 	editing,
+	disabled,
 }: {
 	movement: Movement;
 	onChange: (movement: Movement) => void;
 	onAmountPress: () => void;
 	size: "sheet" | "small";
 	editing?: boolean;
+	disabled?: boolean;
 }) {
 	return (
 		<View>
@@ -118,12 +125,14 @@ export function MovementCard({
 			<Pressable
 				className="mt-1.5 mb-0.5 self-start"
 				accessibilityRole="button"
+				accessibilityState={{ disabled }}
+				disabled={disabled}
 				onPress={onAmountPress}
 			>
 				<AmountText cents={movement.amountCents} size={size} />
 			</Pressable>
 			<Text className="mt-1 mb-4.5 font-sans text-base text-foreground">{movement.note}</Text>
-			<Choice movement={movement} onChange={onChange} editing={editing} />
+			<Choice movement={movement} onChange={onChange} editing={editing} disabled={disabled} />
 		</View>
 	);
 }
@@ -205,7 +214,7 @@ function rowDetail(movement: Movement) {
 	return { dot: ENVELOPE_DOT[movement.pocket], label: ENVELOPE_LABELS[movement.pocket] };
 }
 
-function DraftRow({ movement, onPress }: { movement: Movement; onPress: () => void }) {
+function DraftRow({ movement, onPress }: { movement: Movement; onPress?: () => void }) {
 	const detail = rowDetail(movement);
 	const amount = movement.amountCents;
 	return (
@@ -237,7 +246,7 @@ function DraftRow({ movement, onPress }: { movement: Movement; onPress: () => vo
 /**
  * What the interpreter understood, waiting for «Guardar». One movement shows its card; several
  * show a row each and the total of what goes out (income is not added). `onRepeat` only comes
- * with the voice.
+ * with the voice. While saving nothing can be changed: what is sent is what is shown.
  */
 export function Confirm({
 	drafts,
@@ -265,6 +274,7 @@ export function Confirm({
 				<MovementCard
 					movement={only.movement}
 					size={size}
+					disabled={saving}
 					onChange={(movement) => onChange(0, movement)}
 					onAmountPress={() => onCorrect(0)}
 				/>
@@ -296,7 +306,10 @@ export function Confirm({
 			<ScrollView className="max-h-[320px]" nestedScrollEnabled>
 				{drafts.map((draft, index) => (
 					<View key={index}>
-						<DraftRow movement={draft.movement} onPress={() => onCorrect(index)} />
+						<DraftRow
+							movement={draft.movement}
+							onPress={saving ? undefined : () => onCorrect(index)}
+						/>
 						{draft.error ? <ErrorText>{draft.error}</ErrorText> : null}
 					</View>
 				))}

@@ -8,7 +8,8 @@ import { interpret } from "./interpret";
 
 /**
  * T: one line of text and, under it, what was understood, with the same confirmation as the voice.
- * Once part of it is saved the line is locked, so editing it cannot repeat what was saved.
+ * While saving, and once part of it is saved, the line is locked: editing it would load what was
+ * understood again, and could repeat what was saved.
  */
 export function WriteScreen() {
 	const router = useRouter();
@@ -46,7 +47,7 @@ export function WriteScreen() {
 						{(field) => (
 							<field.TextField
 								autoFocus
-								editable={!drafts.savedSome}
+								editable={!drafts.saving && !drafts.savedSome}
 								accessibilityLabel="Escribir"
 								returnKeyType="done"
 							/>
