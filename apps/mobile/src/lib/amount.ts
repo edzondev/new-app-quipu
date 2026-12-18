@@ -36,3 +36,8 @@ export function readAmount(raw: string): { cents: number } | { error: string } {
 	const cents = parseCents(checked.data);
 	return cents ? { cents } : { error: "Revisa el monto." };
 }
+
+/** Cents as they are typed in an amount field: 1250 → "12.50". Empty without an amount. */
+export function amountText(cents: number | null): string {
+	return cents === null ? "" : (cents / 100).toFixed(2);
+}

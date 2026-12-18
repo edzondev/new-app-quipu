@@ -1,17 +1,17 @@
-// Acceso: Bienvenida, Crear cuenta, Código, Huella and Entrar. With test data: any code of six
-// digits passes and the passkey only moves on.
+// Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email.
+import { useStore } from "@tanstack/react-form";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { setProfile, setSession, signIn, useDemo } from "@/lib/demo";
+import { authClient, sendSignInCode } from "@/lib/auth-client";
+import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
 import { Logo } from "@/lib/icons";
 import {
 	Button,
 	CheckBox,
 	EASE_OUT,
 	easeOut,
-	Field,
 	Help,
 	KeyboardAvoidingView,
 	Lead,
@@ -21,7 +21,14 @@ import {
 	Toast,
 	TopBar,
 } from "@/lib/ui";
-import { PasskeyArt, WelcomeArt } from "./art";
+import { WelcomeArt } from "./art";
+import {
+	emailSchema,
+	formatCountdown,
+	getAuthErrorMessage,
+	nameSchema,
+	otpSchema,
+} from "./sign-in-rules";
 
 export {
 	AlertsScreen,
@@ -31,6 +38,20 @@ export {
 	PlusScreen,
 	SettingsScreen,
 } from "./settings-screen";
+export { nameSchema } from "./sign-in-rules";
+
+const RESEND_WAIT_MS = 90_000;
+
+/** Sends a code to an email. Gives the error message, or null when it was sent. */
+async function requestCode(email: string) {
+	try {
+		const { error } = await sendSignInCode(email);
+		return error ? getAuthErrorMessage(error) : null;
+	} catch {
+		// The call rejected instead of answering (no network).
+		return getAuthErrorMessage(null);
+	}
+}
 
 const headline = FadeInDown.duration(600)
 	.delay(250)
@@ -74,12 +95,27 @@ const SHAKE = {
 	to: { transform: [{ translateX: 0 }] },
 };
 
+const EMAIL_INPUT = {
+	keyboardType: "email-address",
+	autoComplete: "email",
+	textContentType: "emailAddress",
+	autoCapitalize: "none",
+	autoCorrect: false,
+} as const;
+
 /** Crear cuenta: name, email and the consent, which shakes if «Continuar» comes first. */
 export function SignUpScreen() {
-	const demo = useDemo();
-	// The prototype opens with its example account typed in.
-	const [name, setName] = useState(demo.name);
-	const [email, setEmail] = useState(demo.email);
+	const form = useAppForm({
+		defaultValues: { name: "", email: "" },
+		onSubmit: async ({ value, formApi }) => {
+			const email = value.email.trim();
+			const error = await requestCode(email);
+			if (error) showFieldError(formApi, "email", error);
+			else router.push({ pathname: "/code", params: { email, name: value.name.trim() } });
+		},
+	});
+	const submit = useOneAtATime(() => form.handleSubmit());
+	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const [consent, setConsent] = useState(false);
 	const [warn, setWarn] = useState(false);
 	const [shakes, setShakes] = useState(0);
@@ -93,23 +129,19 @@ export function SignUpScreen() {
 			>
 				<Title>Crea tu cuenta</Title>
 				<Lead>Sin contraseña: te enviamos un código a tu correo.</Lead>
-				<Field
-					label="Nombre"
-					value={name}
-					onChangeText={setName}
-					autoComplete="given-name"
-					textContentType="givenName"
-					autoCapitalize="words"
-				/>
-				<Field
-					label="Correo"
-					value={email}
-					onChangeText={setEmail}
-					keyboardType="email-address"
-					autoComplete="email"
-					textContentType="emailAddress"
-					autoCapitalize="none"
-				/>
+				<form.AppField name="name" validators={{ onSubmit: nameSchema }}>
+					{(field) => (
+						<field.TextField
+							label="Nombre"
+							autoComplete="given-name"
+							textContentType="givenName"
+							autoCapitalize="words"
+						/>
+					)}
+				</form.AppField>
+				<form.AppField name="email" validators={{ onSubmit: emailSchema }}>
+					{(field) => <field.TextField label="Correo" {...EMAIL_INPUT} />}
+				</form.AppField>
 			</ScrollView>
 			<View className="gap-1.5 px-6 pb-safe-or-[34px]">
 				<Animated.View
@@ -145,14 +177,14 @@ export function SignUpScreen() {
 				) : null}
 				<Button
 					label="Continuar"
+					waiting={isSubmitting}
 					onPress={() => {
 						if (!consent) {
 							setWarn(true);
 							setShakes(shakes + 1);
 							return;
 						}
-						setProfile(name, email);
-						router.push({ pathname: "/code", params: { from: "sign-up" } });
+						void submit();
 					}}
 				/>
 			</View>
@@ -160,20 +192,48 @@ export function SignUpScreen() {
 	);
 }
 
-/** Código: six boxes over one hidden input. It checks itself at the sixth digit. */
+/**
+ * Código: six boxes over one hidden input. It checks itself at the sixth digit. `name` comes from Crear
+ * cuenta: the account is made with it when the code is right.
+ */
 export function CodeScreen() {
-	const { from } = useLocalSearchParams<{ from?: string }>();
-	const signingIn = from === "sign-in";
-	const { email } = useDemo();
-	// The prototype shows the sign-up code half typed.
-	const [code, setCode] = useState(signingIn ? "" : "482");
+	const { email = "", name } = useLocalSearchParams<{ email?: string; name?: string }>();
+	// The code was sent right before this screen appeared.
+	const [resendAt, setResendAt] = useState(() => Date.now() + RESEND_WAIT_MS);
+	const [now, setNow] = useState(() => Date.now());
+	const secondsLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
+	const isWaiting = secondsLeft > 0;
 
-	function change(text: string) {
-		const digits = text.replace(/\D/g, "").slice(0, 6);
-		setCode(digits);
-		if (digits.length < 6) return;
-		setTimeout(() => (signingIn ? signIn() : router.push("/passkey")), 260);
-	}
+	useEffect(() => {
+		if (!isWaiting) return;
+		const id = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(id);
+	}, [isWaiting]);
+
+	const form = useAppForm({
+		defaultValues: { code: "" },
+		onSubmit: async ({ value, formApi }) => {
+			try {
+				// When it is right the session changes, and the root layout leaves this screen.
+				const { error } = await authClient.signIn.emailOtp({ email, otp: value.code, name });
+				if (error) showFieldError(formApi, "code", getAuthErrorMessage(error));
+			} catch {
+				showFieldError(formApi, "code", getAuthErrorMessage(null));
+			}
+		},
+	});
+	const verify = useOneAtATime(() => form.handleSubmit());
+	const resend = useOneAtATime(async () => {
+		const error = await requestCode(email);
+		if (error) {
+			showFieldError(form, "code", error);
+			return;
+		}
+		form.reset();
+		const start = Date.now();
+		setResendAt(start + RESEND_WAIT_MS);
+		setNow(start);
+	});
 
 	return (
 		<KeyboardAvoidingView behavior="padding" className="flex-1 bg-background pt-safe">
@@ -183,99 +243,89 @@ export function CodeScreen() {
 				<Lead>
 					Enviamos un código de 6 dígitos a <Strong>{email}</Strong>
 				</Lead>
-				<View className="mt-[22px] mb-2.5 flex-row gap-2">
-					{[0, 1, 2, 3, 4, 5].map((index) => (
-						<View
-							key={index}
-							className={
-								index === Math.min(code.length, 5) && code.length < 6
-									? "h-[60px] flex-1 basis-0 items-center justify-center rounded-[14px] border-[1.5px] border-foreground bg-muted"
-									: "h-[60px] flex-1 basis-0 items-center justify-center rounded-[14px] border-[1.5px] border-muted bg-muted"
-							}
-						>
-							<Text className="font-sans text-[26px] text-foreground tabular-nums">
-								{code[index] ?? ""}
-							</Text>
-						</View>
-					))}
-					<TextInput
-						className="absolute inset-0 opacity-0"
-						value={code}
-						onChangeText={change}
-						keyboardType="number-pad"
-						autoComplete="one-time-code"
-						textContentType="oneTimeCode"
-						maxLength={6}
-						autoFocus
-						caretHidden
-						accessibilityLabel="Código de 6 dígitos"
-					/>
-				</View>
+				<form.AppField name="code" validators={{ onSubmit: otpSchema }}>
+					{(field) => {
+						const code = field.state.value;
+						return (
+							<View className="mt-[22px] mb-2.5">
+								<View className="flex-row gap-2">
+									{[0, 1, 2, 3, 4, 5].map((index) => (
+										<View
+											key={index}
+											className={
+												index === Math.min(code.length, 5) && code.length < 6
+													? "h-[60px] flex-1 basis-0 items-center justify-center rounded-[14px] border-[1.5px] border-foreground bg-muted"
+													: "h-[60px] flex-1 basis-0 items-center justify-center rounded-[14px] border-[1.5px] border-muted bg-muted"
+											}
+										>
+											<Text className="font-sans text-[26px] text-foreground tabular-nums">
+												{code[index] ?? ""}
+											</Text>
+										</View>
+									))}
+									<TextInput
+										className="absolute inset-0 opacity-0"
+										value={code}
+										onChangeText={(text) => {
+											const digits = text.replace(/\D/g, "").slice(0, 6);
+											field.handleChange(digits);
+											if (digits.length === 6) void verify();
+										}}
+										keyboardType="number-pad"
+										autoComplete="one-time-code"
+										textContentType="oneTimeCode"
+										maxLength={6}
+										autoFocus
+										caretHidden
+										accessibilityLabel="Código de 6 dígitos"
+									/>
+								</View>
+								<field.FieldError />
+							</View>
+						);
+					}}
+				</form.AppField>
 				<Help>Se verifica solo al completar los 6 dígitos.</Help>
 				<View className="mt-1.5">
-					<TextButton label="Reenviar código en 0:42" tone="muted" start />
+					{isWaiting ? (
+						<TextButton
+							label={`Reenviar código en ${formatCountdown(secondsLeft)}`}
+							tone="muted"
+							start
+						/>
+					) : (
+						<TextButton label="Reenviar código" start onPress={resend} />
+					)}
 				</View>
 			</View>
 		</KeyboardAvoidingView>
 	);
 }
 
-/** Huella: offers a passkey on this phone. Both buttons go on to Configuración. */
-export function PasskeyScreen() {
-	return (
-		<View className="flex-1 bg-background pt-safe">
-			<TopBar onBack={router.back} />
-			<View className="mt-[58px] mb-[30px] items-center">
-				<PasskeyArt />
-			</View>
-			<View className="px-8">
-				<Title center>Entra con tu huella o rostro</Title>
-				<Lead center>Una llave de acceso en este teléfono. Sin contraseñas que recordar.</Lead>
-			</View>
-			<View className="mt-auto gap-1.5 px-6 pb-safe-or-[34px]">
-				<Button label="Activar" onPress={() => setSession("setup")} />
-				<TextButton label="Ahora no" onPress={() => setSession("setup")} />
-			</View>
-		</View>
-	);
-}
-
-/** Entrar: the fingerprint first; the email code below. */
+/** Entrar: the same code by email, for an account that already exists. */
 export function SignInScreen() {
-	const demo = useDemo();
-	const [email, setEmail] = useState(demo.email);
+	const form = useAppForm({
+		defaultValues: { email: "" },
+		onSubmit: async ({ value, formApi }) => {
+			const email = value.email.trim();
+			const error = await requestCode(email);
+			if (error) showFieldError(formApi, "email", error);
+			else router.push({ pathname: "/code", params: { email } });
+		},
+	});
 	return (
 		<KeyboardAvoidingView behavior="padding" className="flex-1 bg-background pt-safe">
 			<TopBar onBack={router.back} />
 			<ScrollView contentContainerClassName="px-6 pt-1" keyboardShouldPersistTaps="handled">
 				<Title>Hola de nuevo</Title>
-				<Lead>Entra en un toque con tu huella o rostro.</Lead>
-				<View className="mt-7">
-					<Button icon="fingerprint" label="Entrar con huella o rostro" onPress={signIn} />
-				</View>
-				<View className="mt-[30px] mb-0.5 flex-row items-center gap-3">
-					<View className="h-px flex-1 bg-border" />
-					<Text className="font-sans text-[13px] text-muted-foreground">o con tu correo</Text>
-					<View className="h-px flex-1 bg-border" />
-				</View>
-				<Field
-					label="Correo"
-					value={email}
-					onChangeText={setEmail}
-					keyboardType="email-address"
-					autoComplete="email"
-					textContentType="emailAddress"
-					autoCapitalize="none"
-				/>
+				<Lead>Sin contraseña: te enviamos un código a tu correo.</Lead>
+				<form.AppField name="email" validators={{ onSubmit: emailSchema }}>
+					{(field) => <field.TextField label="Correo" {...EMAIL_INPUT} />}
+				</form.AppField>
 				<View className="mt-3.5">
-					<Button
-						label="Enviarme un código"
-						variant="ghost"
-						onPress={() => {
-							setProfile(demo.name, email);
-							router.push({ pathname: "/code", params: { from: "sign-in" } });
-						}}
-					/>
+					<form.AppForm>
+						<form.SubmitButton label="Enviarme un código" />
+					</form.AppForm>
 				</View>
 			</ScrollView>
 		</KeyboardAvoidingView>

@@ -14,3 +14,10 @@ export const ENVELOPE_DOT: Record<Envelope, string> = {
 	wants: "size-2 rounded-full bg-envelope-wants",
 	savings: "size-2 rounded-full bg-envelope-savings",
 };
+
+/** Where Convex keeps each pocket's amount. */
+export const ENVELOPE_CENTS: Record<Envelope, "needsCents" | "wantsCents" | "savingsCents"> = {
+	needs: "needsCents",
+	wants: "wantsCents",
+	savings: "savingsCents",
+};

@@ -8,6 +8,17 @@ export const emailSchema = z
 		z.regex(z.regexes.email, "Correo inválido."),
 	);
 
+const NAME_MAX = 40;
+
+/** What Quipu calls you. Convex checks the same rule. */
+export const nameSchema = z
+	.string()
+	.check(
+		z.trim(),
+		z.minLength(1, "Escribe tu nombre."),
+		z.maxLength(NAME_MAX, `Máximo ${NAME_MAX} caracteres.`),
+	);
+
 export const otpSchema = z.string().check(z.regex(/^\d{6}$/, "El código tiene 6 dígitos."));
 
 export type AuthError = { code?: string; status?: number } | null | undefined;

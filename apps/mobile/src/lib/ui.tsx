@@ -16,8 +16,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useResolveClassNames, withUniwind } from "uniwind";
 import { ENVELOPE_DOT, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "./budget";
-import { hideToast, useDemo } from "./demo";
 import { Icon, type IconName } from "./icons";
+import { hideToast, undoToast, useToast } from "./toast";
 
 // Android is edge-to-edge, so the system does not resize the window for the keyboard: this does it.
 // Needs the KeyboardProvider of the root layout.
@@ -700,6 +700,16 @@ export function Empty({ children }: { children: ReactNode }) {
 	);
 }
 
+/** A screen that could not load: what failed, and a way to ask again. */
+export function LoadError({ message, retry }: { message: string; retry: () => void }) {
+	return (
+		<View className="flex-1 bg-background px-6 pt-safe-offset-6">
+			<Help warn>{message}</Help>
+			<TextButton label="Reintentar" onPress={retry} />
+		</View>
+	);
+}
+
 // ---------- controls ----------
 
 /** q-seg: two or three options; the white thumb slides to the chosen one in 240 ms. */
@@ -904,6 +914,7 @@ export function ConceptInput({
 			className="mt-1.5 mb-[18px] p-0 font-sans text-base text-foreground-soft"
 			cursorColorClassName="accent-primary"
 			accessibilityLabel="Concepto"
+			maxLength={40}
 			value={value}
 			onChangeText={onChangeText}
 		/>
@@ -969,8 +980,11 @@ export function useSheet<Content>() {
 	return {
 		...state,
 		show: (content: Content) => setState((s) => ({ open: true, content, key: s.key + 1 })),
-		/** Changes what the open sheet shows, as one step leads to the next. */
-		swap: (content: Content) => setState((s) => ({ ...s, content })),
+		/**
+		 * Changes what this sheet shows, as one step leads to the next. An answer that comes late does
+		 * not change another sheet opened in the meantime.
+		 */
+		swap: (content: Content) => setState((s) => (s.key === state.key ? { ...s, content } : s)),
 		close: () => setState((s) => ({ ...s, open: false })),
 	};
 }
@@ -993,9 +1007,8 @@ const toastIn = FadeInDown.duration(400)
  * Ahorros, over the tabs on Ajustes and at the bottom elsewhere.
  */
 export function Toast({ place }: { place: keyof typeof TOAST }) {
-	const { toast } = useDemo();
+	const toast = useToast();
 	if (!toast) return null;
-	const { undo } = toast;
 	return (
 		<Animated.View
 			key={toast.id}
@@ -1004,16 +1017,21 @@ export function Toast({ place }: { place: keyof typeof TOAST }) {
 			className={TOAST[place]}
 			accessibilityLiveRegion="polite"
 		>
-			<Text className="flex-1 font-sans text-[14.5px] text-background">{toast.text}</Text>
-			{undo ? (
+			<Text
+				className={
+					toast.warn
+						? "flex-1 font-sans text-[14.5px] text-warning-soft"
+						: "flex-1 font-sans text-[14.5px] text-background"
+				}
+			>
+				{toast.text}
+			</Text>
+			{toast.undo ? (
 				<Tap
 					box="h-[42px] justify-center rounded-xl px-3.5"
 					scale={0.95}
 					label="Deshacer"
-					onPress={() => {
-						undo();
-						hideToast();
-					}}
+					onPress={() => void undoToast()}
 				>
 					<Text className="font-sans-bold text-[14.5px] text-primary-soft">Deshacer</Text>
 				</Tap>

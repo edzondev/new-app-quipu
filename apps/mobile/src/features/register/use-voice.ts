@@ -6,8 +6,6 @@ import { CONTEXT_WORDS, pickLocale, pickTranscript } from "./voice-rules";
 const SILENCE_MS = 2_000;
 /** Stops this long after starting when nothing was heard. */
 const NOTHING_HEARD_MS = 8_000;
-/** `volumechange` goes from −2 to 10; above this the wave shows a voice. */
-const VOICE_VOLUME = 2;
 
 export type VoiceStep = "listening" | "understanding" | "heard" | "failed";
 
@@ -26,14 +24,13 @@ async function chooseLocale() {
 }
 
 /**
- * Listens in Spanish until «Detener» or a silence, and gives the phrase. Both docks (Inicio and
+ * Listens in Spanish until «Terminar» or a silence, and gives the phrase. Both docks (Inicio and
  * Movimientos) get every event, so each one only listens while it is the one that started.
  * If the user interrupts (closes the sheet, taps again), they simply dictate again.
  */
 export function useVoice(onHeard: (text: string) => void) {
 	const [step, setStep] = useState<VoiceStep | null>(null);
 	const [text, setText] = useState("");
-	const [loud, setLoud] = useState(false);
 	const listening = useRef(false);
 	const finals = useRef<string[]>([]);
 	const latest = useRef("");
@@ -62,7 +59,6 @@ export function useVoice(onHeard: (text: string) => void) {
 		finals.current = [];
 		latest.current = "";
 		setText("");
-		setLoud(false);
 		setStep("listening");
 		const { granted } = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
 		if (!granted || !ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
@@ -79,7 +75,6 @@ export function useVoice(onHeard: (text: string) => void) {
 			maxAlternatives: 3,
 			addsPunctuation: false,
 			contextualStrings: CONTEXT_WORDS,
-			volumeChangeEventOptions: { enabled: true, intervalMillis: 150 },
 		});
 		stopAfter(NOTHING_HEARD_MS);
 	}
@@ -92,9 +87,6 @@ export function useVoice(onHeard: (text: string) => void) {
 		latest.current = [...finals.current, isFinal ? "" : (alternatives[0] ?? "")].join(" ").trim();
 		setText(latest.current);
 		stopAfter(SILENCE_MS);
-	});
-	useSpeechRecognitionEvent("volumechange", ({ value }) => {
-		if (listening.current) setLoud(value > VOICE_VOLUME);
 	});
 	// Every session ends with «end», also after an error: what was heard, or «No te escuché bien».
 	useSpeechRecognitionEvent("end", () => {
@@ -113,5 +105,5 @@ export function useVoice(onHeard: (text: string) => void) {
 		[],
 	);
 
-	return { step, text, loud, start, stop, cancel };
+	return { step, text, start, stop, cancel };
 }

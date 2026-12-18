@@ -1,13 +1,14 @@
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
-import { ConvexReactClient } from "convex/react";
+import { api } from "@quipu/backend/convex/_generated/api";
+import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 import { authClient } from "@/lib/auth-client";
-import { type Session, useDemo } from "@/lib/demo";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -35,19 +36,29 @@ export default function RootLayout() {
 	);
 }
 
+/** Out: no account. Setup: an account without a plan. In: the tabs. */
+type Session = "out" | "setup" | "in";
+
 // Where each session starts. Without it a guarded screen falls back to the first free route in
 // file order (Código, for no session), not to the first screen listed here.
 const START: Record<Session, Href> = { out: "/welcome", setup: "/onboarding", in: "/" };
 
 /**
- * With test data the session lives in memory: out → Bienvenida and Entrar; setup → Configuración;
- * in → the tabs and the pages Ajustes opens. Each group enters with a fade.
+ * Out → Bienvenida and Entrar; setup → Configuración; in → the tabs and the pages Ajustes opens. Each
+ * group enters with a fade.
  */
 function RootStack() {
-	const { session } = useDemo();
+	const { isLoading, isAuthenticated } = useConvexAuth();
+	const profile = useQuery(api.profiles.myProfile, isAuthenticated ? {} : "skip");
 	const dark = useUniwind().theme === "dark";
 	// Paints the screen behind the stack's transitions with the theme's paper.
 	const contentStyle = useResolveClassNames("bg-background");
+	if (isLoading || (isAuthenticated && profile === undefined)) {
+		return <View className="flex-1 bg-background" />;
+	}
+	// A null profile with a token: the session was closed elsewhere while the token is still valid. That
+	// is no account, not an account without a plan.
+	const session: Session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
 	return (
 		<>
 			<StatusBar style={dark ? "light" : "dark"} />
@@ -56,7 +67,6 @@ function RootStack() {
 					<Stack.Screen name="welcome" options={{ animation: "fade" }} />
 					<Stack.Screen name="sign-up" />
 					<Stack.Screen name="code" />
-					<Stack.Screen name="passkey" />
 					<Stack.Screen name="sign-in" />
 				</Stack.Protected>
 				<Stack.Protected guard={session === "setup"} redirectTo={START[session]}>

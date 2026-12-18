@@ -1,5 +1,3 @@
-import { interpret } from "./interpret";
-
 // Peru first, then Latin America, then any Spanish.
 const PREFERRED = ["es-pe", "es-419", "es-us", "es-mx", "es-es"];
 const FALLBACK = "es-PE";
@@ -38,13 +36,7 @@ export function pickLocale(installed: string[], supported: string[]) {
 	return { lang: findSpanish(supported) ?? FALLBACK, installed: false };
 }
 
-/** Of the recognizer's alternatives, the first one with an amount the interpreter can read. */
+/** Of the recognizer's alternatives, the first one with an amount in digits, as it usually writes them. */
 export function pickTranscript(alternatives: string[]): string {
-	return (
-		alternatives.find((text) =>
-			interpret(text).some((movement) => movement.amountCents !== null),
-		) ??
-		alternatives[0] ??
-		""
-	);
+	return alternatives.find((text) => /\d/.test(text)) ?? alternatives[0] ?? "";
 }

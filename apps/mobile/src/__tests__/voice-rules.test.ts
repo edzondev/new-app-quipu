@@ -33,12 +33,12 @@ describe("pickLocale", () => {
 
 describe("pickTranscript", () => {
 	test("takes the first alternative with an amount", () => {
-		expect(pickTranscript(["taxi doce", "taxi 12.50"])).toBe("taxi doce");
+		expect(pickTranscript(["taxi 12", "taxi 12.50"])).toBe("taxi 12");
 		expect(pickTranscript(["taxi", "taxi 12.50"])).toBe("taxi 12.50");
 	});
 
 	test("without amounts it keeps the first one", () => {
-		expect(pickTranscript(["hola", "ola"])).toBe("hola");
+		expect(pickTranscript(["taxi doce", "taxi dos"])).toBe("taxi doce");
 		expect(pickTranscript([])).toBe("");
 	});
 });

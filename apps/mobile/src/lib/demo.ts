@@ -2,6 +2,9 @@
 // kept in memory. Nothing here is saved; reopening the app starts again at Bienvenida.
 import { useSyncExternalStore } from "react";
 import type { Envelope } from "./budget";
+import { showToast } from "./toast";
+
+export { showToast };
 
 /** A spend from an envelope, income for this cycle, or an extra income that goes to Ahorro. */
 export type Kind = Envelope | "income" | "extra";
@@ -33,8 +36,6 @@ export type Session = "out" | "setup" | "in";
 export type Alert = "wants80" | "due" | "cycleEnd" | "weekly";
 export type Bank = "bcp" | "yape" | "interbank" | "bbva" | "plin" | "scotiabank";
 
-type Toast = { id: number; text: string; undo?: () => void };
-
 /** Configuración once confirmed: what you earn each cycle and what you have today. */
 type Setup = { incomeCents: number; todayCents: number };
 
@@ -63,7 +64,6 @@ type Demo = Money & {
 	nextId: number;
 	/** Set by «Listo» in Tus bancos: Ajustes shows a bank notice a moment later. */
 	bankNotice: boolean;
-	toast: Toast | null;
 	/** Null until Configuración is confirmed: Tu reparto sends you back to it. */
 	setup: Setup | null;
 };
@@ -107,7 +107,6 @@ function example(session: Session): Demo {
 		freshId: 0,
 		nextId: 100,
 		bankNotice: false,
-		toast: null,
 		setup: null,
 	};
 }
@@ -279,7 +278,7 @@ export function deleteMovement(id: number) {
 	const movement = state.movements[index];
 	if (!movement) return;
 	removeMovements([id]);
-	showToast(`${movement.concept} eliminado`, () => {
+	showToast(`${movement.concept} eliminado`, async () => {
 		update((current) => {
 			const movements = [...current.movements];
 			movements.splice(index, 0, movement);
@@ -298,7 +297,7 @@ export function payBill(id: number) {
 	if (!bill) return;
 	const ids = addMovements([{ concept: bill.name, cents: bill.cents, kind: "needs" }]);
 	update((current) => ({ bills: current.bills.filter((b) => b.id !== id) }));
-	showToast(`${bill.name} pagado`, () => {
+	showToast(`${bill.name} pagado`, async () => {
 		removeMovements(ids);
 		update((current) => ({ bills: [...current.bills, bill] }));
 	});
@@ -342,30 +341,11 @@ export function deleteGoal(id: number, to: "savings" | "spend") {
 			return { envelopes, goals };
 		});
 	move(1);
-	showToast(`${goal.name} eliminada`, () => move(-1));
+	showToast(`${goal.name} eliminada`, async () => move(-1));
 }
 
 // ---------- settings ----------
 
 export function setDemo(change: Partial<Demo>) {
 	update(() => change);
-}
-
-// ---------- toast ----------
-
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** The dark notice at the bottom. It leaves on its own after 4.5 s. */
-export function showToast(text: string, undo?: () => void) {
-	clearTimeout(toastTimer);
-	update((current) => ({
-		toast: { id: current.nextId + 1, text, undo },
-		nextId: current.nextId + 1,
-	}));
-	toastTimer = setTimeout(hideToast, 4500);
-}
-
-export function hideToast() {
-	clearTimeout(toastTimer);
-	update(() => ({ toast: null }));
 }

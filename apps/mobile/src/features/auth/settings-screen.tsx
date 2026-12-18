@@ -355,7 +355,7 @@ function BankExpense({ onClose }: { onClose: () => void }) {
 							{ concept: "Juan Pérez", cents: 1500, kind: envelope, bank: "Yape" },
 						]);
 						onClose();
-						showToast("Anotado desde Yape", () => removeMovements(ids));
+						showToast("Anotado desde Yape", async () => removeMovements(ids));
 					}}
 				/>
 				<TextButton label="Descartar" onPress={onClose} />
