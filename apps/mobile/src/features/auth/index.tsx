@@ -31,11 +31,9 @@ import {
 } from "./sign-in-rules";
 
 export {
-	AlertsScreen,
-	BankAppsScreen,
-	BankScreen,
+	EnvelopesErrorBoundary,
 	EnvelopesScreen,
-	PlusScreen,
+	SettingsErrorBoundary,
 	SettingsScreen,
 } from "./settings-screen";
 export { nameSchema } from "./sign-in-rules";

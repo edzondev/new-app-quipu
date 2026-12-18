@@ -1,14 +1,13 @@
 import { addDays, toUtc } from "@quipu/backend/shared/format";
 
-const WEEKDAYS = "Dom Lun Mar Mié Jue Vie Sáb".split(" ");
-const MONTHS = "ene feb mar abr may jun jul ago set oct nov dic".split(" ");
+const WEEKDAYS = "Domingo Lunes Martes Miércoles Jueves Viernes Sábado".split(" ");
 
-/** «Hoy», «Ayer» or «Sáb 14 dic». */
+/** «Hoy», «Ayer» or «Miércoles 16». */
 export function dayHeading(date: string, today: string): string {
 	if (date === today) return "Hoy";
 	if (date === addDays(today, -1)) return "Ayer";
-	const [, month = 1, day = 1] = date.split("-").map(Number);
-	return `${WEEKDAYS[new Date(toUtc(date)).getUTCDay()]} ${day} ${MONTHS[month - 1]}`;
+	const day = new Date(toUtc(date));
+	return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()}`;
 }
 
 /** Rows that come newest first, grouped by day in the same order. */

@@ -1,16 +1,20 @@
 // A goal's sheets: its progress and top-ups, deleting it, and a new goal (also from Inicio).
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useStore } from "@tanstack/react-form";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { parseCents } from "@/lib/amount";
-import { addGoal, deleteGoal, fundGoal, useDemo } from "@/lib/demo";
+import { amountSchema, parseCents } from "@/lib/amount";
+import { saveForm, useAppForm, useSave } from "@/lib/form";
+import { showToast } from "@/lib/toast";
 import {
 	Amount,
 	Bar,
 	Button,
 	Chip,
 	Eyebrow,
-	Field,
 	Heading,
 	Help,
 	Lead,
@@ -23,21 +27,25 @@ import {
 } from "@/lib/ui";
 import { progressPercent } from "./progress";
 
+export type Goal = FunctionReturnType<typeof api.goals.list>["goals"][number];
+
 const TOP_UPS = [2000, 5000, 10000];
 
 /** A goal: how far it is and the top-ups from Ahorro general. */
 export function GoalSheet({
-	id,
+	goal,
+	generalCents,
 	onClose,
 	onDelete,
 }: {
-	id: number;
+	goal: Goal;
+	/** What Ahorro general has to give. */
+	generalCents: number;
 	onClose: () => void;
 	onDelete: () => void;
 }) {
-	const { goals, envelopes } = useDemo();
-	const goal = goals.find((g) => g.id === id);
-	if (!goal) return null;
+	const fund = useMutation(api.goals.fund);
+	const { save, saving, error } = useSave();
 	return (
 		<View className="flex-1">
 			<Heading>{goal.name}</Heading>
@@ -53,25 +61,31 @@ export function GoalSheet({
 				{money(Math.max(0, goal.targetCents - goal.savedCents))}
 			</RowSub>
 			<View className="mt-6">
-				<Eyebrow>Aportar desde Ahorro general · {money(envelopes.savings)}</Eyebrow>
+				<Eyebrow>Aportar desde Ahorro general · {money(generalCents)}</Eyebrow>
 			</View>
 			<View className="mt-2.5 flex-row flex-wrap gap-2">
 				{TOP_UPS.map((cents) => (
 					<Chip
 						key={cents}
 						label={`+ S/ ${cents / 100}`}
-						look={envelopes.savings < cents ? "soft" : "plain"}
+						look={generalCents < cents ? "soft" : "plain"}
 						onPress={
-							envelopes.savings < cents
+							generalCents < cents || saving
 								? undefined
-								: () => {
-										void Haptics.selectionAsync();
-										fundGoal(id, cents);
-									}
+								: () =>
+										void save(async () => {
+											await fund({ id: goal.id, amountCents: cents });
+											void Haptics.selectionAsync();
+										})
 						}
 					/>
 				))}
 			</View>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : null}
 			<View className="mt-auto gap-1 pt-[22px]">
 				<Button label="Listo" onPress={onClose} />
 				<TextButton label="Eliminar meta" tone="warning" onPress={onDelete} />
@@ -81,10 +95,10 @@ export function GoalSheet({
 }
 
 /** Deleting a goal asks where its money goes. */
-export function GoalDeleteSheet({ id, onClose }: { id: number; onClose: () => void }) {
-	const goal = useDemo().goals.find((g) => g.id === id);
-	const [to, setTo] = useState<"savings" | "spend">("savings");
-	if (!goal) return null;
+export function GoalDeleteSheet({ goal, onClose }: { goal: Goal; onClose: () => void }) {
+	const remove = useMutation(api.goals.remove);
+	const { save, saving, error } = useSave();
+	const [to, setTo] = useState<"savings" | "wants">("savings");
 	return (
 		<View className="flex-1">
 			<Heading>¿Eliminar {goal.name}?</Heading>
@@ -97,20 +111,29 @@ export function GoalDeleteSheet({ id, onClose }: { id: number; onClose: () => vo
 					onPress={() => setTo("savings")}
 				/>
 				<Option
-					on={to === "spend"}
+					on={to === "wants"}
 					title="Pasar a lo que puedes gastar"
 					sub="Se suma a Gustos"
-					onPress={() => setTo("spend")}
+					onPress={() => setTo("wants")}
 				/>
 			</View>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : null}
 			<SheetActions>
 				<Button
 					label="Eliminar meta"
 					variant="warning"
-					onPress={() => {
-						onClose();
-						deleteGoal(id, to);
-					}}
+					waiting={saving}
+					onPress={() =>
+						save(async () => {
+							await remove({ id: goal.id, to });
+							onClose();
+							showToast(`${goal.name} eliminada`);
+						})
+					}
 				/>
 				<TextButton label="Cancelar" onPress={onClose} />
 			</SheetActions>
@@ -154,39 +177,46 @@ function Option({
 
 /** Nueva meta: a name and an amount. It says how much a cycle reaches it in 6 months. */
 export function GoalNewSheet({ name, onClose }: { name: string; onClose: () => void }) {
-	const [goalName, setGoalName] = useState(name);
-	const [target, setTarget] = useState("");
-	const cents = parseCents(target) ?? 0;
+	const add = useMutation(api.goals.add);
+	const form = useAppForm({
+		defaultValues: { name, target: "" },
+		onSubmit: async ({ value, formApi }) => {
+			const goal = { name: value.name.trim(), targetCents: parseCents(value.target) ?? 0 };
+			await saveForm(formApi, "target", async () => {
+				await add(goal);
+				onClose();
+				showToast(`Meta creada: ${goal.name}`);
+			});
+		},
+	});
+	const hasName = useStore(form.store, (state) => state.values.name.trim() !== "");
+	const cents = useStore(form.store, (state) => parseCents(state.values.target)) ?? 0;
 	return (
 		<View className="flex-1">
 			<Heading>Nueva meta</Heading>
-			<Field
-				label="¿Para qué?"
-				value={goalName}
-				onChangeText={setGoalName}
-				placeholder="Ej.: Viaje a Cusco"
-			/>
-			<Field
-				label="¿Cuánto necesitas?"
-				value={target}
-				onChangeText={setTarget}
-				keyboardType="decimal-pad"
-				placeholder="S/ 0.00"
-			/>
+			<form.AppField name="name">
+				{(field) => (
+					<field.TextField label="¿Para qué?" placeholder="Ej.: Viaje a Cusco" maxLength={40} />
+				)}
+			</form.AppField>
+			<form.AppField name="target" validators={{ onSubmit: amountSchema }}>
+				{(field) => (
+					<field.TextField
+						label="¿Cuánto necesitas?"
+						keyboardType="decimal-pad"
+						placeholder="S/ 0.00"
+					/>
+				)}
+			</form.AppField>
 			{cents > 0 ? (
 				<View className="mt-2">
 					<Help>Con {money(Math.ceil(cents / 600) * 100)} por ciclo la logras en 6 meses.</Help>
 				</View>
 			) : null}
 			<SheetActions>
-				<Button
-					label="Crear meta"
-					waiting={!goalName.trim() || cents <= 0}
-					onPress={() => {
-						onClose();
-						addGoal(goalName.trim(), cents);
-					}}
-				/>
+				<form.AppForm>
+					<form.SubmitButton label="Crear meta" waiting={!hasName || cents <= 0} />
+				</form.AppForm>
 			</SheetActions>
 		</View>
 	);

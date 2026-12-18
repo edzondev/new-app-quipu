@@ -73,12 +73,12 @@ function EnvelopeField() {
 	return <EnvelopePicker value={field.state.value} onChange={field.handleChange} />;
 }
 
-/** Sends its form, once at a time. */
-function SubmitButton({ label }: { label: string }) {
+/** Sends its form, once at a time. `waiting`: something is still missing to send it. */
+function SubmitButton({ label, waiting }: { label: string; waiting?: boolean }) {
 	const form = useFormContext();
 	const submit = useOneAtATime(() => form.handleSubmit());
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	return <Button label={label} waiting={isSubmitting} onPress={submit} />;
+	return <Button label={label} waiting={waiting || isSubmitting} onPress={submit} />;
 }
 
 export const { useAppForm } = createFormHook({

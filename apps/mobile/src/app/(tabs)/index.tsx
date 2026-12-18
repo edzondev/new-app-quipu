@@ -1,1 +1,1 @@
-export { HomeScreen as default } from "@/features/home";
+export { HomeErrorBoundary as ErrorBoundary, HomeScreen as default } from "@/features/home";
