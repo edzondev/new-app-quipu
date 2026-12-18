@@ -205,37 +205,37 @@ export function SettingsScreen() {
 							accessibilityLabel="Día de cobro"
 						>
 							{[0, 7, 14, 21, 28].map((first) => (
-								<View key={first} className="flex-row gap-1.5">
-									{Array.from({ length: 7 }, (_, offset) => first + offset + 1).map((day) =>
-										day > 31 ? (
-											<View key={day} className="flex-1 basis-0" />
-										) : (
-											<Tap
-												key={day}
-												className="flex-1 basis-0"
-												box={
-													day === payday
-														? "h-11 items-center justify-center rounded-xl bg-foreground"
-														: "h-11 items-center justify-center rounded-xl"
-												}
-												scale={0.92}
-												role="radio"
-												selected={day === payday}
-												label={`Día ${day}`}
-												onPress={() => setPayday(day)}
-											>
-												<Text
-													className={
+								<View key={first} className="-mx-[3px] flex-row">
+									{Array.from({ length: 7 }, (_, offset) => first + offset + 1)
+										.filter((day) => day <= 31)
+										.map((day) => (
+											// A seventh each. With flex-1, Android widened the days with two digits and the
+											// columns did not line up.
+											<View key={day} className="px-[3px]" style={{ width: `${100 / 7}%` }}>
+												<Tap
+													box={
 														day === payday
-															? "font-sans text-[15px] text-background tabular-nums"
-															: "font-sans text-[15px] text-foreground tabular-nums"
+															? "h-11 items-center justify-center rounded-xl bg-foreground"
+															: "h-11 items-center justify-center rounded-xl"
 													}
+													scale={0.92}
+													role="radio"
+													selected={day === payday}
+													label={`Día ${day}`}
+													onPress={() => setPayday(day)}
 												>
-													{day}
-												</Text>
-											</Tap>
-										),
-									)}
+													<Text
+														className={
+															day === payday
+																? "font-sans text-[15px] text-background tabular-nums"
+																: "font-sans text-[15px] text-foreground tabular-nums"
+														}
+													>
+														{day}
+													</Text>
+												</Tap>
+											</View>
+										))}
 								</View>
 							))}
 						</View>

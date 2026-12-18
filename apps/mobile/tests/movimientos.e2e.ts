@@ -4,7 +4,7 @@ import { look, lookAll, signIn, top } from "./support";
 // Pantallas «Movimientos» del diseño: la lista, Eliminado con Deshacer y Editar movimiento.
 test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 	const tabs =
-		"Abajo, el botón «Hablar» con su botón de teclado y, debajo, las pestañas con Movimientos activa en color arcilla.";
+		"Abajo, el botón «Hablar» con su botón de teclado y, debajo, las pestañas con Movimientos activa, con su icono en arcilla.";
 
 	test("Movimientos se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
@@ -21,7 +21,11 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 		await signIn({ app, screen });
 		await screen.getByRole("tab", "Movimientos").tap();
 
-		await screen.getByText("Café").swipe({ direction: "left" });
+		// Across the whole row: a swipe on the name alone is too short to open it.
+		const row = await screen.getByText("Café").boundingBox();
+		if (!row) throw new Error("Café is not on the screen");
+		const y = row.y + row.height / 2;
+		await screen.swipe({ from: { x: "85%", y }, to: { x: "20%", y } });
 		await screen.getByText("¿Eliminar este movimiento?").waitFor();
 		await screen.getByText("Eliminar").tap();
 

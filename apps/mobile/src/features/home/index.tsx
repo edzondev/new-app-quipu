@@ -188,9 +188,10 @@ function Cord({ day }: { day: number }) {
 					style={{ width: `${((day - 1) / 29) * 100}%` }}
 				/>
 			</View>
-			<View className="flex-row justify-between">
+			<View className="mx-[9px] flex-row justify-between">
 				{Array.from({ length: 30 }, (_, index) => (
-					<View key={index} className="w-[18px] items-center">
+					// No width of their own: thirty knots as wide as today's do not fit on a phone.
+					<View key={index} className="h-[18px] w-0 items-center justify-center">
 						<View
 							className={
 								index < day - 1

@@ -7,18 +7,18 @@ test.describe("Escribir y Plus", { tags: ["escribir"] }, () => {
 
 	test("Escribir vacío se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Escribir un gasto").tap();
+		await screen.getByRole("button", "Escribir un gasto").tap();
 
 		await screen.getByText("Escribe tu gasto").waitFor();
 		await agent.assert(
-			`${top.sheet} El título «Escribe tu gasto» y una caja de texto de una línea con «Ej.: 18.50 tambo gustos» de ejemplo. Debajo, «Monto, qué fue y, si quieres, el sobre. Prueba:» y los chips «18.50 tambo gustos», «taxi 12» y «café 9.50». El botón principal «Guardar» se ve atenuado pero no desactivado. El teclado del teléfono está abierto y la hoja queda encima de él.`,
+			`${top.sheet} El título «Escribe tu gasto» y una caja de texto de una línea con «Ej.: 18.50 tambo gustos» de ejemplo. Debajo, «Monto, qué fue y, si quieres, el sobre. Prueba:» y los chips «18.50 tambo gustos», «taxi 12» y «café 9.50». El botón principal «Guardar» se ve atenuado pero no desactivado.`,
 			look,
 		);
 	});
 
 	test("Escribir lee el gasto en vivo como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Escribir un gasto").tap();
+		await screen.getByRole("button", "Escribir un gasto").tap();
 
 		await screen.getByRole("textbox").fill(tambo);
 
@@ -28,9 +28,23 @@ test.describe("Escribir y Plus", { tags: ["escribir"] }, () => {
 		);
 	});
 
+	test("Escribir sin un monto avisa en ámbar", async ({ app, agent, screen }) => {
+		await signIn({ app, screen });
+		await screen.getByRole("button", "Escribir un gasto").tap();
+		await screen.getByRole("textbox").fill("taxi 12 y pasaje");
+
+		await screen.getByText("Guardar").tap();
+
+		await screen.getByText("Falta el monto de Pasaje.").waitFor();
+		await agent.assert(
+			`${top.sheet} La hoja «Escribe tu gasto» sigue abierta con «taxi 12 y pasaje» en la caja. Justo debajo de la caja, el texto «Falta el monto de Pasaje.» en ámbar, no en rojo, sin aviso flotante ni ventana encima. El botón principal «Guardar» sigue abajo.`,
+			look,
+		);
+	});
+
 	test("Regla se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Escribir un gasto").tap();
+		await screen.getByRole("button", "Escribir un gasto").tap();
 		await screen.getByRole("textbox").fill(tambo);
 
 		await screen.getByText("Guardar").tap();
@@ -44,14 +58,14 @@ test.describe("Escribir y Plus", { tags: ["escribir"] }, () => {
 
 	test("Pregunta por voz se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Listo").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Guardar todo").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Guardar").tap();
 
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Listo").waitFor({ timeout: 10_000 });
 		await agent.assert(

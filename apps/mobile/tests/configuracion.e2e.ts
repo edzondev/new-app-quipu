@@ -13,7 +13,7 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 
 	test("Todo en una frase se ve como el diseño", async ({ app, agent, screen }) => {
 		await setUp({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Confirmar").waitFor();
 		await agent.assert(
@@ -24,7 +24,7 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 
 	test("Escríbelo se ve como el diseño", async ({ app, agent, screen }) => {
 		await setUp({ app, screen });
-		await screen.getByLabel("Escribir").tap();
+		await screen.getByRole("button", "Escribir").tap();
 
 		await screen.getByText("Escríbelo").waitFor();
 		await agent.assert(
@@ -35,9 +35,9 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 
 	test("Tu reparto se ve como el diseño", async ({ app, agent, screen }) => {
 		await setUp({ app, screen });
-		await screen.getByLabel("Escribir").tap();
-		await screen.getByLabel("Ganas por ciclo").fill("2500");
-		await screen.getByLabel("Tienes hoy").fill("800");
+		await screen.getByRole("button", "Escribir").tap();
+		await screen.getByRole("textbox", "Ganas por ciclo").fill("2500");
+		await screen.getByRole("textbox", "Tienes hoy").fill("800");
 
 		await screen.getByText("Confirmar").tap();
 

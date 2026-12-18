@@ -87,7 +87,8 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 		await signIn({ app, screen });
 		await screen.getByRole("tab", "Ajustes").tap();
 
-		await agent.act("Toca «Eliminar cuenta» en Ajustes");
+		await screen.scrollUntilVisible(screen.getByText("Eliminar cuenta"));
+		await screen.getByText("Eliminar cuenta").tap();
 
 		await screen.getByText("Mantén presionado 2 segundos").waitFor();
 		await agent.assert(
