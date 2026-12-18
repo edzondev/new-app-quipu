@@ -115,8 +115,15 @@ export function OnboardingScreen() {
 				sheet.swap({ k: "error" });
 				return;
 			}
-			form.setFieldValue("income", amountText(incomeCents));
-			form.setFieldValue("today", amountText(todayCents));
+			// Starts over, so an error from what was typed before does not hold back what was just said.
+			form.reset(
+				{
+					name: form.state.values.name,
+					income: amountText(incomeCents),
+					today: amountText(todayCents),
+				},
+				{ keepDefaultValues: true },
+			);
 			sheet.swap({ k: "heard", quote });
 		} catch (caught) {
 			sheet.swap({ k: "error", message: errorText(caught) });
