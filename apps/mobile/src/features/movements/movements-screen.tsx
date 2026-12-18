@@ -11,7 +11,7 @@ import { withUniwind } from "uniwind";
 import { RegisterDock } from "@/features/register";
 import { ENVELOPE_DOT, ENVELOPE_LABELS } from "@/lib/budget";
 import { useOpenCycle } from "@/lib/use-open-cycle";
-import { Eyebrow, LoadError, money, Row, RowDetail, RowValue } from "@/lib/ui";
+import { Eyebrow, LoadError, money, Row, RowDetail, RowValue, ScreenTitle } from "@/lib/ui";
 import { groupByDay } from "./day-heading";
 import { type ListRow, MovementSheet, rowName } from "./movement-sheet";
 
@@ -106,9 +106,9 @@ export function MovementsScreen() {
 				stickySectionHeadersEnabled={false}
 				contentContainerClassName="pb-28"
 				ListHeaderComponent={
-					<Text className="mt-2.5 mb-4.5 px-6 font-display text-[30px] leading-[35px] text-foreground">
-						Movimientos
-					</Text>
+					<View className="px-6">
+						<ScreenTitle>Movimientos</ScreenTitle>
+					</View>
 				}
 				ListEmptyComponent={
 					list ? (

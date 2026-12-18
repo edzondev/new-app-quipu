@@ -1,11 +1,12 @@
 import { useStore } from "@tanstack/react-form";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { authClient, sendSignInCode } from "@/lib/auth-client";
 import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
+import { KeyboardAvoidingView } from "@/lib/ui";
 import { emailSchema, formatCountdown, getAuthErrorMessage, otpSchema } from "./sign-in-rules";
 
-export { SignOutScreen } from "./sign-out-screen";
+export { SettingsScreen } from "./settings-screen";
 
 const RESEND_WAIT_MS = 90_000;
 const CODE_SLOTS = [0, 1, 2, 3, 4, 5];

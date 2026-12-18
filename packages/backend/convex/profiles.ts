@@ -3,11 +3,17 @@ import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
 import { applyIncome, ZERO_AMOUNTS, createFirstCycle } from "./cycles";
 import { components } from "./_generated/api";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import {
+	type ActionCtx,
+	type MutationCtx,
+	mutation,
+	type QueryCtx,
+	query,
+} from "./_generated/server";
 import { authComponent } from "./auth";
 import { plan, split } from "./schema";
 
-export function requireUser(ctx: QueryCtx) {
+export function requireUser(ctx: QueryCtx | ActionCtx) {
 	return authComponent.getAuthUser(ctx);
 }
 function checkAccess(ctx: QueryCtx) {
@@ -26,6 +32,7 @@ export const myProfile = query({
 		v.null(),
 		v.object({
 			name: v.string(),
+			email: v.string(),
 			plan: v.union(plan, v.null()),
 		}),
 	),
@@ -35,6 +42,7 @@ export const myProfile = query({
 		const profile = await getProfile(ctx, user._id);
 		return {
 			name: user.name,
+			email: user.email,
 			plan: profile?.plan ?? null,
 		};
 	},

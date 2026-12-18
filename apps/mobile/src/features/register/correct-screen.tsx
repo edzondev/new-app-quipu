@@ -1,15 +1,10 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Modal, Pressable, Text, View } from "react-native";
-import { parseCents } from "@/lib/amount";
+import { Image, Modal, Pressable, Text, View } from "react-native";
+import { amountSchema, parseCents } from "@/lib/amount";
 import { useAppForm, useOneAtATime } from "@/lib/form";
-import { Eyebrow } from "@/lib/ui";
+import { Eyebrow, KeyboardAvoidingView } from "@/lib/ui";
 import { Choice, kindLabel } from "./confirm";
 import type { Movement } from "./interpret";
-
-function checkAmount({ value }: { value: string }) {
-	if (!value.trim()) return "Escribe un monto.";
-	return parseCents(value) ? undefined : "Revisa el monto.";
-}
 
 /**
  * Correct the amount, full screen with the phone's keyboard. The check applies the amount and the
@@ -65,7 +60,7 @@ export function CorrectScreen({
 					</View>
 					<View className="flex-1 px-6">
 						<Eyebrow>{kindLabel(current)}</Eyebrow>
-						<form.AppField name="amount" validators={{ onSubmit: checkAmount }}>
+						<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
 							{(field) => (
 								<field.AmountField
 									autoFocus

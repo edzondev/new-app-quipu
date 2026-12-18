@@ -1,4 +1,4 @@
-/** A Polar subscription as the API sends it (sandbox, 2026-04), with the person and ids made up. */
+/** A Polar subscription as the API sends it (sandbox, 2026-04; 2026-10 has the same fields we read), with the person and ids made up. */
 export const polarSubscription = {
 	created_at: "2026-08-29T01:52:50.521930Z",
 	modified_at: "2026-10-29T01:52:50.826490Z",

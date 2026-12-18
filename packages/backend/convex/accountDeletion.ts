@@ -1,8 +1,9 @@
 import { requireUser } from "./profiles";
 import { v } from "convex/values";
-import { mutation, internalMutation, type MutationCtx } from "./_generated/server";
+import { action, internalMutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { authComponent, createAuth } from "./auth";
+import { deletePolarCustomer } from "./polar";
 const BATCH_SIZE = 1000;
 
 async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
@@ -40,11 +41,14 @@ export const continueDeletion = internalMutation({
 		return user ? erase(ctx, user) : null;
 	},
 });
-export const deleteAccount = mutation({
+// Polar first: if it fails nothing is erased and the person can try again. Done the other way,
+// a failure would leave a paid subscription running for an account that no longer exists.
+export const deleteAccount = action({
 	args: {},
 	returns: v.null(),
-	handler: async (ctx) => {
-		const user = await requireUser(ctx);
-		return erase(ctx, user);
+	handler: async (ctx): Promise<null> => {
+		const { _id: userId } = await requireUser(ctx);
+		await deletePolarCustomer(ctx, userId);
+		return await ctx.runMutation(internal.accountDeletion.continueDeletion, { userId });
 	},
 });
