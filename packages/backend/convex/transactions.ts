@@ -12,6 +12,7 @@ import {
 } from "./cycles";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
+import { deleteEmbedding, refreshEmbedding } from "./embeddings";
 import { envelope, extraType, movementKind, spendable } from "./schema";
 
 const AMOUNT_KEYS = {
@@ -21,11 +22,13 @@ const AMOUNT_KEYS = {
 } as const;
 
 const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
+export const NOTE_MAX = 40;
+export const amountSchema = z
+	.int(BAD_INPUT)
+	.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000"));
 const movement = z.object({
-	amountCents: z
-		.int(BAD_INPUT)
-		.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000")),
-	note: z.optional(z.string().check(z.trim(), z.maxLength(40, BAD_INPUT))),
+	amountCents: amountSchema,
+	note: z.optional(z.string().check(z.trim(), z.maxLength(NOTE_MAX, BAD_INPUT))),
 });
 type TxKind = Doc<"transactions">["kind"];
 
@@ -76,15 +79,17 @@ export const addExpense = mutation({
 		const result = movement.safeParse({ amountCents, note });
 		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
 		const key = AMOUNT_KEYS[envelope];
-		await ctx.db.insert("transactions", {
+		const cleanNote = result.data.note || undefined;
+		const id = await ctx.db.insert("transactions", {
 			kind: "expense",
 			cycleId: cycle._id,
 			userId,
 			amountCents,
 			date: today,
 			envelope,
-			note: result.data.note || undefined,
+			note: cleanNote,
 		});
+		await refreshEmbedding(ctx, id, cleanNote);
 		await ctx.db.patch("cycles", cycle._id, {
 			envelopes: patchEnvelope(cycle.envelopes, key, -amountCents),
 		});
@@ -109,12 +114,10 @@ export const updateExpense = mutation({
 		const newKey = AMOUNT_KEYS[envelope];
 		let envelopes = patchEnvelope(cycle.envelopes, oldKey, row.amountCents);
 		envelopes = patchEnvelope(envelopes, newKey, -amountCents);
-		await ctx.db.patch("transactions", id, {
-			amountCents,
-			envelope,
-			note: result.data.note || undefined,
-		});
+		const cleanNote = result.data.note || undefined;
+		await ctx.db.patch("transactions", id, { amountCents, envelope, note: cleanNote });
 		await ctx.db.patch("cycles", cycle._id, { envelopes });
+		await refreshEmbedding(ctx, id, cleanNote);
 
 		return null;
 	},
@@ -131,6 +134,7 @@ export const deleteExpense = mutation({
 			envelopes: patchEnvelope(cycle.envelopes, key, row.amountCents),
 		});
 		await ctx.db.delete("transactions", id);
+		await deleteEmbedding(ctx, id);
 
 		return null;
 	},
@@ -162,7 +166,8 @@ export const addIncome = mutation({
 			cycle.split,
 			extra?.toSavings,
 		);
-		await ctx.db.insert("transactions", {
+		const cleanNote = result.data.note || undefined;
+		const id = await ctx.db.insert("transactions", {
 			kind: "income",
 			cycleId: cycle._id,
 			userId,
@@ -172,8 +177,9 @@ export const addIncome = mutation({
 			toSavings: extra?.toSavings,
 			forNextCycle: forNextCycle || undefined,
 			allocation,
-			note: result.data.note || undefined,
+			note: cleanNote,
 		});
+		await refreshEmbedding(ctx, id, cleanNote);
 		if (!forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
 		return null;
 	},
@@ -198,12 +204,10 @@ export const updateIncome = mutation({
 			row.toSavings,
 		);
 		if (envelopes.savingsCents < 0) throw new ConvexError(INCOME_ALREADY_SAVED);
-		await ctx.db.patch("transactions", id, {
-			amountCents,
-			allocation,
-			note: result.data.note || undefined,
-		});
+		const cleanNote = result.data.note || undefined;
+		await ctx.db.patch("transactions", id, { amountCents, allocation, note: cleanNote });
 		if (!row.forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
+		await refreshEmbedding(ctx, id, cleanNote);
 
 		return null;
 	},
@@ -221,6 +225,7 @@ export const deleteIncome = mutation({
 			});
 		}
 		await ctx.db.delete("transactions", id);
+		await deleteEmbedding(ctx, id);
 
 		return null;
 	},
@@ -244,15 +249,17 @@ export const addSaving = mutation({
 			const goal = await ctx.db.get("goals", goalId);
 			if (!goal || goal.userId !== userId) throw new ConvexError(NOT_FOUND);
 		}
-		await ctx.db.insert("transactions", {
+		const cleanNote = result.data.note || undefined;
+		const id = await ctx.db.insert("transactions", {
 			kind: "saving",
 			cycleId: cycle._id,
 			userId,
 			amountCents,
 			date: today,
 			goalId,
-			note: result.data.note || undefined,
+			note: cleanNote,
 		});
+		await refreshEmbedding(ctx, id, cleanNote);
 		await ctx.db.patch("cycles", cycle._id, {
 			envelopes: patchEnvelope(cycle.envelopes, "savingsCents", -amountCents),
 		});
@@ -288,6 +295,7 @@ export const updateSaving = mutation({
 		const cleanNote = result.data.note || undefined;
 		await moveSaving(ctx, cycle, row, amountCents);
 		await ctx.db.patch("transactions", id, { amountCents, note: cleanNote });
+		await refreshEmbedding(ctx, id, cleanNote);
 		return null;
 	},
 });
@@ -300,6 +308,7 @@ export const deleteSaving = mutation({
 		if (row.kind !== "saving") throw new ConvexError(NOT_FOUND);
 		await moveSaving(ctx, cycle, row, 0);
 		await ctx.db.delete("transactions", id);
+		await deleteEmbedding(ctx, id);
 
 		return null;
 	},

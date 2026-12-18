@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly BETTER_AUTH_SECRET: string;
+  readonly OPENAI_API_KEY: string;
   readonly OTP_DELIVERY: "log" | undefined;
   readonly PASSKEY_RP_ID: string | undefined;
   readonly PASSKEY_RP_NAME: string | undefined;
