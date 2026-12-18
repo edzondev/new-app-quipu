@@ -14,7 +14,9 @@ Los casos del prompt son el mínimo. Por cada función pura (intérprete, parser
 - **Unidades y subunidades:** soles y céntimos. «50 céntimos» es S/ 0.50, no S/ 50.
 - **Formatos sin parte entera, con coma y con punto:** «.50», «,5», «1.500,50».
 - **Combinaciones que un separador podría partir:** «1 sol y 50 céntimos» es un solo monto.
-- **El contracaso de cada regla:** «2 soles y 50 de pan» sigue siendo dos movimientos.
+- **El contracaso de cada regla:** «2 soles y 50 de pan» sigue siendo dos movimientos. Si aceptas «.50» o «,5» como decimal, prueba también «taxi,5 de pan», donde la coma es una pausa.
+- **Números con multiplicador:** «1,5 mil» y «2.5 millones» son un solo monto.
+- **La prueba confirma lo correcto:** antes de escribir el valor esperado, decide qué querría el usuario. Una prueba que fija una lectura equivocada es peor que ninguna.
 - **Bordes:** cero, vacío, solo espacios y montos muy grandes.
 - **Palabras que chocan con el lenguaje,** como claves de objeto: «constructor».
 
@@ -32,11 +34,15 @@ Por cada mutación que llama la interfaz:
 
 Por cada ruta nueva, lista cómo se llega a ella: pestaña, `push` o enlace directo (`quipu://...`). Comprueba que no dependa de algo que solo hace otra pantalla, como `ensureOpen`, y que «Cerrar» funcione sin historial.
 
-## 4. Regresiones contra la rama base
+## 4. Repetir tras un error
+
+Por cada flujo de guardado, prueba el camino «guarda, falla una parte, el usuario corrige y vuelve a guardar». Nada de lo ya guardado puede guardarse otra vez.
+
+## 5. Regresiones contra la rama base
 
 Ejecuta `git diff origin/master --stat` y revisa cada archivo borrado o vaciado. Si se pierde una función que existía (por ejemplo, cerrar sesión), no la quites en silencio: consérvala o pregunta.
 
-## 5. Antes del PR
+## 6. Antes del PR
 
-- Repasa los pasos 1 a 4 sobre tu diff y anota en el PR qué revisaste.
+- Repasa los pasos 1 a 5 sobre tu diff y anota en el PR qué revisaste.
 - No agregues código para cubrir interacciones del usuario a mitad de una acción. Ver `quipu-codigo-simple`.

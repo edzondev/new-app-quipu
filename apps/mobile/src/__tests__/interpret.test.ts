@@ -65,6 +65,8 @@ describe("amounts", () => {
 		["pan 150 céntimos", 150],
 		["pan .50", 50],
 		["pan ,5", 50],
+		["me pagaron 1,5 mil", 150_000],
+		["me pagaron 2.5 millones", 250_000_000],
 		["caramelos 1 sol y 50 céntimos", 150],
 		["caramelos un sol y cincuenta céntimos", 150],
 		["taxi doce soles y cincuenta céntimos", 1_250],
@@ -104,6 +106,13 @@ describe("several movements", () => {
 			{ kind: "spend", pocket: "wants", amountCents: 3_000, note: "Pollo a la brasa" },
 			{ kind: "spend", pocket: "needs", amountCents: 1_200, note: "Taxi" },
 			{ kind: "spend", pocket: "savings", amountCents: 10_000, note: "" },
+		]);
+	});
+
+	test("a comma right after a word is a pause, not decimals", () => {
+		expect(interpret("10 de taxi,5 de pan")).toEqual([
+			{ kind: "spend", pocket: "needs", amountCents: 1_000, note: "Taxi" },
+			{ kind: "spend", pocket: "needs", amountCents: 500, note: "Pan" },
 		]);
 	});
 

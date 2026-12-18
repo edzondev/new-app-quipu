@@ -10,6 +10,8 @@ import { interpret } from "./interpret";
 
 /**
  * T: one line of text and, under it, what was understood, with the same confirmation as the voice.
+ * After a partial save the line is locked: reading it again would save the saved ones twice. What
+ * is left is corrected with Corregir.
  */
 export function WriteScreen() {
 	const router = useRouter();
@@ -54,7 +56,12 @@ export function WriteScreen() {
 						listeners={{ onChange: ({ value }) => drafts.load(interpret(value)) }}
 					>
 						{(field) => (
-							<field.TextField autoFocus accessibilityLabel="Escribir" returnKeyType="done" />
+							<field.TextField
+								autoFocus
+								editable={!drafts.savedSome}
+								accessibilityLabel="Escribir"
+								returnKeyType="done"
+							/>
 						)}
 					</form.AppField>
 					{drafts.drafts.length > 0 ? (

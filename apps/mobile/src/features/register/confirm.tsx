@@ -137,12 +137,15 @@ export type Draft = { movement: Movement; error: string | null };
 export function useDrafts(onSaved: () => void) {
 	const [drafts, setDrafts] = useState<Draft[]>([]);
 	const [saving, setSaving] = useState(false);
+	// Some were saved and some failed: the phrase must not be read again, or the saved ones repeat.
+	const [savedSome, setSavedSome] = useState(false);
 	const addExpense = useMutation(api.transactions.addExpense);
 	const addSaving = useMutation(api.transactions.addSaving);
 	const addIncome = useMutation(api.transactions.addIncome);
 
 	function load(movements: Movement[]) {
 		setDrafts(movements.map((movement) => ({ movement, error: null })));
+		setSavedSome(false);
 	}
 
 	function change(index: number, movement: Movement) {
@@ -185,13 +188,14 @@ export function useDrafts(onSaved: () => void) {
 		}
 		setSaving(false);
 		setDrafts(failed);
+		if (failed.length < ready.length) setSavedSome(true);
 		if (failed.length === 0) {
 			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			onSaved();
 		}
 	});
 
-	return { drafts, load, change, save, saving };
+	return { drafts, load, change, save, saving, savedSome };
 }
 
 function rowDetail(movement: Movement) {

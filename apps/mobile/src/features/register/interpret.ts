@@ -107,9 +107,10 @@ function normalize(text: string): string {
 }
 
 function tokenize(text: string): Token[] {
-	// «.50» is an amount too: decimals without the whole part.
-	const matches = text.match(/s\/\.?|\d+(?:[.,]\d+)*|[.,]\d{1,2}(?!\d)|\p{L}+|[,;.!?:]/giu) ?? [];
-	return matches.map((match) => ({ text: match, norm: normalize(match) }));
+	// «.50» is an amount too, but only at the start or after a space: in «taxi,5» the comma is a pause.
+	const matches =
+		text.match(/s\/\.?|\d+(?:[.,]\d+)*|(?:^|\s)[.,]\d{1,2}(?!\d)|\p{L}+|[,;.!?:]/giu) ?? [];
+	return matches.map((match) => ({ text: match.trim(), norm: normalize(match.trim()) }));
 }
 
 const isDigits = (norm: string) => /^[.,]?\d/.test(norm);
@@ -135,9 +136,15 @@ type Read = { cents: number; next: number; decimals: boolean };
 /** Reads a number that starts at `start`: digits, words («dos mil quinientos») or both («2 mil»). */
 function readNumber(tokens: Token[], start: number): Read | null {
 	const first = tokens[start]?.norm ?? "";
-	if (isDigits(first) && !(isPlainInteger(first) && isBig(tokens[start + 1]?.norm ?? ""))) {
+	const following = tokens[start + 1]?.norm ?? "";
+	if (isDigits(first) && !(isPlainInteger(first) && isBig(following))) {
 		const cents = digitsToCents(first);
-		return cents === null ? null : { cents, next: start + 1, decimals: /[.,]\d{1,2}$/.test(first) };
+		if (cents === null) return null;
+		// «1,5 mil» and «2.5 millones» are one amount.
+		const times = following === "mil" ? 1_000 : MILLION.has(following) ? 1_000_000 : 1;
+		if (times === 1) return { cents, next: start + 1, decimals: /[.,]\d{1,2}$/.test(first) };
+		const total = cents * times;
+		return Number.isSafeInteger(total) ? { cents: total, next: start + 2, decimals: false } : null;
 	}
 
 	let total = 0;
