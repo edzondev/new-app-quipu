@@ -1,4 +1,4 @@
-import { getProfile } from "./profiles";
+import { getProfile, requireUser } from "./profiles";
 import { addDays, formatCents, isEarlyIncomeWindow } from "../shared/format";
 import { ConvexError, type Infer, v } from "convex/values";
 import * as z from "zod/mini";
@@ -282,19 +282,42 @@ export const updateExpense = mutation({
 	},
 });
 
+/** Deletes a movement of the open cycle, and its envelopes go back to how they were without it. */
+async function deleteRow(
+	ctx: MutationCtx,
+	{ cycle, row }: Awaited<ReturnType<typeof requireOwnOpenRow>>,
+) {
+	let { envelopes } = cycle;
+	if (row.kind === "income") {
+		if (!row.forNextCycle) envelopes = envelopesWithoutIncome(envelopes, row.allocation);
+	} else {
+		const key = row.kind === "expense" ? AMOUNT_KEYS[row.envelope] : "savingsCents";
+		envelopes = patchEnvelope(envelopes, key, row.amountCents);
+	}
+	await ctx.db.patch("cycles", cycle._id, { envelopes });
+	await ctx.db.delete("transactions", row._id);
+	await deleteEmbedding(ctx, row._id);
+}
+
+/** Deletes any movements, all or none: «Eliminar», and «Deshacer» with the ids of `addMovements`. */
+export const deleteMovements = mutation({
+	args: { ids: v.array(v.id("transactions")) },
+	returns: v.null(),
+	handler: async (ctx, { ids }) => {
+		await requireUser(ctx);
+		if (ids.length < 1 || ids.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
+		// The last one first: a saving may have used the Ahorro of an income noted before it.
+		for (const id of ids.toReversed()) await deleteRow(ctx, await requireOwnOpenRow(ctx, id));
+		return null;
+	},
+});
+
 export const deleteExpense = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "expense");
-		if (row.kind !== "expense") throw new ConvexError(NOT_FOUND);
-		const key = AMOUNT_KEYS[row.envelope];
-		await ctx.db.patch("cycles", cycle._id, {
-			envelopes: patchEnvelope(cycle.envelopes, key, row.amountCents),
-		});
-		await ctx.db.delete("transactions", id);
-		await deleteEmbedding(ctx, id);
-
+		const own = await requireOwnOpenRow(ctx, id, "expense");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });
@@ -354,16 +377,8 @@ export const deleteIncome = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "income");
-		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
-		if (!row.forNextCycle) {
-			await ctx.db.patch("cycles", cycle._id, {
-				envelopes: envelopesWithoutIncome(cycle.envelopes, row.allocation),
-			});
-		}
-		await ctx.db.delete("transactions", id);
-		await deleteEmbedding(ctx, id);
-
+		const own = await requireOwnOpenRow(ctx, id, "income");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });
@@ -419,12 +434,8 @@ export const deleteSaving = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "saving");
-		if (row.kind !== "saving") throw new ConvexError(NOT_FOUND);
-		await moveSaving(ctx, cycle, row, 0);
-		await ctx.db.delete("transactions", id);
-		await deleteEmbedding(ctx, id);
-
+		const own = await requireOwnOpenRow(ctx, id, "saving");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });

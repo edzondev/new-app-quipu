@@ -240,6 +240,51 @@ describe("«Deshacer»", () => {
 	});
 });
 
+describe("deleteMovements", () => {
+	test("undoes a whole phrase, also a saving that came out of its income", async () => {
+		const { t, as, home, rows } = await ana();
+		const before = { home: await home(), rows: await rows() };
+		const ids = await as.mutation(api.transactions.addMovements, {
+			movements: [
+				{ kind: "income", amountCents: 10_000 },
+				taxi,
+				// More than Ahorro had before the income.
+				{ kind: "saving", amountCents: 11_000 },
+			],
+		});
+		await as.mutation(api.transactions.deleteMovements, { ids });
+		expect({ home: await home(), rows: await rows() }).toEqual(before);
+		await t.run(async (ctx) => {
+			expect(await ctx.db.query("transactionEmbeddings").take(5)).toEqual([]);
+		});
+	});
+
+	test("deletes none when one is gone or is another person's", async () => {
+		const { t, as, home, rows } = await ana();
+		const luis = await onboardUser(t, "luis@correo.com", "Luis");
+		const mine = await as.mutation(api.transactions.addMovements, { movements: [taxi, taxi] });
+		const theirs = await luis.as.mutation(api.transactions.addMovements, { movements: [taxi] });
+		const before = { home: await home(), rows: await rows() };
+		await expect(
+			as.mutation(api.transactions.deleteMovements, { ids: [...theirs, ...mine] }),
+		).rejects.toThrow("No encontramos este dato.");
+		expect({ home: await home(), rows: await rows() }).toEqual(before);
+		await as.mutation(api.transactions.deleteMovements, { ids: mine });
+		await expect(as.mutation(api.transactions.deleteMovements, { ids: mine })).rejects.toThrow(
+			"No encontramos este dato.",
+		);
+	});
+
+	test("needs a session and something to delete", async () => {
+		const { t, as } = await ana();
+		const ids = await as.mutation(api.transactions.addMovements, { movements: [taxi] });
+		await expect(t.mutation(api.transactions.deleteMovements, { ids })).rejects.toThrow();
+		await expect(as.mutation(api.transactions.deleteMovements, { ids: [] })).rejects.toThrow(
+			/Revisa/,
+		);
+	});
+});
+
 describe("moving a spend between envelopes", () => {
 	test("from Necesidades to Ahorro and back leaves the balances as they were", async () => {
 		const { as, home, rows } = await ana();
