@@ -9,8 +9,8 @@ test.describe("Ahorros", { tags: ["ahorros"] }, () => {
 		await startFirstDay({ app, screen });
 		await screen.getByRole("tab", "Ahorros").tap();
 		await screen.getByText("Nueva meta").tap();
-		await screen.getByLabel("¿Para qué?").fill("Viaje a Cusco");
-		await screen.getByLabel("¿Cuánto necesitas?").fill("1200");
+		await screen.getByRole("textbox", "¿Para qué?").fill("Viaje a Cusco");
+		await screen.getByRole("textbox", "¿Cuánto necesitas?").fill("1200");
 		await screen.getByText("Crear meta").tap();
 		await screen.getByText("Meta creada: Viaje a Cusco").waitFor();
 	}
@@ -19,7 +19,7 @@ test.describe("Ahorros", { tags: ["ahorros"] }, () => {
 		await startWithGoal({ app, screen });
 
 		await agent.assert(
-			`${top.none} Arriba solo el título «Ahorros». Una tarjeta con «AHORRO GENERAL», S/ 160.00 y «Lo que apartas cada ciclo llega aquí. Pásalo a tus metas cuando quieras.». La sección «METAS» con S/ 0.00 a la derecha y la meta «Viaje a Cusco» con S/ 0.00 y chevrón, una barra vacía y «de S/ 1,200.00 · 0%» debajo. Un botón pequeño «+ Nueva meta». Abajo, el botón «Hablar» con su botón de teclado y las pestañas con Ahorros activa en color arcilla.`,
+			`${top.none} Arriba solo el título «Ahorros». Una tarjeta con «AHORRO GENERAL», S/ 160.00 y «Lo que apartas cada ciclo llega aquí. Pásalo a tus metas cuando quieras.». La sección «METAS» con S/ 0.00 a la derecha y la meta «Viaje a Cusco» con S/ 0.00 y chevrón, una barra vacía y «de S/ 1,200.00 · 0%» debajo. Un botón con borde «+ Nueva meta», más bajo que un botón principal. Abajo, el botón «Hablar» con su botón de teclado y las pestañas con Ahorros activa, con su icono en arcilla.`,
 			lookAll,
 		);
 	});

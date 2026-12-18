@@ -4,13 +4,14 @@ import { look, lookAll, name, startFirstDay, startWithSpends, top } from "./supp
 // Pantallas «03 · Inicio» del diseño: Inicio, Primer día, Sin conexión y Widget y atajos.
 // What can be spent today, the day and what an envelope reaches depend on the date, so they are only shape.
 test.describe("Inicio", { tags: ["inicio"] }, () => {
-	// The device keeps its network between tests: «Sin conexión» turns it off.
+	// The device keeps its network between tests: «Sin conexión» cuts it. Airplane mode, because
+	// turning off the Wi-Fi alone leaves the emulator on mobile data.
 	test.afterEach(async ({ device }) => {
-		await device.setNetwork("online");
+		await device.setAirplaneMode(false);
 	});
 
 	const dock =
-		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa en color arcilla.";
+		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa, con su icono en arcilla.";
 	const cycle =
 		"Un cordón que cabe entero en el ancho de la pantalla, con un nudo por día del ciclo, los días pasados oscuros y hoy en arcilla, con «Día N de N» a la izquierda y «Quedan N días» (o «Queda 1 día») a la derecha.";
 	const suggestion =
@@ -37,7 +38,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 	test("Sin conexión se ve como el diseño", async ({ app, device, agent, screen }) => {
 		await startFirstDay({ app, screen });
 
-		await device.setNetwork("offline");
+		await device.setAirplaneMode(true);
 
 		await screen.getByText("Sin conexión").waitFor();
 		await agent.assert(

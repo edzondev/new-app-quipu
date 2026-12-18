@@ -8,10 +8,10 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 	const dark =
 		"Todo está en tema oscuro: fondo gris neutro muy oscuro, sin tinte café ni azulado, con las hojas y tarjetas en un gris algo más claro y texto claro. Los acentos de marca siguen (arcilla, colores de los sobres, ámbar, verde). Ningún texto, icono, borde ni pastilla queda con colores del tema claro o con poco contraste.";
 
-	test.beforeEach(async ({ app, agent, screen }) => {
+	test.beforeEach(async ({ app, screen }) => {
 		await startWithSpends({ app, screen });
 		await screen.getByRole("tab", "Ajustes").tap();
-		await agent.act("Enciende el interruptor «Tema oscuro» en Ajustes");
+		await screen.getByRole("switch", "Tema oscuro").tap();
 		await screen.getByRole("switch", "Tema oscuro", { checked: true }).waitFor();
 	});
 

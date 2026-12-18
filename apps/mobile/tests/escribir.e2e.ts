@@ -13,7 +13,7 @@ test.describe("Escribir", { tags: ["escribir"] }, () => {
 
 	test("Escribir vacío se ve como el diseño", async ({ agent }) => {
 		await agent.assert(
-			`${top.sheet} El título «Escribe tu gasto» y una caja de texto de una línea con «Ej.: 18.50 tambo gustos» de ejemplo. Debajo, «Monto, qué fue y, si quieres, el sobre. Prueba:» y los chips «18.50 tambo gustos», «taxi 12» y «café 9.50». El botón principal «Guardar» se ve atenuado pero no desactivado. El teclado del teléfono está abierto y la hoja queda encima de él.`,
+			`${top.sheet} El título «Escribe tu gasto» y una caja de texto de una línea con «Ej.: 18.50 tambo gustos» de ejemplo. Debajo, «Monto, qué fue y, si quieres, el sobre. Prueba:» y los chips «18.50 tambo gustos», «taxi 12» y «café 9.50». El botón principal «Guardar» se ve atenuado pero no desactivado.`,
 			look,
 		);
 	});

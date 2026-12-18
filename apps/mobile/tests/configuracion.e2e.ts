@@ -26,8 +26,8 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 	test("Tu reparto se ve como el diseño", async ({ app, agent, screen }) => {
 		await setUp({ app, screen });
 		await screen.getByRole("button", "Escribir").tap();
-		await screen.getByLabel("Ganas por ciclo").fill("2500");
-		await screen.getByLabel("Tienes hoy").fill("800");
+		await screen.getByRole("textbox", "Ganas por ciclo").fill("2500");
+		await screen.getByRole("textbox", "Tienes hoy").fill("800");
 
 		await screen.getByText("Confirmar").tap();
 

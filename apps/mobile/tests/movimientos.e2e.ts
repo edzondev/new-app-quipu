@@ -1,10 +1,19 @@
 import { test } from "@e2e-dev/mobile";
+import type { TestFixtures } from "e2e";
 import { look, lookAll, startWithSpends, top } from "./support";
 
 // Pantallas «Movimientos» del diseño: la lista, Eliminado con Deshacer y Editar movimiento.
 test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 	const tabs =
-		"Abajo, el botón «Hablar» con su botón de teclado y, debajo, las pestañas con Movimientos activa en color arcilla.";
+		"Abajo, el botón «Hablar» con su botón de teclado y, debajo, las pestañas con Movimientos activa, con su icono en arcilla.";
+
+	/** Across the whole row: a swipe on the name alone is too short to open it. */
+	async function swipeTaxi({ screen }: Pick<TestFixtures, "screen">) {
+		const row = await screen.getByText("Taxi").boundingBox();
+		if (!row) throw new Error("Taxi is not on the screen");
+		const y = row.y + row.height / 2;
+		await screen.swipe({ from: { x: "85%", y }, to: { x: "20%", y } });
+	}
 
 	test.beforeEach(async ({ app, screen }) => {
 		await startWithSpends({ app, screen });
@@ -20,7 +29,7 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 	});
 
 	test("Eliminado con Deshacer se ve como el diseño", async ({ agent, screen }) => {
-		await screen.getByText("Taxi").swipe({ direction: "left" });
+		await swipeTaxi({ screen });
 		await screen.getByText("¿Eliminar este movimiento?").waitFor();
 		await screen.getByText("Eliminar").tap();
 
@@ -32,7 +41,7 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 	});
 
 	test("Deshacer devuelve el movimiento eliminado", async ({ agent, screen }) => {
-		await screen.getByText("Taxi").swipe({ direction: "left" });
+		await swipeTaxi({ screen });
 		await screen.getByText("¿Eliminar este movimiento?").waitFor();
 		await screen.getByText("Eliminar").tap();
 		await screen.getByText("Taxi eliminado").waitFor();

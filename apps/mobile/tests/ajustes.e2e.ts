@@ -50,7 +50,8 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 	});
 
 	test("Eliminar cuenta se ve como el diseño", async ({ agent, screen }) => {
-		await agent.act("Toca «Eliminar cuenta» en Ajustes");
+		await screen.scrollUntilVisible(screen.getByText("Eliminar cuenta"));
+		await screen.getByText("Eliminar cuenta").tap();
 
 		await screen.getByText("Mantén presionado 2 segundos").waitFor();
 		await agent.assert(
