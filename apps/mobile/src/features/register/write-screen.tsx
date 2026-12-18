@@ -1,4 +1,4 @@
-import { type ErrorBoundaryProps, usePreventRemove, useRouter } from "expo-router";
+import { type ErrorBoundaryProps, useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useAppForm } from "@/lib/form";
@@ -10,24 +10,16 @@ import { interpret } from "./interpret";
 
 /**
  * T: one line of text and, under it, what was understood, with the same confirmation as the voice.
- * While saving, and once part of it is saved, the line is locked: editing it would load what was
- * understood again, and could repeat what was saved.
  */
 export function WriteScreen() {
 	const router = useRouter();
-	// Opened from a link no tab has opened the cycle, so saving waits for it.
-	const today = useOpenCycle();
+	// Opened from a link no tab has opened the cycle. Convex runs one client's mutations in order,
+	// so this runs before any save.
+	useOpenCycle();
 	const [correcting, setCorrecting] = useState<number | null>(null);
-	const drafts = useDrafts(saved);
-	// While saving the screen stays: leaving would lose what failed, and the save would go back again.
-	const allowLeaving = usePreventRemove(drafts.saving);
+	const drafts = useDrafts(leave);
 	const form = useAppForm({ defaultValues: { text: "" } });
 	const correctingDraft = correcting === null ? undefined : drafts.drafts[correcting];
-
-	function saved() {
-		allowLeaving();
-		leave();
-	}
 
 	function leave() {
 		// Opened from a link there is no screen to go back to.
@@ -43,8 +35,6 @@ export function WriteScreen() {
 						className="size-11 items-center justify-center"
 						accessibilityRole="button"
 						accessibilityLabel="Cerrar"
-						accessibilityState={{ disabled: drafts.saving }}
-						disabled={drafts.saving}
 						onPress={leave}
 					>
 						<Image
@@ -64,19 +54,14 @@ export function WriteScreen() {
 						listeners={{ onChange: ({ value }) => drafts.load(interpret(value)) }}
 					>
 						{(field) => (
-							<field.TextField
-								autoFocus
-								editable={!drafts.saving && !drafts.savedSome}
-								accessibilityLabel="Escribir"
-								returnKeyType="done"
-							/>
+							<field.TextField autoFocus accessibilityLabel="Escribir" returnKeyType="done" />
 						)}
 					</form.AppField>
 					{drafts.drafts.length > 0 ? (
 						<View className="mt-3">
 							<Confirm
 								drafts={drafts.drafts}
-								saving={drafts.saving || today === null}
+								saving={drafts.saving}
 								size="small"
 								onChange={drafts.change}
 								onCorrect={setCorrecting}

@@ -33,7 +33,7 @@ const SEGMENT_OFF =
 
 type Option = { label: string; dot?: string; on: boolean; onPress: () => void };
 
-function Segmented({ options, disabled }: { options: Option[]; disabled?: boolean }) {
+function Segmented({ options }: { options: Option[] }) {
 	return (
 		<View className="flex-row gap-1.5 rounded-full bg-muted p-1">
 			{options.map((option) => (
@@ -41,8 +41,7 @@ function Segmented({ options, disabled }: { options: Option[]; disabled?: boolea
 					key={option.label}
 					className={option.on ? SEGMENT_ON : SEGMENT_OFF}
 					accessibilityRole="radio"
-					accessibilityState={{ selected: option.on, disabled }}
-					disabled={disabled}
+					accessibilityState={{ selected: option.on }}
 					onPress={option.onPress}
 				>
 					{option.dot ? <View className={option.dot} /> : null}
@@ -61,18 +60,15 @@ export function Choice({
 	movement,
 	onChange,
 	editing = false,
-	disabled,
 }: {
 	movement: Movement;
 	onChange: (movement: Movement) => void;
 	editing?: boolean;
-	disabled?: boolean;
 }) {
 	if (movement.kind === "income") {
 		if (editing) return null;
 		return (
 			<Segmented
-				disabled={disabled}
 				options={[
 					{
 						label: "Para este ciclo",
@@ -92,7 +88,6 @@ export function Choice({
 	const pockets: Envelope[] = editing ? ["needs", "wants"] : ENVELOPES;
 	return (
 		<Segmented
-			disabled={disabled}
 			options={pockets.map((pocket) => ({
 				label: ENVELOPE_LABELS[pocket],
 				dot: ENVELOPE_DOT[pocket],
@@ -103,21 +98,19 @@ export function Choice({
 	);
 }
 
-/** Kind, amount (touch it to correct it), concept and the choice. `disabled` while saving. */
+/** Kind, amount (touch it to correct it), concept and the choice. */
 export function MovementCard({
 	movement,
 	onChange,
 	onAmountPress,
 	size,
 	editing,
-	disabled,
 }: {
 	movement: Movement;
 	onChange: (movement: Movement) => void;
 	onAmountPress: () => void;
 	size: "sheet" | "small";
 	editing?: boolean;
-	disabled?: boolean;
 }) {
 	return (
 		<View>
@@ -125,14 +118,12 @@ export function MovementCard({
 			<Pressable
 				className="mt-1.5 mb-0.5 self-start"
 				accessibilityRole="button"
-				accessibilityState={{ disabled }}
-				disabled={disabled}
 				onPress={onAmountPress}
 			>
 				<AmountText cents={movement.amountCents} size={size} />
 			</Pressable>
 			<Text className="mt-1 mb-4.5 font-sans text-base text-foreground">{movement.note}</Text>
-			<Choice movement={movement} onChange={onChange} editing={editing} disabled={disabled} />
+			<Choice movement={movement} onChange={onChange} editing={editing} />
 		</View>
 	);
 }
@@ -146,14 +137,12 @@ export type Draft = { movement: Movement; error: string | null };
 export function useDrafts(onSaved: () => void) {
 	const [drafts, setDrafts] = useState<Draft[]>([]);
 	const [saving, setSaving] = useState(false);
-	const [savedSome, setSavedSome] = useState(false);
 	const addExpense = useMutation(api.transactions.addExpense);
 	const addSaving = useMutation(api.transactions.addSaving);
 	const addIncome = useMutation(api.transactions.addIncome);
 
 	function load(movements: Movement[]) {
 		setDrafts(movements.map((movement) => ({ movement, error: null })));
-		setSavedSome(false);
 	}
 
 	function change(index: number, movement: Movement) {
@@ -196,14 +185,13 @@ export function useDrafts(onSaved: () => void) {
 		}
 		setSaving(false);
 		setDrafts(failed);
-		if (failed.length < ready.length) setSavedSome(true);
 		if (failed.length === 0) {
 			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			onSaved();
 		}
 	});
 
-	return { drafts, load, change, save, saving, savedSome };
+	return { drafts, load, change, save, saving };
 }
 
 function rowDetail(movement: Movement) {
@@ -216,7 +204,7 @@ function rowDetail(movement: Movement) {
 	return { dot: ENVELOPE_DOT[movement.pocket], label: ENVELOPE_LABELS[movement.pocket] };
 }
 
-function DraftRow({ movement, onPress }: { movement: Movement; onPress?: () => void }) {
+function DraftRow({ movement, onPress }: { movement: Movement; onPress: () => void }) {
 	const detail = rowDetail(movement);
 	const amount = movement.amountCents;
 	return (
@@ -248,7 +236,7 @@ function DraftRow({ movement, onPress }: { movement: Movement; onPress?: () => v
 /**
  * What the interpreter understood, waiting for «Guardar». One movement shows its card; several
  * show a row each and the total of what goes out (income is not added). `onRepeat` only comes
- * with the voice. While saving nothing can be changed: what is sent is what is shown.
+ * with the voice.
  */
 export function Confirm({
 	drafts,
@@ -276,7 +264,6 @@ export function Confirm({
 				<MovementCard
 					movement={only.movement}
 					size={size}
-					disabled={saving}
 					onChange={(movement) => onChange(0, movement)}
 					onAmountPress={() => onCorrect(0)}
 				/>
@@ -308,10 +295,7 @@ export function Confirm({
 			<ScrollView className="max-h-[320px]" nestedScrollEnabled>
 				{drafts.map((draft, index) => (
 					<View key={index}>
-						<DraftRow
-							movement={draft.movement}
-							onPress={saving ? undefined : () => onCorrect(index)}
-						/>
+						<DraftRow movement={draft.movement} onPress={() => onCorrect(index)} />
 						{draft.error ? <ErrorText>{draft.error}</ErrorText> : null}
 					</View>
 				))}

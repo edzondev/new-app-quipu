@@ -20,4 +20,5 @@ description: Usa esta skill para escribir, simplificar o revisar código de Quip
 - Usa tipos estrictos, sin `any` ni `as`. Valida con Zod solo al recibir entradas de usuario, webhooks o argumentos de Convex.
 - Usa `try/catch` solo en el borde. Muestra los errores en línea y en ámbar, nunca en rojo ni con toasts.
 - En móvil usa solo `className` de Uniwind con tokens de `src/global.css`. Elige clases completas y estáticas. Evita `StyleSheet`, colores hexadecimales y cadenas construidas dinámicamente.
+- MVP: no programes contra lo que el usuario haga a mitad de una acción, como tocar dos veces, cerrar la hoja mientras dicta, editar mientras guarda o salir antes de que termine. Si interrumpe, repite la acción. Basta con `useOneAtATime` y el botón de guardar desactivado mientras guarda. Los contadores de intentos, las esperas de eventos atrasados, los bloqueos de navegación y los `disabled` propagados por varios componentes son código de más. La integridad de los datos la cuida el servidor.
 - Deja la memoización a React Compiler. Usa `useMemo`, `useCallback` o `memo` manualmente solo si demuestras un bailout.
