@@ -1,16 +1,6 @@
 import type { Subscription } from "@convex-dev/polar";
-import { Subscription$inboundSchema } from "@polar-sh/sdk/models/components/subscription.js";
 import { z } from "zod";
 
-const SUBSCRIPTION_EVENTS = new Set([
-	"subscription.created",
-	"subscription.updated",
-	"subscription.active",
-	"subscription.canceled",
-	"subscription.uncanceled",
-	"subscription.revoked",
-	"subscription.past_due",
-]);
 const PRODUCT_EVENTS = new Set(["product.created", "product.updated"]);
 
 type PolarEvent =
@@ -19,40 +9,73 @@ type PolarEvent =
 	| { kind: "ignored" }
 	| { kind: "unreadable"; reason: string };
 
-type PolarSubscription = z.infer<typeof Subscription$inboundSchema>;
+const text = z.string();
+const maybeText = z.string().nullable();
+const record = z.record(z.string(), z.unknown());
 
-const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
+/** A subscription as Polar sends it (API 2026-10, also 2026-04): only what the component stores. */
+const polarSubscription = z.object({
+	id: text,
+	customer_id: text,
+	created_at: text,
+	modified_at: maybeText,
+	product_id: text,
+	checkout_id: maybeText,
+	amount: z.number(),
+	currency: text,
+	recurring_interval: text,
+	recurring_interval_count: z.number(),
+	status: text,
+	current_period_start: text,
+	current_period_end: maybeText,
+	cancel_at_period_end: z.boolean(),
+	customer_cancellation_reason: maybeText,
+	customer_cancellation_comment: maybeText,
+	started_at: maybeText,
+	ended_at: maybeText,
+	canceled_at: maybeText,
+	ends_at: maybeText,
+	trial_start: maybeText,
+	trial_end: maybeText,
+	discount_id: maybeText,
+	seats: z.number().nullish(),
+	metadata: record,
+	custom_field_data: record.optional(),
+	customer: z.object({ id: text, external_id: maybeText, metadata: record }),
+});
 
-/** What the component stores. Same mapping as its own webhook handler, which is not exported. */
+type PolarSubscription = z.infer<typeof polarSubscription>;
+
+/** What the component stores: its own webhook mapping (convertToDatabaseSubscription), not exported. */
 function toComponentSubscription(sub: PolarSubscription, modifiedAt: string | null): Subscription {
 	return {
 		id: sub.id,
-		customerId: sub.customerId,
-		createdAt: sub.createdAt.toISOString(),
+		customerId: sub.customer_id,
+		createdAt: sub.created_at,
 		// In sortableTime form: the component orders events by comparing this text.
 		modifiedAt,
-		productId: sub.productId,
-		checkoutId: sub.checkoutId,
+		productId: sub.product_id,
+		checkoutId: sub.checkout_id,
 		amount: sub.amount,
 		currency: sub.currency,
-		recurringInterval: sub.recurringInterval,
+		recurringInterval: sub.recurring_interval,
 		status: sub.status,
-		currentPeriodStart: sub.currentPeriodStart.toISOString(),
-		currentPeriodEnd: iso(sub.currentPeriodEnd),
-		cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-		customerCancellationReason: sub.customerCancellationReason,
-		customerCancellationComment: sub.customerCancellationComment,
-		startedAt: iso(sub.startedAt),
-		endedAt: iso(sub.endedAt),
+		currentPeriodStart: sub.current_period_start,
+		currentPeriodEnd: sub.current_period_end,
+		cancelAtPeriodEnd: sub.cancel_at_period_end,
+		customerCancellationReason: sub.customer_cancellation_reason,
+		customerCancellationComment: sub.customer_cancellation_comment,
+		startedAt: sub.started_at,
+		endedAt: sub.ended_at,
 		metadata: sub.metadata,
-		discountId: sub.discountId,
-		canceledAt: iso(sub.canceledAt),
-		endsAt: iso(sub.endsAt),
-		recurringIntervalCount: sub.recurringIntervalCount,
-		trialStart: iso(sub.trialStart),
-		trialEnd: iso(sub.trialEnd),
+		discountId: sub.discount_id,
+		canceledAt: sub.canceled_at,
+		endsAt: sub.ends_at,
+		recurringIntervalCount: sub.recurring_interval_count,
+		trialStart: sub.trial_start,
+		trialEnd: sub.trial_end,
 		seats: sub.seats ?? null,
-		customFieldData: sub.customFieldData,
+		customFieldData: sub.custom_field_data,
 	};
 }
 
@@ -84,7 +107,6 @@ export function isOlderThanStored(incoming: string | null, stored: string | null
 }
 
 const envelope = z.object({ type: z.string(), data: z.unknown() });
-const rawTimes = z.object({ modified_at: z.string().nullable() });
 
 const issuePaths = (error: { issues: readonly { path: readonly PropertyKey[] }[] }) =>
 	error.issues.map((issue) => issue.path.map(String).join(".")).join(", ");
@@ -102,23 +124,22 @@ export function parseEvent(body: string): PolarEvent {
 		return { kind: "unreadable", reason: `envelope: ${issuePaths(parsed.error)}` };
 	const { type, data } = parsed.data;
 	if (PRODUCT_EVENTS.has(type)) return { kind: "product" };
-	if (!SUBSCRIPTION_EVENTS.has(type)) return { kind: "ignored" };
+	// Every subscription.* event (paused, resumed, cycled and migrated too) carries the subscription.
+	if (!type.startsWith("subscription.")) return { kind: "ignored" };
 
-	const subscription = Subscription$inboundSchema.safeParse(data);
+	const subscription = polarSubscription.safeParse(data);
 	if (!subscription.success) {
 		return { kind: "unreadable", reason: `${type}: ${issuePaths(subscription.error)}` };
 	}
-	const times = rawTimes.safeParse(data);
-	if (!times.success) return { kind: "unreadable", reason: `${type}: ${issuePaths(times.error)}` };
-	const text = times.data.modified_at;
-	const modifiedAt = text === null ? null : sortableTime(text);
-	if (text !== null && modifiedAt === null) {
+	const modifiedText = subscription.data.modified_at;
+	const modifiedAt = modifiedText === null ? null : sortableTime(modifiedText);
+	if (modifiedText !== null && modifiedAt === null) {
 		return { kind: "unreadable", reason: `${type}: modified_at` };
 	}
 
-	// Our user, as startCheckout stamps it on the Polar customer: externalId, or metadata.userId.
+	// Our user, as the old checkout stamped it on the Polar customer: external_id, or metadata.userId.
 	// Both there and different: linking either could hand one person's subscription to the other.
-	const { id: customerId, externalId, metadata } = subscription.data.customer;
+	const { id: customerId, external_id: externalId, metadata } = subscription.data.customer;
 	const fromMetadata = typeof metadata.userId === "string" ? metadata.userId : null;
 	if (externalId && fromMetadata && externalId !== fromMetadata) {
 		return {

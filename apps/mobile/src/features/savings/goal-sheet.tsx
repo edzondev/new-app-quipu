@@ -55,8 +55,12 @@ export function GoalSheet({
 	onClose: () => void;
 }) {
 	const [mode, setMode] = useState<"edit" | "delete">("edit");
-	const [name, setName] = useState(goal.name);
-	const [targetCents, setTargetCents] = useState(goal.targetCents);
+	// Only what was edited here; the rest follows the live goal, so «Guardar» does not write back
+	// a name or target changed on another device while this sheet was open.
+	const [editedName, setName] = useState<string | null>(null);
+	const [editedTarget, setTargetCents] = useState<number | null>(null);
+	const name = editedName ?? goal.name;
+	const targetCents = editedTarget ?? goal.targetCents;
 	const [asking, setAsking] = useState<"name" | "target" | "contribute" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);

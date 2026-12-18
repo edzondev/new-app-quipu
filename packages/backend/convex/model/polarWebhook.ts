@@ -10,7 +10,7 @@ function decodeBase64(text: string) {
 }
 
 /**
- * Standard Webhooks check (Polar API 2026-04): the key is the base64 secret without
+ * Standard Webhooks check (Polar API 2026-04 and 2026-10, unchanged): the key is the base64 secret without
  * `whsec_`, the signed text is `id.timestamp.body`, and the header may hold several
  * `v1,<signature>` entries (key rotation). Any match passes.
  */

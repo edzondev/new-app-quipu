@@ -81,7 +81,13 @@ function GoalForm({ goal, onClose }: GoalFormProps) {
 		defaultValues,
 		validationLogic: revalidateLogic(),
 		validators: { onDynamic: goalSchema },
-		onSubmit: ({ value }) => save.mutate(value),
+		onSubmit: ({ value, formApi }) => {
+			// A field left untouched goes with the live goal (defaultValues follows it), so a change
+			// made on another device while this form was open is not written back over.
+			const pick = <K extends keyof GoalValues>(field: K) =>
+				formApi.getFieldMeta(field)?.isDirty ? value[field] : defaultValues[field];
+			save.mutate({ name: pick("name"), amount: pick("amount"), month: pick("month") });
+		},
 	});
 
 	return (

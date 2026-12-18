@@ -1,4 +1,4 @@
-import { useConvexMutation } from "@convex-dev/react-query";
+import { useConvexAction } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { useMutation } from "@tanstack/react-query";
 
@@ -9,7 +9,7 @@ import { ActionDialog } from "./action-dialog";
 import { authClient, reloadTo } from "#/lib/auth-client";
 import { FormSheetTitle, FormSheetPanel } from "#/components/form-sheet";
 export function DeleteAccountDialog({ defaultOpen = false }: { defaultOpen?: boolean }) {
-	const remove = useConvexMutation(api.accountDeletion.deleteAccount);
+	const remove = useConvexAction(api.accountDeletion.deleteAccount);
 	const erase = useMutation({
 		mutationFn: async () => {
 			await remove({});

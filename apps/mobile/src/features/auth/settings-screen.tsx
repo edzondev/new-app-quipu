@@ -1,5 +1,5 @@
 import { api } from "@quipu/backend/convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Logout } from "reicon-react-native/icons/Logout";
@@ -32,7 +32,7 @@ async function signOut() {
  */
 export function SettingsScreen() {
 	const profile = useQuery(api.profiles.myProfile);
-	const deleteAccount = useMutation(api.accountDeletion.deleteAccount);
+	const deleteAccount = useAction(api.accountDeletion.deleteAccount);
 	const [signOutError, setSignOutError] = useState<string | null>(null);
 	const [confirming, setConfirming] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);

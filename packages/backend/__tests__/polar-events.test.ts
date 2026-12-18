@@ -85,6 +85,10 @@ test.each([
 	"subscription.uncanceled",
 	"subscription.revoked",
 	"subscription.past_due",
+	"subscription.paused",
+	"subscription.resumed",
+	"subscription.cycled",
+	"subscription.migrated",
 ])("%s is accepted and stored", async (type) => {
 	const { t } = await payer();
 	expect((await deliver(t, type)).status).toBe(202);
@@ -133,6 +137,19 @@ test("a revoked subscription gives no Plus, even with its paid period still open
 		ended_at: "2026-10-19T00:00:00Z",
 		modified_at: "2026-10-31T00:00:00Z",
 	});
+	expect(await hasPlus(user)).toBe(false);
+});
+
+test("a paused subscription (API 2026-10) gives no Plus", async () => {
+	const { t, user } = await payer();
+	await deliver(t, "subscription.created", customer(user.userId));
+	await deliver(t, "subscription.paused", {
+		...customer(user.userId),
+		status: "paused",
+		paused_at: "2026-10-31T00:00:00Z",
+		modified_at: "2026-10-31T00:00:00Z",
+	});
+	expect((await stored(t))?.status).toBe("paused");
 	expect(await hasPlus(user)).toBe(false);
 });
 
