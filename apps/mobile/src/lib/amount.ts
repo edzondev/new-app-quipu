@@ -28,3 +28,11 @@ export const amountSchema = z.string().check(
 	z.minLength(1, { error: "Escribe un monto.", abort: true }),
 	z.refine((value) => Boolean(parseCents(value)), "Revisa el monto."),
 );
+
+/** A typed amount in cents, or the message to show in amber under its field. */
+export function readAmount(raw: string): { cents: number } | { error: string } {
+	const checked = amountSchema.safeParse(raw);
+	if (!checked.success) return { error: checked.error.issues[0]?.message ?? "Revisa el monto." };
+	const cents = parseCents(checked.data);
+	return cents ? { cents } : { error: "Revisa el monto." };
+}

@@ -1,13 +1,13 @@
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
-import { api } from "@quipu/backend/convex/_generated/api";
-import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
-import { Stack } from "expo-router";
-import { View } from "react-native";
+import { ConvexReactClient } from "convex/react";
+import { type Href, Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
-import { Uniwind, withUniwind } from "uniwind";
+import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 import { authClient } from "@/lib/auth-client";
+import { type Session, useDemo } from "@/lib/demo";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -35,28 +35,43 @@ export default function RootLayout() {
 	);
 }
 
-/** No session → Entrar; session without a plan → Bienvenida; with a plan → tabs. */
+// Where each session starts. Without it a guarded screen falls back to the first free route in
+// file order (Código, for no session), not to the first screen listed here.
+const START: Record<Session, Href> = { out: "/welcome", setup: "/onboarding", in: "/" };
+
+/**
+ * With test data the session lives in memory: out → Bienvenida and Entrar; setup → Configuración;
+ * in → the tabs and the pages Ajustes opens. Each group enters with a fade.
+ */
 function RootStack() {
-	const { isLoading, isAuthenticated } = useConvexAuth();
-	const profile = useQuery(api.profiles.myProfile, isAuthenticated ? {} : "skip");
-	if (isLoading || (isAuthenticated && profile === undefined)) {
-		return <View className="flex-1 bg-background" />;
-	}
-	// null with a token: the session was closed elsewhere while the token is still valid. That is no account, not an account without a plan.
-	const hasAccount = isAuthenticated && profile != null;
-	const hasPlan = Boolean(profile?.plan);
+	const { session } = useDemo();
+	const dark = useUniwind().theme === "dark";
+	// Paints the screen behind the stack's transitions with the theme's paper.
+	const contentStyle = useResolveClassNames("bg-background");
 	return (
-		<Stack screenOptions={{ headerShown: false }}>
-			<Stack.Protected guard={!hasAccount}>
-				<Stack.Screen name="sign-in" />
-			</Stack.Protected>
-			<Stack.Protected guard={hasAccount && !hasPlan}>
-				<Stack.Screen name="onboarding" />
-			</Stack.Protected>
-			<Stack.Protected guard={hasPlan}>
-				<Stack.Screen name="(tabs)" />
-				<Stack.Screen name="write" />
-			</Stack.Protected>
-		</Stack>
+		<>
+			<StatusBar style={dark ? "light" : "dark"} />
+			<Stack screenOptions={{ headerShown: false, contentStyle }}>
+				<Stack.Protected guard={session === "out"} redirectTo={START[session]}>
+					<Stack.Screen name="welcome" options={{ animation: "fade" }} />
+					<Stack.Screen name="sign-up" />
+					<Stack.Screen name="code" />
+					<Stack.Screen name="passkey" />
+					<Stack.Screen name="sign-in" />
+				</Stack.Protected>
+				<Stack.Protected guard={session === "setup"} redirectTo={START[session]}>
+					<Stack.Screen name="onboarding" options={{ animation: "fade" }} />
+					<Stack.Screen name="split" />
+				</Stack.Protected>
+				<Stack.Protected guard={session === "in"} redirectTo={START[session]}>
+					<Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+					<Stack.Screen name="envelopes" />
+					<Stack.Screen name="alerts" />
+					<Stack.Screen name="plus" options={{ animation: "slide_from_bottom" }} />
+					<Stack.Screen name="bank" />
+					<Stack.Screen name="bank-apps" />
+				</Stack.Protected>
+			</Stack>
+		</>
 	);
 }

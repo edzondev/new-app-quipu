@@ -20,3 +20,6 @@ skills:
     - .claude/skills
 minimumReleaseAgeExclude:
   - "@expo/ui@58.2.0"
+  # Temporary: TypeScript 7.1.2 came out on 2026-12-17. Remove after 2026-12-20, when it passes minimumReleaseAge.
+  - "typescript@7.1.2"
+  - "@typescript/*@7.1.2"

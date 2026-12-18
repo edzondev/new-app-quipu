@@ -1,4 +1,1 @@
-export {
-	SavingsScreen as default,
-	SavingsErrorBoundary as ErrorBoundary,
-} from "@/features/savings";
+export { SavingsScreen as default } from "@/features/savings";

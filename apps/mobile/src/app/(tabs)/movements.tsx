@@ -1,4 +1,1 @@
-export {
-	MovementsScreen as default,
-	MovementsErrorBoundary as ErrorBoundary,
-} from "@/features/movements";
+export { MovementsScreen as default } from "@/features/movements";
