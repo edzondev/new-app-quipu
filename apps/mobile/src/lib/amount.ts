@@ -19,3 +19,9 @@ export function parseCents(raw: string): number | null {
 	const cents = Number(parts.whole + parts.fraction.padEnd(2, "0"));
 	return Number.isSafeInteger(cents) ? cents : null;
 }
+
+/** The amount field's check: a message when it is empty or not an amount. */
+export function checkAmount({ value }: { value: string }) {
+	if (!value.trim()) return "Escribe un monto.";
+	return parseCents(value) ? undefined : "Revisa el monto.";
+}

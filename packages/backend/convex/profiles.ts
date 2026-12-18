@@ -26,6 +26,7 @@ export const myProfile = query({
 		v.null(),
 		v.object({
 			name: v.string(),
+			email: v.string(),
 			plan: v.union(plan, v.null()),
 		}),
 	),
@@ -35,6 +36,7 @@ export const myProfile = query({
 		const profile = await getProfile(ctx, user._id);
 		return {
 			name: user.name,
+			email: user.email,
 			plan: profile?.plan ?? null,
 		};
 	},

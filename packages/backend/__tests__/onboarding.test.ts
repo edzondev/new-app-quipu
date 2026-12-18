@@ -38,10 +38,18 @@ test("an existing auth user without a profile can finish onboarding exactly once
 		if (!profile) throw new Error("Expected profile on sign-up");
 		await ctx.db.delete("profiles", profile._id);
 	});
-	expect(await ana.query(api.profiles.myProfile, {})).toEqual({ name: "Ana", plan: null });
+	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
+		name: "Ana",
+		email: "ana@correo.com",
+		plan: null,
+	});
 	await ana.mutation(api.profiles.completeOnboarding, good);
 	await ana.mutation(api.profiles.completeOnboarding, good);
-	expect(await ana.query(api.profiles.myProfile, {})).toEqual({ name: "Ana", plan: planOnly });
+	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
+		name: "Ana",
+		email: "ana@correo.com",
+		plan: planOnly,
+	});
 	for (const table of ["profiles", "cycles", "transactions"] as const) {
 		expect(await t.run((ctx) => ctx.db.query(table).take(2))).toHaveLength(1);
 	}

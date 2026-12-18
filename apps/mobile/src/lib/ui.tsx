@@ -13,6 +13,15 @@ export function errorText(caught: unknown): string {
 		: "No pudimos guardarlo. Inténtalo otra vez.";
 }
 
+/** The 30 px title of Movimientos, Ahorros and Ajustes. */
+export function ScreenTitle({ children }: { children: ReactNode }) {
+	return (
+		<Text className="mt-2.5 mb-4.5 font-display text-[30px] leading-[35px] text-foreground">
+			{children}
+		</Text>
+	);
+}
+
 /** The «Puedes gastar hoy» style label. */
 export function Eyebrow({ children }: { children: ReactNode }) {
 	return (

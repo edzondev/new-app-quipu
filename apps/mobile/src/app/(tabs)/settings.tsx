@@ -1,1 +1,1 @@
-export { SignOutScreen as default } from "@/features/auth";
+export { SettingsScreen as default } from "@/features/auth";
