@@ -4,13 +4,14 @@ import { account, look, lookAll, signIn, startFirstDay, top } from "./support";
 // Pantallas «03 · Inicio» del diseño: Inicio, Primer día, Sin conexión y Widget y atajos.
 // The amounts are the example account's; the day of the cycle depends on the date, so it is only shape.
 test.describe("Inicio", { tags: ["inicio"] }, () => {
-	// The device keeps its network between tests: «Sin conexión» turns it off.
+	// The device keeps its network between tests: «Sin conexión» cuts it. Airplane mode, because
+	// turning off the Wi-Fi alone leaves the emulator on mobile data.
 	test.afterEach(async ({ device }) => {
-		await device.setNetwork("online");
+		await device.setAirplaneMode(false);
 	});
 
 	const dock =
-		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa en color arcilla.";
+		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa, con su icono en arcilla.";
 
 	test("Inicio se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
@@ -29,7 +30,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 	});
 
 	test("Sin conexión se ve como el diseño", async ({ app, device, agent, screen }) => {
-		await device.setNetwork("offline");
+		await device.setAirplaneMode(true);
 		await signIn({ app, screen });
 		await agent.assert(
 			`${top.none} Igual que Inicio, y en la fila de arriba, después de «Hola, ${account.name}», una pastilla ámbar con un icono de wifi tachado y el texto «Sin conexión», que no es un botón.`,

@@ -199,7 +199,9 @@ export function CodeScreen() {
 						</View>
 					))}
 					<TextInput
-						className="absolute inset-0 opacity-0"
+						// Not opacity-0: Android hides a fully transparent input from the screen reader. Its text is
+						// the color of the boxes, so it does not show through behind the first digit.
+						className="absolute inset-0 text-muted opacity-[0.02]"
 						value={code}
 						onChangeText={change}
 						keyboardType="number-pad"

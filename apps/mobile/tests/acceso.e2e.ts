@@ -8,7 +8,7 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 		await screen.getByText("Ya tengo cuenta").waitFor();
 
 		await agent.assert(
-			`${top.none} Arriba a la izquierda está el logo de hoja con la palabra «Quipu», sin ser botón. En medio, una ilustración grande de cuerdas con nudos y una onda de sonido. Debajo, centrado, el título «Dilo y queda anotado.» y el texto «Tus gastos por voz, repartidos en sobres 50·30·20.». Abajo del todo, el botón principal «Empezar» y debajo el botón de texto «Ya tengo cuenta». No hay pestañas.`,
+			`${top.none} Arriba a la izquierda está el logo de hoja con la palabra «Quipu», sin ser botón. En medio, una ilustración grande de cuerdas de colores con nudos (la onda de sonido de la animación ya se fue). Debajo, centrado, el título «Dilo y queda anotado.» y el texto «Tus gastos por voz, repartidos en sobres 50·30·20.». Abajo del todo, el botón principal «Empezar» y debajo el botón de texto «Ya tengo cuenta». No hay pestañas.`,
 			look,
 		);
 	});
@@ -48,7 +48,7 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 	test("Huella o rostro se ve como el diseño", async ({ app, agent, screen }) => {
 		const code = await sendCode({ app, screen });
 
-		await screen.getByLabel("Código de 6 dígitos").fill(code);
+		await screen.getByRole("textbox", "Código de 6 dígitos").fill(code);
 
 		await screen.getByText("Activar").waitFor();
 		await agent.assert(

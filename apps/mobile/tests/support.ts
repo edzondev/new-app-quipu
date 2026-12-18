@@ -25,8 +25,8 @@ export async function sendCode({ app, screen }: Ui) {
 	try {
 		await app.open();
 		await screen.getByText("Empezar").tap();
-		await screen.getByLabel("Nombre").fill(account.name);
-		await screen.getByLabel("Correo").fill(email);
+		await screen.getByRole("textbox", "Nombre").fill(account.name);
+		await screen.getByRole("textbox", "Correo").fill(email);
 		await screen.getByRole("checkbox").tap();
 		await screen.getByText("Continuar").tap();
 		await screen.getByText("Revisa tu correo").waitFor();
@@ -39,7 +39,7 @@ export async function sendCode({ app, screen }: Ui) {
 /** Configuración of a new account: the code, then «Ahora no» to the passkey. */
 export async function setUp(ui: Ui) {
 	const code = await sendCode(ui);
-	await ui.screen.getByLabel("Código de 6 dígitos").fill(code);
+	await ui.screen.getByRole("textbox", "Código de 6 dígitos").fill(code);
 	await ui.screen.getByText("Ahora no").tap();
 	await ui.screen.getByText("¿Cuánto ganas y cuánto tienes hoy?").waitFor();
 }
@@ -48,9 +48,9 @@ export async function setUp(ui: Ui) {
 export async function startFirstDay(ui: Ui) {
 	await setUp(ui);
 	const { screen } = ui;
-	await screen.getByLabel("Escribir").tap();
-	await screen.getByLabel("Ganas por ciclo").fill("2500");
-	await screen.getByLabel("Tienes hoy").fill("800");
+	await screen.getByRole("button", "Escribir").tap();
+	await screen.getByRole("textbox", "Ganas por ciclo").fill("2500");
+	await screen.getByRole("textbox", "Tienes hoy").fill("800");
 	await screen.getByText("Confirmar").tap();
 	await screen.getByText("Empezar").tap();
 	await screen.getByRole("tab", "Inicio").waitFor();
@@ -62,9 +62,9 @@ export async function signIn({ app, screen }: Ui) {
 	try {
 		await app.open();
 		await screen.getByText("Ya tengo cuenta").tap();
-		await screen.getByLabel("Correo").fill(account.email);
+		await screen.getByRole("textbox", "Correo").fill(account.email);
 		await screen.getByText("Enviarme un código").tap();
-		await screen.getByLabel("Código de 6 dígitos").fill(await code.read());
+		await screen.getByRole("textbox", "Código de 6 dígitos").fill(await code.read());
 	} finally {
 		code.close();
 	}

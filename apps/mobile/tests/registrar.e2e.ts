@@ -5,16 +5,17 @@ import { look, signIn, top } from "./support";
 // phrases, one per «Hablar», in this order: one expense, several, income, a question, not understood.
 // With the real recognizer these need a phrase played into the emulator's microphone.
 test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
-	// The device keeps its network between tests: «Guardado sin conexión» turns it off.
+	// The device keeps its network between tests: «Guardado sin conexión» cuts it. Airplane mode, because
+	// turning off the Wi-Fi alone leaves the emulator on mobile data.
 	test.afterEach(async ({ device }) => {
-		await device.setNetwork("online");
+		await device.setAirplaneMode(false);
 	});
 
 	test("Escuchando se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
-		await screen.getByLabel("Terminar").waitFor();
+		await screen.getByRole("button", "Terminar").waitFor();
 		await agent.assert(
 			`${top.sheet} Una hoja alta. Centrado, «ESCUCHANDO…» en mayúsculas pequeñas, una onda de barras verticales y las palabras que se van oyendo en letra grande con serifa, con el monto resaltado en color melocotón. Abajo, un botón redondo oscuro para terminar y el texto «Toca para terminar o haz una pausa».`,
 			look,
@@ -23,9 +24,9 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 	test("Entendiendo se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
-		await screen.getByLabel("Terminar").tap();
+		await screen.getByRole("button", "Terminar").tap();
 
 		await agent.assert(
 			`${top.sheet} Una hoja alta. Centrado, «ENTENDIENDO…», tres puntos que laten y la frase en letra grande con serifa, con el monto resaltado en melocotón. No hay botón para terminar ni texto de ayuda.`,
@@ -35,7 +36,7 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 	test("Anotado se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Deshacer").waitFor({ timeout: 10_000 });
 		await agent.assert(
@@ -46,10 +47,10 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 	test("Varios gastos se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Listo").tap();
 
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Guardar todo").waitFor({ timeout: 10_000 });
 		await agent.assert(
@@ -60,12 +61,12 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 	test("Ingreso se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Listo").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Guardar todo").tap();
 
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Para este ciclo").waitFor({ timeout: 10_000 });
 		await agent.assert(
@@ -76,16 +77,16 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 	test("No se entendió se ve como el diseño", async ({ app, agent, screen }) => {
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Listo").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Guardar todo").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Guardar").tap();
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 		await screen.getByText("Listo").tap();
 
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Intentar de nuevo").waitFor({ timeout: 10_000 });
 		await agent.assert(
@@ -95,9 +96,9 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 	});
 
 	test("Guardado sin conexión se ve como el diseño", async ({ app, device, agent, screen }) => {
-		await device.setNetwork("offline");
+		await device.setAirplaneMode(true);
 		await signIn({ app, screen });
-		await screen.getByLabel("Hablar").tap();
+		await screen.getByRole("button", "Hablar").tap();
 
 		await screen.getByText("Guardado en tu teléfono").waitFor({ timeout: 10_000 });
 		await agent.assert(
