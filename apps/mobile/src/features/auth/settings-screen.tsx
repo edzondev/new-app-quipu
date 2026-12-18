@@ -10,7 +10,7 @@ import Animated from "react-native-reanimated";
 import { Uniwind, useUniwind } from "uniwind";
 import { authClient } from "@/lib/auth-client";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, type Envelope } from "@/lib/budget";
-import { useOneAtATime, useSave } from "@/lib/form";
+import { useSave } from "@/lib/form";
 import { showToast } from "@/lib/toast";
 import {
 	Avatar,
@@ -72,7 +72,6 @@ export function SettingsScreen() {
 	const dark = useUniwind().theme === "dark";
 	const sheet = useSheet<"cycle" | "delete">();
 	const [signOutError, setSignOutError] = useState("");
-	const leave = useOneAtATime(async () => setSignOutError(await signOut()));
 	const name = profile?.name ?? "";
 	const plan = profile?.plan;
 
@@ -134,7 +133,12 @@ export function SettingsScreen() {
 
 				<View className="mt-3.5">
 					<Group>
-						<GroupRow icon="logout" name="Cerrar sesión" warning onPress={() => void leave()} />
+						<GroupRow
+							icon="logout"
+							name="Cerrar sesión"
+							warning
+							onPress={async () => setSignOutError(await signOut())}
+						/>
 						<GroupRow
 							icon="trash"
 							name="Eliminar cuenta"

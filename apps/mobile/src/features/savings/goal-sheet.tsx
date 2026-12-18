@@ -44,7 +44,21 @@ export function GoalSheet({
 	onClose: () => void;
 	onDelete: () => void;
 }) {
-	const fund = useMutation(api.goals.fund);
+	const fund = useMutation(api.goals.fund).withOptimisticUpdate((store, { id, amountCents }) => {
+		const list = store.getQuery(api.goals.list, {});
+		if (!list) return;
+		// It all leaves `freeCents`, even what comes from this cycle: Ahorro general only shows their sum.
+		store.setQuery(
+			api.goals.list,
+			{},
+			{
+				freeCents: list.freeCents - amountCents,
+				goals: list.goals.map((other) =>
+					other.id === id ? { ...other, savedCents: other.savedCents + amountCents } : other,
+				),
+			},
+		);
+	});
 	const { save, saving, error } = useSave();
 	return (
 		<View className="flex-1">
@@ -74,8 +88,8 @@ export function GoalSheet({
 								? undefined
 								: () =>
 										void save(async () => {
-											await fund({ id: goal.id, amountCents: cents });
 											void Haptics.selectionAsync();
+											await fund({ id: goal.id, amountCents: cents });
 										})
 						}
 					/>

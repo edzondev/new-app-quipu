@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-form";
 import { ConvexError } from "convex/values";
 import { getNetworkStateAsync } from "expo-network";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { View } from "react-native";
 import type { Envelope } from "./budget";
 import { errorText } from "./errors";
@@ -80,12 +80,17 @@ function EnvelopeField() {
 	return <EnvelopePicker value={field.state.value} onChange={field.handleChange} />;
 }
 
-/** Sends its form, once at a time. `waiting`: something is still missing to send it. */
+/** Sends its form; it waits while sending. `waiting`: something is still missing to send it. */
 function SubmitButton({ label, waiting }: { label: string; waiting?: boolean }) {
 	const form = useFormContext();
-	const submit = useOneAtATime(() => form.handleSubmit());
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	return <Button label={label} waiting={waiting || isSubmitting} onPress={submit} />;
+	return (
+		<Button
+			label={label}
+			waiting={waiting || isSubmitting}
+			onPress={() => void form.handleSubmit()}
+		/>
+	);
 }
 
 export const { useAppForm } = createFormHook({
@@ -141,11 +146,11 @@ export async function saveForm<TName extends string>(
 	}
 }
 
-/** A button that saves without a form: once at a time, and with the reason when it fails. */
+/** A button that saves without a form: it waits with `saving`, and shows the reason when it fails. */
 export function useSave() {
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState("");
-	const save = useOneAtATime(async (run: () => Promise<void>) => {
+	async function save(run: () => Promise<void>) {
 		setSaving(true);
 		setError("");
 		try {
@@ -155,23 +160,6 @@ export function useSave() {
 			setError(errorText(caught));
 		}
 		setSaving(false);
-	});
+	}
 	return { save, saving, error, setError };
-}
-
-/**
- * Runs `run` only if the previous call has finished. The button and the keyboard's submit key can both fire,
- * and TanStack Form runs onSubmit again if handleSubmit is called while a submit is in flight (#2467).
- */
-export function useOneAtATime<Args extends unknown[]>(run: (...args: Args) => Promise<void>) {
-	const running = useRef(false);
-	return async (...args: Args) => {
-		if (running.current) return;
-		running.current = true;
-		try {
-			await run(...args);
-		} finally {
-			running.current = false;
-		}
-	};
 }

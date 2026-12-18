@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { authClient, sendSignInCode } from "@/lib/auth-client";
-import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
+import { showFieldError, useAppForm } from "@/lib/form";
 import { Logo } from "@/lib/icons";
 import {
 	Button,
@@ -112,7 +112,6 @@ export function SignUpScreen() {
 			else router.push({ pathname: "/code", params: { email, name: value.name.trim() } });
 		},
 	});
-	const submit = useOneAtATime(() => form.handleSubmit());
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const [consent, setConsent] = useState(false);
 	const [warn, setWarn] = useState(false);
@@ -182,7 +181,7 @@ export function SignUpScreen() {
 							setShakes(shakes + 1);
 							return;
 						}
-						void submit();
+						void form.handleSubmit();
 					}}
 				/>
 			</View>
@@ -220,8 +219,7 @@ export function CodeScreen() {
 			}
 		},
 	});
-	const verify = useOneAtATime(() => form.handleSubmit());
-	const resend = useOneAtATime(async () => {
+	async function resend() {
 		const error = await requestCode(email);
 		if (error) {
 			showFieldError(form, "code", error);
@@ -231,7 +229,7 @@ export function CodeScreen() {
 		const start = Date.now();
 		setResendAt(start + RESEND_WAIT_MS);
 		setNow(start);
-	});
+	}
 
 	// Opened from a link, without asking for a code before.
 	if (!email) return <Redirect href="/welcome" />;
@@ -271,7 +269,8 @@ export function CodeScreen() {
 										onChangeText={(text) => {
 											const digits = text.replace(/\D/g, "").slice(0, 6);
 											field.handleChange(digits);
-											if (digits.length === 6) void verify();
+											// Not a button that waits: a second send of the same code would show a false error.
+											if (digits.length === 6 && !form.state.isSubmitting) void form.handleSubmit();
 										}}
 										keyboardType="number-pad"
 										autoComplete="one-time-code"
