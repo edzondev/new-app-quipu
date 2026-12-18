@@ -4,7 +4,15 @@ import { imePadding } from "@expo/ui/jetpack-compose/modifiers";
 import { formatCents } from "@quipu/backend/shared/format";
 import * as Haptics from "expo-haptics";
 import { Children, type ReactNode, useState } from "react";
-import { Platform, Pressable, Text, TextInput, type TextInputProps, View } from "react-native";
+import {
+	ActivityIndicator,
+	Platform,
+	Pressable,
+	Text,
+	TextInput,
+	type TextInputProps,
+	View,
+} from "react-native";
 import { KeyboardAvoidingView as KeyboardControllerAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
 	cubicBezier,
@@ -637,6 +645,18 @@ export function Empty({ children }: { children: ReactNode }) {
 		<View className="mt-2.5 rounded-[20px] bg-muted p-[18px]">
 			<Text className="font-sans text-sm leading-[21px] text-foreground-soft">{children}</Text>
 		</View>
+	);
+}
+
+/** While a screen's data arrives: the clay spinner, where the data will show. */
+export function Loading() {
+	return (
+		<ActivityIndicator
+			className="py-12"
+			size="large"
+			colorClassName="accent-primary"
+			accessibilityLabel="Cargando"
+		/>
 	);
 }
 

@@ -11,7 +11,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 import { convexAuthClient } from "@/lib/auth-client";
-import { OfflinePill } from "@/lib/ui";
+import { Loading, OfflinePill } from "@/lib/ui";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -72,6 +72,7 @@ function RootStack() {
 	if (!session) {
 		return (
 			<View className="flex-1 items-center justify-center bg-background">
+				<Loading />
 				{isConnected === false ? <OfflinePill /> : null}
 			</View>
 		);
