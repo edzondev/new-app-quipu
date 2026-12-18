@@ -12,3 +12,5 @@ Van en `apps/mobile/.env.local` (no se versiona). Se incrustan al empaquetar, as
 ## Tests e2e
 
 `pnpm --filter mobile run test:e2e` usa el build de EAS de `E2E_ANDROID_BUILD_ID`. Cada test crea su propia cuenta, así que el deployment de Convex de ese build necesita `OTP_DELIVERY=log` (el código sale en `convex logs`) y `OPENAI_API_KEY` (los de Escribir leen frases con la IA).
+
+El build tiene que incluir el código que se prueba: `eas build --platform android --profile e2e`. Una actualización por OTA no sirve, porque cada test borra los datos de la app y con ellos la actualización.
