@@ -35,6 +35,7 @@ import {
 	TapRow,
 	TextButton,
 } from "@/lib/ui";
+import { useDebounce } from "@/lib/use-debounce";
 import { type Movement, problemOf, readyToSave, type Spend } from "./movement-rules";
 
 type Income = Extract<Movement, { kind: "income" }>;
@@ -338,7 +339,7 @@ export function OfflineSheet({ onClose }: { onClose: () => void }) {
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
 /** The pause in typing after which the line is read. */
-const PAUSE_MS = 700;
+const PAUSE_MS = 1000;
 
 /**
  * Escribir: one line that the AI reads at each pause. With more than one spend in it («taxi 12 y café
@@ -357,45 +358,49 @@ export function TypeSheet({
 	const [text, setText] = useState("");
 	const [envelope, setEnvelope] = useState<Envelope | null>(null);
 	const [read, setRead] = useState<{ line: string; movements: Movement[] } | null>(null);
-	// The line on screen, for the answers that come late, and the pause it waits for.
+	const [asked, setAsked] = useState("");
+	// The line on screen, for the answers that come late.
 	const latest = useRef("");
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const pause = useDebounce(PAUSE_MS);
 	const line = text.trim();
 	// What was read of another line says nothing about this one: it is neither shown nor saved.
 	const movements = read?.line === line ? read.movements : [];
-	const reading = line !== "" && read?.line !== line && !error;
+	const reading = line !== "" && asked === line && read?.line !== line && !error;
 	const understoodNothing = read?.line === line && movements.length === 0;
 	const problem = problemOf(movements);
 	const spends = problem ? [] : movements.filter((movement) => movement.kind === "spend");
 	const spend = spends.length === 1 ? spends[0] : undefined;
 
-	async function readLine(asked: string) {
+	async function readLine(phrase: string) {
 		setError("");
+		setAsked(phrase);
 		try {
 			await requireConnection();
-			const answer = await interpret({ text: asked });
-			if (latest.current === asked) setRead({ line: asked, movements: answer });
+			const answer = await interpret({ text: phrase });
+			if (latest.current === phrase) setRead({ line: phrase, movements: answer });
 		} catch (caught) {
-			if (latest.current === asked) setError(errorText(caught));
+			if (latest.current === phrase) setError(errorText(caught));
 		}
 	}
 
 	/** The line goes to the AI once the person stops typing, not at each letter. */
 	function write(value: string) {
 		const next = value.trim();
-		latest.current = next;
 		setText(value);
+		// Keyboards add a space after a word: it is the same line, already read or on its way.
+		if (next === latest.current && !error) return;
+		latest.current = next;
 		setEnvelope(null);
 		setError("");
-		clearTimeout(timer.current);
-		if (next && next !== read?.line)
-			timer.current = setTimeout(() => void readLine(next), PAUSE_MS);
+		pause.cancel();
+		if (next && next !== read?.line) pause.run(() => void readLine(next));
 	}
 
 	function submit() {
 		if (read?.line !== line) {
-			// It could not be read: «Guardar» asks again.
+			// It could not be read: «Guardar» asks again. Still in the pause: the keyboard's key skips it.
 			if (error) void readLine(line);
+			else pause.flush();
 			return;
 		}
 		if (problem) {
@@ -446,7 +451,11 @@ export function TypeSheet({
 								key={example}
 								label={example}
 								look="small-soft"
-								onPress={() => write(example)}
+								onPress={() => {
+									// A whole phrase: there is no typing to wait for.
+									write(example);
+									pause.flush();
+								}}
 							/>
 						))}
 					</View>
