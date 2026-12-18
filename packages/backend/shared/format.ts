@@ -38,3 +38,13 @@ const EARLY_INCOME_DAYS: Record<Cadence, number> = { monthly: 3, biweekly: 2, we
 export function isEarlyIncomeWindow(cadence: Cadence, today: string, endDate: string): boolean {
 	return daysBetween(today, endDate) < EARLY_INCOME_DAYS[cadence];
 }
+
+type Split = { needs: number; wants: number; savings: number };
+
+/** Floor wants and savings; Needs absorbs the leftover so the three always sum to incomeCents. */
+export function splitIncome(incomeCents: number, split: Split) {
+	const share = (percent: number) => Math.floor((incomeCents * percent) / 100);
+	const wantsCents = share(split.wants);
+	const savingsCents = share(split.savings);
+	return { needsCents: incomeCents - wantsCents - savingsCents, wantsCents, savingsCents };
+}

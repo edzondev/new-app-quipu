@@ -99,3 +99,95 @@ test("deleting a goal moves its money to Ahorro general without crediting the en
 	});
 	expect((await as.query(api.balances.getHome, { today: TODAY })).savingsCents).toBe(6000);
 });
+
+test("topping up a goal uses this cycle's Ahorro first, then what was saved before without a goal", async () => {
+	const t = harness();
+	const { as } = await onboardUser(t, "ana@correo.com", "Ana");
+	await as.mutation(api.goals.add, { name: "Laptop", targetCents: 240_000 });
+	const { id } = (await as.query(api.goals.list, {})).goals[0];
+	const money = async () => {
+		const { freeCents, goals } = await as.query(api.goals.list, {});
+		const { savingsCents } = await as.query(api.balances.getHome, { today: TODAY });
+		return { cycle: savingsCents, free: freeCents, goal: goals[0].savedCents };
+	};
+	await as.mutation(api.transactions.addSaving, { amountCents: 3000 });
+	await as.mutation(api.transactions.addSaving, { amountCents: 2000 });
+	expect(await money()).toEqual({ cycle: 5000, free: 5000, goal: 0 });
+
+	await as.mutation(api.goals.fund, { id, amountCents: 1000 });
+	expect(await money()).toEqual({ cycle: 4000, free: 5000, goal: 1000 });
+
+	// S/ 40 left in the cycle, the whole S/ 30 and only S/ 5 of the S/ 20.
+	await as.mutation(api.goals.fund, { id, amountCents: 7500 });
+	expect(await money()).toEqual({ cycle: 0, free: 1500, goal: 8500 });
+
+	await expect(as.mutation(api.goals.fund, { id, amountCents: 1501 })).rejects.toThrow(
+		"Solo tienes S/ 15.00 para este ahorro. Baja el monto.",
+	);
+	expect(await money()).toEqual({ cycle: 0, free: 1500, goal: 8500 });
+	await as.mutation(api.goals.fund, { id, amountCents: 1500 });
+	expect(await money()).toEqual({ cycle: 0, free: 0, goal: 10_000 });
+});
+
+test("topping up does not touch another goal or another person", async () => {
+	const t = harness();
+	const { as } = await onboardUser(t, "ana@correo.com", "Ana");
+	const other = await onboardUser(t, "luis@correo.com", "Luis");
+	await as.mutation(api.goals.add, { name: "Viaje", targetCents: 5000 });
+	await as.mutation(api.goals.add, { name: "Laptop", targetCents: 9000 });
+	const [viaje, laptop] = (await as.query(api.goals.list, {})).goals;
+	await as.mutation(api.transactions.addSaving, { amountCents: 10_000, goalId: viaje.id });
+	await other.as.mutation(api.transactions.addSaving, { amountCents: 10_000 });
+
+	await expect(as.mutation(api.goals.fund, { id: laptop.id, amountCents: 1 })).rejects.toThrow(
+		"Solo tienes S/ 0.00",
+	);
+	await expect(
+		other.as.mutation(api.goals.fund, { id: viaje.id, amountCents: 100 }),
+	).rejects.toThrow("No encontramos este dato.");
+	expect((await other.as.query(api.goals.list, {})).freeCents).toBe(10_000);
+	expect((await as.query(api.goals.list, {})).goals.map((goal) => goal.savedCents)).toEqual([
+		10_000, 0,
+	]);
+});
+
+test.each([0, -100, 1.5, Number.NaN])("topping up with %d is rejected", async (amountCents) => {
+	const { as } = await onboardUser(harness(), "ana@correo.com", "Ana");
+	await as.mutation(api.goals.add, { name: "Viaje", targetCents: 5000 });
+	const { id } = (await as.query(api.goals.list, {})).goals[0];
+	await as.mutation(api.transactions.addSaving, { amountCents: 2000 });
+	await expect(as.mutation(api.goals.fund, { id, amountCents })).rejects.toThrow(/Revisa/);
+	expect(await as.query(api.goals.list, {})).toMatchObject({
+		freeCents: 2000,
+		goals: [{ savedCents: 0 }],
+	});
+});
+
+test("deleting a goal can move its money to Gustos, and only that goal's", async () => {
+	const t = harness();
+	const { as } = await onboardUser(t, "ana@correo.com", "Ana");
+	const other = await onboardUser(t, "luis@correo.com", "Luis");
+	await as.mutation(api.goals.add, { name: "Viaje", targetCents: 5000 });
+	await as.mutation(api.goals.add, { name: "Laptop", targetCents: 9000 });
+	const [viaje, laptop] = (await as.query(api.goals.list, {})).goals;
+	await as.mutation(api.transactions.addSaving, { amountCents: 1000 });
+	await as.mutation(api.transactions.addSaving, { amountCents: 2500, goalId: viaje.id });
+	await as.mutation(api.transactions.addSaving, { amountCents: 500, goalId: laptop.id });
+	const before = await as.query(api.balances.getHome, { today: TODAY });
+
+	await expect(other.as.mutation(api.goals.remove, { id: viaje.id, to: "wants" })).rejects.toThrow(
+		"No encontramos este dato.",
+	);
+	await as.mutation(api.goals.remove, { id: viaje.id, to: "wants" });
+
+	expect(await as.query(api.goals.list, {})).toEqual({
+		freeCents: 1000,
+		goals: [{ ...laptop, savedCents: 500 }],
+	});
+	const after = await as.query(api.balances.getHome, { today: TODAY });
+	expect(after.wantsCents).toBe(before.wantsCents + 2500);
+	expect(after.assigned.wantsCents).toBe(before.assigned.wantsCents + 2500);
+	expect(after.needsCents).toBe(before.needsCents);
+	expect(after.savingsCents).toBe(before.savingsCents);
+	expect(after.leftCents).toBeGreaterThan(before.leftCents);
+});

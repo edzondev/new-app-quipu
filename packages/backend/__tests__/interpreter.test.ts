@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { DAY, type Harness, harness, onboardUser, TODAY } from "./harness";
+import { type Harness, harness, onboardUser, TODAY } from "./harness";
 import { embeddingsFail, languageModel, modelFinds, modelSays } from "./openai-mock";
 
 beforeEach(() => {
@@ -177,8 +177,10 @@ describe("the limits", () => {
 			await read("taxi 12");
 			vi.advanceTimersByTime(3_100);
 		}
+		// onboardUser leaves the clock at noon in Lima: the limit lasts until midnight, not a day.
+		vi.setSystemTime(new Date("2026-10-21T04:59:59Z"));
 		await expect(read("taxi 12")).rejects.toThrow(/Vas muy rápido/);
-		vi.advanceTimersByTime(DAY);
+		vi.setSystemTime(new Date("2026-10-21T05:00:01Z"));
 		await read("taxi 12");
 		expect(languageModel.doGenerateCalls).toHaveLength(301);
 	});

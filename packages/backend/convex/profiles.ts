@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
-import { applyIncome, ZERO_AMOUNTS, createFirstCycle } from "./cycles";
+import { applyIncome, createFirstCycle, isSplit, ZERO_AMOUNTS } from "./cycles";
 import { components } from "./_generated/api";
 import {
 	type ActionCtx,
@@ -11,6 +11,7 @@ import {
 	query,
 } from "./_generated/server";
 import { authComponent } from "./auth";
+import { limitWrites } from "./rateLimits";
 import { plan, split } from "./schema";
 
 export function requireUser(ctx: QueryCtx | ActionCtx) {
@@ -63,6 +64,8 @@ function saveUserName(ctx: MutationCtx, userId: string, name: string) {
 	});
 }
 
+const monthDay = z.int().check(z.minimum(1), z.maximum(31));
+
 export const completeOnboarding = mutation({
 	args: {
 		name: v.string(),
@@ -75,18 +78,16 @@ export const completeOnboarding = mutation({
 		const { user, profileId, plan: currentPlan } = await requireProfile(ctx);
 
 		const cleanName = z.string().check(z.trim(), z.minLength(1), z.maxLength(40)).safeParse(name);
-		const { needs, wants, savings } = splitValue;
 		const day =
 			planValue.cadence === "weekly"
 				? z.int().check(z.minimum(0), z.maximum(6))
-				: z.union([z.literal("last"), z.int().check(z.minimum(1), z.maximum(31))]);
+				: z.union([z.literal("last"), monthDay]);
 		if (
 			!cleanName.success ||
 			!day.safeParse(planValue.cycleStartDay).success ||
 			!z.optional(z.int().check(z.positive())).safeParse(planValue.incomeCents).success ||
 			!z.int().check(z.nonnegative()).safeParse(todayCents).success ||
-			![needs, wants, savings].every((p) => p >= 0 && p <= 100) ||
-			Math.round((needs + wants + savings) * 100) !== 10000
+			!isSplit(splitValue)
 		)
 			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 
@@ -109,6 +110,25 @@ export const completeOnboarding = mutation({
 				allocation,
 			});
 		}
+		return null;
+	},
+});
+
+/**
+ * Ciclo de cobro: the day of the month the person is paid. The open cycle ends when it was going to,
+ * and the next one is the first with the new day.
+ */
+export const setPayday = mutation({
+	args: { day: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { day }) => {
+		const { _id: userId } = await requireUser(ctx);
+		await limitWrites(ctx, userId);
+		const profile = await getProfile(ctx, userId);
+		// «Cada mes» is what the screen says: a weekly or biweekly plan keeps its own day.
+		if (!monthDay.safeParse(day).success || profile?.plan?.cadence !== "monthly")
+			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+		await ctx.db.patch("profiles", profile._id, { plan: { ...profile.plan, cycleStartDay: day } });
 		return null;
 	},
 });

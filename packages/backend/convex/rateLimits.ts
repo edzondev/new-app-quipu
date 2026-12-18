@@ -13,7 +13,8 @@ const limiter = new RateLimiter(components.rateLimiter, {
 	writes: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
 
 	aiPerMinute: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
-	aiPerDay: { kind: "fixed window", rate: 300, period: DAY },
+	// The day starts at midnight in Lima (UTC−5). Without `start`, it starts at a random hour.
+	aiPerDay: { kind: "fixed window", rate: 300, period: DAY, start: 5 * HOUR },
 });
 
 const resultValidator = v.object({

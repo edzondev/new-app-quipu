@@ -19,7 +19,7 @@ export const amounts = v.object({
 	savingsCents: v.number(),
 });
 
-const spendableAmounts = v.object({
+export const spendableAmounts = v.object({
 	needsCents: v.number(),
 	wantsCents: v.number(),
 });

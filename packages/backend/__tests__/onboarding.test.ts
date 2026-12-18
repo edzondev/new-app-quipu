@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
-import { splitIncome } from "../convex/cycles";
+import { splitIncome } from "../shared/format";
 
 import { type Harness, harness, post, sendCode, signIn } from "./harness";
 

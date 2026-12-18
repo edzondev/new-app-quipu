@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import type { plan, split, amounts } from "./schema";
+import { amounts, type plan, split } from "./schema";
 import { mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
-import { addDays, daysBetween, fromUtc, getLimaDate, toUtc } from "../shared/format";
+import { addDays, daysBetween, fromUtc, getLimaDate, splitIncome, toUtc } from "../shared/format";
 import type { Doc, Id } from "./_generated/dataModel";
 import { getProfile, requireUser } from "./profiles";
 
@@ -18,15 +18,7 @@ export const ZERO_AMOUNTS: EnvelopeAmounts = {
 	savingsCents: 0,
 };
 
-// Floor wants and savings; Needs absorbs the leftover so the three always sum to incomeCents.
-export function splitIncome(incomeCents: number, split: Split): EnvelopeAmounts {
-	const share = (percent: number) => Math.floor((incomeCents * percent) / 100);
-	const wantsCents = share(split.wants);
-	const savingsCents = share(split.savings);
-	return { needsCents: incomeCents - wantsCents - savingsCents, wantsCents, savingsCents };
-}
-
-function addAmounts(base: EnvelopeAmounts, delta: EnvelopeAmounts): EnvelopeAmounts {
+export function addAmounts(base: EnvelopeAmounts, delta: EnvelopeAmounts): EnvelopeAmounts {
 	return {
 		needsCents: base.needsCents + delta.needsCents,
 		wantsCents: base.wantsCents + delta.wantsCents,
@@ -249,17 +241,33 @@ export async function getDayBudget(ctx: QueryCtx, cycle: Doc<"cycles">, today: s
 		savingsCents: 0,
 	};
 	let spentTodayCents = 0;
+	const spent = { needsCents: 0, wantsCents: 0 };
 	for await (const row of ctx.db
 		.query("transactions")
 		.withIndex("by_cycleId", (q) => q.eq("cycleId", cycle._id))) {
 		if (row.kind === "income" && !row.forNextCycle) assigned = addAmounts(assigned, row.allocation);
-		if (row.kind === "expense" && row.date === today) spentTodayCents += row.amountCents;
+		if (row.kind === "expense") {
+			spent[row.envelope === "needs" ? "needsCents" : "wantsCents"] += row.amountCents;
+			if (row.date === today) spentTodayCents += row.amountCents;
+		}
 	}
 	const daysLeft = daysBetween(today, cycle.endDate) + 1;
 	const freeCents = cycle.envelopes.needsCents + cycle.envelopes.wantsCents;
 	const baseCents = Math.floor(Math.max(0, freeCents + spentTodayCents) / daysLeft);
 	const leftCents = Math.max(0, baseCents - spentTodayCents);
-	return { ...cycle.envelopes, assigned, daysLeft, leftCents };
+	const overCents = Math.max(0, spentTodayCents - baseCents);
+	const { envelopes, split, startDate, endDate } = cycle;
+	return {
+		...envelopes,
+		assigned,
+		spent,
+		split,
+		startDate,
+		endDate,
+		daysLeft,
+		leftCents,
+		overCents,
+	};
 }
 export const ensureOpen = mutation({
 	args: {},
@@ -272,5 +280,24 @@ export const ensureOpen = mutation({
 		const { _id: userId } = await requireUser(ctx);
 		const cycle = await ensureOpenCycle(ctx, getLimaDate(), userId);
 		return { cycleId: cycle._id, startDate: cycle.startDate, endDate: cycle.endDate };
+	},
+});
+
+export function isSplit({ needs, wants, savings }: Split) {
+	return (
+		[needs, wants, savings].every((part) => part >= 0 && part <= 100) &&
+		Math.round((needs + wants + savings) * 100) === 10000
+	);
+}
+
+/** Sobres: how the incomes are split from now on. What was already split stays where it is. */
+export const setSplit = mutation({
+	args: { split },
+	returns: v.null(),
+	handler: async (ctx, { split: value }) => {
+		const { cycle } = await requireWritableOpenCycle(ctx);
+		if (!isSplit(value)) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+		await ctx.db.patch("cycles", cycle._id, { split: value });
+		return null;
 	},
 });
