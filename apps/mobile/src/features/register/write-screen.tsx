@@ -1,8 +1,8 @@
 import { type ErrorBoundaryProps, useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
+import { Image, Pressable, ScrollView, View } from "react-native";
 import { useAppForm } from "@/lib/form";
-import { LoadError } from "@/lib/ui";
+import { KeyboardAvoidingView, LoadError } from "@/lib/ui";
 import { useOpenCycle } from "@/lib/use-open-cycle";
 import { Confirm, useDrafts } from "./confirm";
 import { CorrectScreen } from "./correct-screen";

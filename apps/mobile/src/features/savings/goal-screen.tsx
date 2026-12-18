@@ -1,11 +1,11 @@
-import { Image, KeyboardAvoidingView, Modal, Pressable, Text, View } from "react-native";
-import { checkAmount, parseCents } from "@/lib/amount";
+import { Image, Modal, Pressable, Text, View } from "react-native";
+import * as z from "zod/mini";
+import { amountSchema, parseCents } from "@/lib/amount";
 import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
-import { Eyebrow, errorText } from "@/lib/ui";
+import { Eyebrow, KeyboardAvoidingView, errorText } from "@/lib/ui";
 
-function checkName({ value }: { value: string }) {
-	return value.trim() ? undefined : "Ponle un nombre.";
-}
+/** The field limits it to 40 characters, as the server. */
+const nameSchema = z.string().check(z.trim(), z.minLength(1, "Ponle un nombre."));
 
 /**
  * A goal's full screen with the phone's keyboard, laid out as Corregir. «Nueva meta» asks the name
@@ -76,7 +76,7 @@ export function GoalScreen({
 						<Eyebrow>{label}</Eyebrow>
 						{name === undefined ? null : (
 							<View className="mt-3">
-								<form.AppField name="name" validators={{ onSubmit: checkName }}>
+								<form.AppField name="name" validators={{ onSubmit: nameSchema }}>
 									{(field) => (
 										<field.TextField
 											autoFocus
@@ -90,7 +90,7 @@ export function GoalScreen({
 							</View>
 						)}
 						{amount === undefined ? null : (
-							<form.AppField name="amount" validators={{ onSubmit: checkAmount }}>
+							<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
 								{(field) => (
 									<field.AmountField
 										autoFocus={name === undefined}

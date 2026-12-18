@@ -3,10 +3,11 @@ import { useStore } from "@tanstack/react-form";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import * as z from "zod/mini";
 import { parseCents } from "@/lib/amount";
 import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
+import { KeyboardAvoidingView } from "@/lib/ui";
 
 const NAME_MAX = 40;
 
@@ -19,9 +20,10 @@ const nameSchema = z
 		z.maxLength(NAME_MAX, `Máximo ${NAME_MAX} caracteres.`),
 	);
 
-function checkAmount({ value }: { value: string }) {
-	return parseCents(value) === null ? "Revisa el monto." : undefined;
-}
+/** Ingreso and Hoy: any amount, 0 included. */
+const amountSchema = z
+	.string()
+	.check(z.refine((value) => parseCents(value) !== null, "Revisa el monto."));
 
 export function OnboardingScreen() {
 	const profile = useQuery(api.profiles.myProfile);
@@ -91,13 +93,13 @@ export function OnboardingScreen() {
 						{first ? "Por ciclo de cobro." : "Lo que tienes ahora, sumando efectivo y cuentas."}
 					</Text>
 					{first ? (
-						<form.AppField name="income" validators={{ onSubmit: checkAmount }}>
+						<form.AppField name="income" validators={{ onSubmit: amountSchema }}>
 							{(field) => (
 								<field.AmountField accessibilityLabel="¿Cuánto ganas?" onSubmitEditing={submit} />
 							)}
 						</form.AppField>
 					) : (
-						<form.AppField name="today" validators={{ onSubmit: checkAmount }}>
+						<form.AppField name="today" validators={{ onSubmit: amountSchema }}>
 							{(field) => (
 								<field.AmountField
 									accessibilityLabel="¿Cuánto tienes hoy?"

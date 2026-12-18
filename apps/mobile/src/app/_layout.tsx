@@ -4,6 +4,7 @@ import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { Stack } from "expo-router";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, withUniwind } from "uniwind";
 import { authClient } from "@/lib/auth-client";
@@ -23,11 +24,13 @@ const convex = new ConvexReactClient(convexUrl, {
 export default function RootLayout() {
 	return (
 		<GestureRoot className="flex-1">
-			<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-				<ConvexBetterAuthProvider client={convex} authClient={authClient}>
-					<RootStack />
-				</ConvexBetterAuthProvider>
-			</SafeAreaListener>
+			<KeyboardProvider>
+				<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
+					<ConvexBetterAuthProvider client={convex} authClient={authClient}>
+						<RootStack />
+					</ConvexBetterAuthProvider>
+				</SafeAreaListener>
+			</KeyboardProvider>
 		</GestureRoot>
 	);
 }

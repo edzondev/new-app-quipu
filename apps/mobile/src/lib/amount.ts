@@ -1,3 +1,5 @@
+import * as z from "zod/mini";
+
 // Whole part: plain digits, or digits with commas only in groups of three ("1,500").
 // Decimal mark: a dot with any digits, or a final comma with 1–2 digits ("12,50", "1,500,50").
 const AMOUNT = /^(\d*|\d{1,3}(?:,\d{3})+)(?:\.(\d*)|,(\d{1,2}))?$/;
@@ -20,8 +22,9 @@ export function parseCents(raw: string): number | null {
 	return Number.isSafeInteger(cents) ? cents : null;
 }
 
-/** The amount field's check: a message when it is empty or not an amount. */
-export function checkAmount({ value }: { value: string }) {
-	if (!value.trim()) return "Escribe un monto.";
-	return parseCents(value) ? undefined : "Revisa el monto.";
-}
+/** The amount field of Corregir and Ahorros: empty, not an amount or 0 is refused. */
+export const amountSchema = z.string().check(
+	z.trim(),
+	z.minLength(1, { error: "Escribe un monto.", abort: true }),
+	z.refine((value) => Boolean(parseCents(value)), "Revisa el monto."),
+);

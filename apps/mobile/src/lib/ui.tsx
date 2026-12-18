@@ -4,7 +4,12 @@ import { formatCents } from "@quipu/backend/shared/format";
 import { ConvexError } from "convex/values";
 import type { ReactNode } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { useResolveClassNames } from "uniwind";
+import { KeyboardAvoidingView as KeyboardControllerAvoidingView } from "react-native-keyboard-controller";
+import { useResolveClassNames, withUniwind } from "uniwind";
+
+// Android is edge-to-edge, so the system does not resize the window for the keyboard: this does it,
+// also inside a Modal. Needs the KeyboardProvider of the root layout.
+export const KeyboardAvoidingView = withUniwind(KeyboardControllerAvoidingView);
 
 /** The message a mutation failed with: the server's own text, or a general one. */
 export function errorText(caught: unknown): string {
