@@ -225,8 +225,8 @@ const AMOUNT = {
 };
 
 /**
- * q-amt: «S/ 47.59» with a small currency and small céntimos. When the amount changes, the new one
- * rises in.
+ * q-amt: «S/ 47.59» with a small currency and small céntimos, «−S/ 80.00» below zero. When the
+ * amount changes, the new one rises in.
  */
 export function Amount({ cents, size }: { cents: number; size: keyof typeof AMOUNT }) {
 	const [whole, fraction] = formatCents(Math.abs(cents)).split(".");
@@ -234,7 +234,7 @@ export function Amount({ cents, size }: { cents: number; size: keyof typeof AMOU
 	return (
 		<LayoutAnimationConfig skipEntering>
 			<Animated.View key={cents} entering={rise} className="flex-row items-start">
-				<Text className={classes.currency}>S/</Text>
+				<Text className={classes.currency}>{cents < 0 ? "−S/" : "S/"}</Text>
 				<Text className={classes.whole}>{whole}</Text>
 				<Text className={classes.cents}>.{fraction}</Text>
 			</Animated.View>

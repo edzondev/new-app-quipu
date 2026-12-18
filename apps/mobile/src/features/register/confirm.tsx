@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
-import { parseCents } from "@/lib/amount";
+import { readAmount } from "@/lib/amount";
 import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
 import {
 	addMovements,
@@ -12,6 +12,7 @@ import {
 	setDemo,
 	showToast,
 	useDemo,
+	splitCents,
 } from "@/lib/demo";
 import { Icon } from "@/lib/icons";
 import {
@@ -43,12 +44,27 @@ import { interpret, type Spend } from "./interpret";
 
 export type Item = { concept: string; cents: number; kind: Envelope };
 
-/** «Anotado»: the spend is already saved; the amount, concept and envelope can still change. */
+/**
+ * «Anotado»: the spend is already saved. A new amount or concept is kept at «Listo», and only if the
+ * amount is valid; the envelope changes at once.
+ */
 export function SavedSheet({ id, onClose }: { id: number; onClose: () => void }) {
 	const movement = useDemo().movements.find((m) => m.id === id);
 	const [amount, setAmount] = useState(movement ? (movement.cents / 100).toFixed(2) : "");
 	const [concept, setConcept] = useState(movement?.concept ?? "");
+	const [error, setError] = useState("");
 	if (!movement || movement.kind === "income" || movement.kind === "extra") return null;
+
+	function done() {
+		const read = readAmount(amount);
+		if ("error" in read) {
+			setError(read.error);
+			return;
+		}
+		editMovement(id, { cents: read.cents, concept: concept.trim() || movement?.concept });
+		onClose();
+	}
+
 	return (
 		<View className="flex-1">
 			<View className="mb-1.5 flex-row items-center gap-2">
@@ -66,20 +82,14 @@ export function SavedSheet({ id, onClose }: { id: number; onClose: () => void })
 				value={amount}
 				onChangeText={(text) => {
 					setAmount(text);
-					const cents = parseCents(text);
-					if (cents) editMovement(id, { cents });
+					setError("");
 				}}
 			/>
-			<ConceptInput
-				value={concept}
-				onChangeText={(text) => {
-					setConcept(text);
-					if (text.trim()) editMovement(id, { concept: text });
-				}}
-			/>
+			{error ? <Help warn>{error}</Help> : null}
+			<ConceptInput value={concept} onChangeText={setConcept} />
 			<EnvelopePicker value={movement.kind} onChange={(kind) => editMovement(id, { kind })} />
 			<SheetActions>
-				<Button label="Listo" onPress={onClose} />
+				<Button label="Listo" onPress={done} />
 				<TextButton
 					label="Deshacer"
 					onPress={() => {
@@ -101,20 +111,22 @@ const NEXT_ENVELOPE: Record<Envelope, Envelope> = {
 /** Several spends in one phrase. Touching one moves it to the next envelope. */
 export function MultiSheet({
 	items: heard,
+	quote = "Taxi 12.50, menú 15 y 8 de pasaje",
 	onClose,
 	onAgain,
 }: {
 	items: Item[];
+	quote?: string;
 	onClose: () => void;
 	onAgain: () => void;
 }) {
 	const [items, setItems] = useState(heard);
 	return (
 		<View className="flex-1">
-			<Quote>Taxi 12.50, menú 15 y 8 de pasaje</Quote>
+			<Quote>{quote}</Quote>
 			{items.map((item, index) => (
 				<TapRow
-					key={item.concept}
+					key={index}
 					label={`${item.concept}, ${money(item.cents)}, sobre ${ENVELOPE_LABELS[item.kind]}. Tocar para cambiar de sobre`}
 					onPress={() => {
 						void Haptics.selectionAsync();
@@ -174,6 +186,7 @@ export function IncomeSheet({
 	onAgain: () => void;
 }) {
 	const { split } = useDemo();
+	const shares = splitCents(item.cents, split);
 	const [type, setType] = useState<"cycle" | "extra">("cycle");
 	const percents: Record<Envelope, number> = {
 		needs: split.needs,
@@ -201,7 +214,7 @@ export function IncomeSheet({
 								</Text>
 							</View>
 							<Text className="font-sans text-sm text-success tabular-nums">
-								+{money(Math.round((item.cents * percents[envelope]) / 100))}
+								+{money(shares[envelope])}
 							</Text>
 						</View>
 					))}
@@ -348,23 +361,38 @@ export function RuleSheet({ onClose }: { onClose: () => void }) {
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
 
-/** Escribir: one line that Quipu reads as you type. */
+/**
+ * Escribir: one line that Quipu reads as you type. With more than one spend in it («taxi 12 y café
+ * 9.50») «Guardar» takes them all to the review of several spends.
+ */
 export function TypeSheet({
 	onSave,
+	onMany,
 }: {
 	onSave: (concept: string, cents: number, envelope: Envelope) => void;
+	onMany: (items: Item[], quote: string) => void;
 }) {
 	const [text, setText] = useState("");
 	const [envelope, setEnvelope] = useState<Envelope | null>(null);
-	const spend = interpret(text).find(
+	const spends = interpret(text).filter(
 		(movement): movement is Spend => movement.kind === "spend" && Boolean(movement.amountCents),
 	);
+	const spend = spends.length === 1 ? spends[0] : undefined;
 	const cents = spend?.amountCents ?? 0;
 	const chosen = envelope ?? spend?.pocket ?? "wants";
 	const concept = spend?.note || "Gasto";
 
 	function save() {
 		if (spend) onSave(concept, cents, chosen);
+		else if (spends.length > 1)
+			onMany(
+				spends.map((s) => ({
+					concept: s.note || "Gasto",
+					cents: s.amountCents ?? 0,
+					kind: s.pocket,
+				})),
+				text.trim(),
+			);
 	}
 
 	return (
@@ -416,8 +444,19 @@ export function TypeSheet({
 					<EnvelopePicker value={chosen} onChange={setEnvelope} />
 				</View>
 			) : null}
+			{spends.length > 1 ? (
+				<View className="mt-[18px]">
+					<Eyebrow>{spends.length} gastos</Eyebrow>
+					{spends.map((s, index) => (
+						<View key={index} className="min-h-11 flex-row items-center justify-between gap-3">
+							<RowName>{s.note || "Gasto"}</RowName>
+							<RowValue>{money(s.amountCents ?? 0)}</RowValue>
+						</View>
+					))}
+				</View>
+			) : null}
 			<SheetActions>
-				<Button label="Guardar" waiting={!spend} onPress={save} />
+				<Button label="Guardar" waiting={spends.length === 0} onPress={save} />
 			</SheetActions>
 		</View>
 	);

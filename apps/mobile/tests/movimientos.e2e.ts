@@ -22,10 +22,12 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 		await screen.getByRole("tab", "Movimientos").tap();
 
 		await screen.getByText("Café").swipe({ direction: "left" });
+		await screen.getByText("¿Eliminar este movimiento?").waitFor();
+		await screen.getByText("Eliminar").tap();
 
 		await screen.getByText("Café eliminado").waitFor();
 		await agent.assert(
-			`${top.none} La fila Café ya no está: «HOY» muestra S/ 12.50 solo con Taxi. Sobre el botón «Hablar» flota un aviso «Café eliminado» con el botón «Deshacer». No hay ningún diálogo de confirmación. ${tabs}`,
+			`${top.none} La fila Café ya no está: «HOY» muestra S/ 12.50 solo con Taxi. Sobre el botón «Hablar» flota un aviso «Café eliminado» con el botón «Deshacer». ${tabs}`,
 			look,
 		);
 	});

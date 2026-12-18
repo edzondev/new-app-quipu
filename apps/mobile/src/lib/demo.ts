@@ -123,16 +123,22 @@ export function spendableToday(demo: Demo): number {
 	return Math.round(demo.ngStart / demo.daysLeft) - demo.spent;
 }
 
+/** An income split into the envelopes. Ahorro keeps what rounding leaves, so the three add up. */
+export function splitCents(cents: number, split: Demo["split"]): Record<Envelope, number> {
+	const needs = Math.round((cents * split.needs) / 100);
+	const wants = Math.round((cents * split.wants) / 100);
+	return { needs, wants, savings: cents - needs - wants };
+}
+
 /** What `movement` does to the envelopes, applied once (`sign` 1) or undone (`sign` -1). */
 function applied(money: Money, movement: DemoMovement, sign: 1 | -1, split: Demo["split"]): Money {
 	const envelopes = { ...money.envelopes };
 	let { ngStart, spent } = money;
 	if (movement.kind === "income") {
-		const needs = Math.round((movement.cents * split.needs) / 100);
-		const wants = Math.round((movement.cents * split.wants) / 100);
+		const { needs, wants, savings } = splitCents(movement.cents, split);
 		envelopes.needs += sign * needs;
 		envelopes.wants += sign * wants;
-		envelopes.savings += sign * (movement.cents - needs - wants);
+		envelopes.savings += sign * savings;
 		if (movement.daysAgo === 0) ngStart += sign * (needs + wants);
 	} else if (movement.kind === "extra") {
 		envelopes.savings += sign * movement.cents;
@@ -171,14 +177,13 @@ export function setIncome(incomeCents: number) {
 /** «Empezar» after Tu reparto: the first day of the cycle, with nothing noted yet. */
 export function startFirstDay() {
 	update((current) => {
-		const needs = Math.round((current.incomeCents * current.split.needs) / 100);
-		const wants = Math.round((current.incomeCents * current.split.wants) / 100);
+		const envelopes = splitCents(current.incomeCents, current.split);
 		return {
 			session: "in",
 			cycleDay: 1,
 			daysLeft: 30,
-			envelopes: { needs, wants, savings: current.incomeCents - needs - wants },
-			ngStart: needs + wants,
+			envelopes,
+			ngStart: envelopes.needs + envelopes.wants,
 			spent: 0,
 			movements: [],
 			goals: [],

@@ -59,7 +59,7 @@ const PHRASES: Phrase[] = [
 type Content =
 	| { k: "voice"; phrase: number }
 	| { k: "saved"; id: number }
-	| { k: "multi"; items: Item[] }
+	| { k: "multi"; items: Item[]; quote?: string }
 	| { k: "income"; item: { concept: string; cents: number } }
 	| { k: "error" }
 	| { k: "ask" }
@@ -342,7 +342,12 @@ export function RegisterDock() {
 						) : content.k === "saved" ? (
 							<SavedSheet id={content.id} onClose={sheet.close} />
 						) : content.k === "multi" ? (
-							<MultiSheet items={content.items} onClose={sheet.close} onAgain={again} />
+							<MultiSheet
+								items={content.items}
+								quote={content.quote}
+								onClose={sheet.close}
+								onAgain={content.quote ? () => sheet.swap({ k: "type" }) : again}
+							/>
 						) : content.k === "income" ? (
 							<IncomeSheet item={content.item} onClose={sheet.close} onAgain={again} />
 						) : content.k === "error" ? (
@@ -354,7 +359,10 @@ export function RegisterDock() {
 						) : content.k === "rule" ? (
 							<RuleSheet onClose={sheet.close} />
 						) : (
-							<TypeSheet onSave={typed} />
+							<TypeSheet
+								onSave={typed}
+								onMany={(items, quote) => sheet.swap({ k: "multi", items, quote })}
+							/>
 						)}
 					</Animated.View>
 				) : null}

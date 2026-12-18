@@ -7,7 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { DockButtons, VoiceListening } from "@/features/register";
 import { parseCents } from "@/lib/amount";
 import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
-import { setIncome, startFirstDay, useDemo } from "@/lib/demo";
+import { setIncome, splitCents, startFirstDay, useDemo } from "@/lib/demo";
 import {
 	Button,
 	Chevron,
@@ -182,7 +182,7 @@ export function SplitScreen() {
 								</View>
 								<RowSub>{SUBS[envelope]}</RowSub>
 							</View>
-							<RowValue>{money(Math.round((incomeCents * parts[envelope]) / 100))}</RowValue>
+							<RowValue>{money(splitCents(incomeCents, split)[envelope])}</RowValue>
 						</Animated.View>
 					))}
 					<Animated.View entering={step(3)} className="mt-2">

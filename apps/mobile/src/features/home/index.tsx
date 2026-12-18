@@ -67,7 +67,8 @@ export function HomeScreen() {
 				</View>
 				<Eyebrow>{canSpend < 0 ? "Hoy te pasaste" : "Puedes gastar hoy"}</Eyebrow>
 				<View className="mt-2.5">
-					<Amount cents={canSpend} size={canSpend < 0 ? "xlWarn" : "xl"} />
+					{/* «Hoy te pasaste» already says it is over: the amount shows by how much, without a sign. */}
+					<Amount cents={Math.abs(canSpend)} size={canSpend < 0 ? "xlWarn" : "xl"} />
 				</View>
 				<Cord day={demo.cycleDay} />
 				<View className="flex-row justify-between">

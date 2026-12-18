@@ -1,7 +1,7 @@
 // Editing a movement, from Inicio or Movimientos.
 import { useState } from "react";
 import { View } from "react-native";
-import { parseCents } from "@/lib/amount";
+import { readAmount } from "@/lib/amount";
 import { deleteMovement, editMovement, type Kind, useDemo } from "@/lib/demo";
 import {
 	AmountInput,
@@ -10,6 +10,7 @@ import {
 	EnvelopePicker,
 	Eyebrow,
 	Heading,
+	Help,
 	Lead,
 	money,
 	Pill,
@@ -24,6 +25,7 @@ export function MovementSheet({ id, onClose }: { id: number; onClose: () => void
 	const [amount, setAmount] = useState(movement ? (movement.cents / 100).toFixed(2) : "");
 	const [concept, setConcept] = useState(movement?.concept ?? "");
 	const [kind, setKind] = useState<Kind>(movement?.kind ?? "needs");
+	const [error, setError] = useState("");
 	if (!movement) return null;
 	if (confirming) return <MovementDelete id={id} onClose={onClose} />;
 	return (
@@ -32,7 +34,14 @@ export function MovementSheet({ id, onClose }: { id: number; onClose: () => void
 				<Eyebrow>{kind === "income" || kind === "extra" ? "Ingreso" : "Gasto"}</Eyebrow>
 				{movement.pending ? <Pill label="Pendiente" /> : null}
 			</View>
-			<AmountInput value={amount} onChangeText={setAmount} />
+			<AmountInput
+				value={amount}
+				onChangeText={(text) => {
+					setAmount(text);
+					setError("");
+				}}
+			/>
+			{error ? <Help warn>{error}</Help> : null}
 			<ConceptInput value={concept} onChangeText={setConcept} />
 			{kind === "income" || kind === "extra" ? null : (
 				<EnvelopePicker value={kind} onChange={setKind} />
@@ -41,12 +50,12 @@ export function MovementSheet({ id, onClose }: { id: number; onClose: () => void
 				<Button
 					label="Guardar"
 					onPress={() => {
-						const cents = parseCents(amount);
-						editMovement(id, {
-							concept: concept.trim() || "Gasto",
-							kind,
-							...(cents ? { cents } : {}),
-						});
+						const read = readAmount(amount);
+						if ("error" in read) {
+							setError(read.error);
+							return;
+						}
+						editMovement(id, { concept: concept.trim() || "Gasto", kind, cents: read.cents });
 						onClose();
 					}}
 				/>

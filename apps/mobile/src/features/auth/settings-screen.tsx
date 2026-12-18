@@ -16,6 +16,7 @@ import {
 	showToast,
 	signOut,
 	useDemo,
+	splitCents,
 } from "@/lib/demo";
 import { Icon } from "@/lib/icons";
 import {
@@ -373,7 +374,7 @@ export function EnvelopesScreen() {
 	const demo = useDemo();
 	const [split, setSplit] = useState(demo.split);
 	const savings = 100 - split.needs - split.wants;
-	const share = (percent: number) => money(Math.round((demo.incomeCents * percent) / 100));
+	const shares = splitCents(demo.incomeCents, split);
 	return (
 		<View className="flex-1 bg-background pt-safe">
 			<TopBar onBack={router.back} />
@@ -403,7 +404,7 @@ export function EnvelopesScreen() {
 								setSplit(next);
 							}}
 						/>
-						<RowSub>{share(split[envelope])} por ciclo</RowSub>
+						<RowSub>{money(shares[envelope])} por ciclo</RowSub>
 					</View>
 				))}
 				<View className="mt-[22px]">
@@ -415,7 +416,7 @@ export function EnvelopesScreen() {
 						<RowValue>{savings}%</RowValue>
 					</View>
 					<View className="mt-1.5">
-						<RowSub>Lo que queda: {share(savings)} por ciclo</RowSub>
+						<RowSub>Lo que queda: {money(shares.savings)} por ciclo</RowSub>
 					</View>
 				</View>
 				<View className="mt-[22px]">
@@ -752,7 +753,8 @@ export function BankAppsScreen() {
 				<Button
 					label="Listo"
 					onPress={() => {
-						setDemo({ bankNotice: true });
+						// The simulated notice is a Yape one: without Yape on, none comes.
+						setDemo({ bankNotice: banks.yape });
 						router.dismissTo("/settings");
 					}}
 				/>
