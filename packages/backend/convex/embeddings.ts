@@ -53,20 +53,33 @@ export async function deleteEmbedding(ctx: MutationCtx, transactionId: Id<"trans
 /**
  * Makes the vector of a movement's concept after the mutation ends, so saving never waits for
  * OpenAI. The old vector goes first: if OpenAI fails, the movement has none instead of a wrong one.
+ * When editing, `before` is the concept it had: the vector of the same concept is still right.
  */
 export async function refreshEmbedding(
 	ctx: MutationCtx,
 	transactionId: Id<"transactions">,
 	note: string | undefined,
+	before?: string,
 ) {
+	if (note === before && (await findEmbedding(ctx, transactionId))) return;
 	await deleteEmbedding(ctx, transactionId);
-	if (note) await ctx.scheduler.runAfter(0, internal.embeddings.generate, { transactionId, note });
+	// Without the concept: Convex keeps the arguments for days, also after deleting the account.
+	if (note) await ctx.scheduler.runAfter(0, internal.embeddings.generate, { transactionId });
 }
 
+export const getNote = internalQuery({
+	args: { transactionId: v.id("transactions") },
+	returns: v.union(v.string(), v.null()),
+	handler: async (ctx, { transactionId }) =>
+		(await ctx.db.get("transactions", transactionId))?.note ?? null,
+});
+
 export const generate = internalAction({
-	args: { transactionId: v.id("transactions"), note: v.string() },
+	args: { transactionId: v.id("transactions") },
 	returns: v.null(),
-	handler: async (ctx, { transactionId, note }): Promise<null> => {
+	handler: async (ctx, { transactionId }): Promise<null> => {
+		const note: string | null = await ctx.runQuery(internal.embeddings.getNote, { transactionId });
+		if (!note) return null;
 		const embedding = await embedText(note);
 		return await ctx.runMutation(internal.embeddings.save, { transactionId, note, embedding });
 	},

@@ -40,8 +40,8 @@ export const reserveCodeSend = internalMutation({
 	},
 });
 
-export async function limitWrites(ctx: MutationCtx, userId: string) {
-	const result = await limiter.limit(ctx, "writes", { key: userId });
+export async function limitWrites(ctx: MutationCtx, userId: string, count = 1) {
+	const result = await limiter.limit(ctx, "writes", { key: userId, count });
 	if (!result.ok) throw new ConvexError(TOO_FAST);
 }
 

@@ -1,7 +1,8 @@
+import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { type Harness, harness, onboardUser, TODAY } from "./harness";
-import { embeddingsFail, languageModel, modelFinds, modelSays } from "./openai-mock";
+import { embeddingModel, languageModel, modelFinds, modelSays } from "./openai-mock";
 
 beforeEach(() => {
 	vi.spyOn(console, "error").mockImplementation(() => {});
@@ -206,11 +207,22 @@ describe("the examples", () => {
 		expect(prompt).not.toContain("777");
 	});
 
-	test("failing to find them does not stop the interpretation", async () => {
+	test("failing to find them does not stop the interpretation, nor logs the phrase", async () => {
 		const { read } = await ana();
-		embeddingsFail();
-		modelFinds({ type: "needs", amount: 12, note: "Taxi" });
-		expect(await read("taxi 12")).toHaveLength(1);
+		const log = vi.spyOn(console, "error");
+		embeddingModel.doEmbed = async () => {
+			throw new APICallError({
+				message: "Incorrect API key provided",
+				url: "https://api.openai.com/v1/embeddings",
+				requestBodyValues: { input: ["psicólogo 80"] },
+				statusCode: 401,
+			});
+		};
+		modelFinds({ type: "needs", amount: 80, note: "Psicólogo" });
+		expect(await read("psicólogo 80")).toHaveLength(1);
+		expect(log).toHaveBeenCalledOnce();
+		expect(JSON.stringify(log.mock.calls)).toContain("401");
+		expect(JSON.stringify(log.mock.calls)).not.toContain("psicólogo");
 	});
 });
 

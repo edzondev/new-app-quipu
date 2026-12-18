@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import { type Harness, harness, onboardUser, TODAY } from "./harness";
-import { embeddingModel, embeddingsFail, vectorOf } from "./openai-mock";
+import { embeddingModel, embeddingsFail, resetOpenAI, vectorOf } from "./openai-mock";
 
 // What a failed generation logs stays out of the test output, and can be checked.
 beforeEach(() => {
@@ -111,6 +111,36 @@ describe("editing a movement", () => {
 		expect(await vectors(t)).toEqual([]);
 	});
 
+	test("correcting only the amount keeps the vector and asks for no other", async () => {
+		const t = harness();
+		const ana = await onboardUser(t, "ana@correo.com", "Ana");
+		const id = await spend(ana, "Taxi");
+		await finish(t);
+		const before = await vectors(t);
+		expect(before).toHaveLength(1);
+		embeddingsFail();
+		await ana.as.mutation(api.transactions.updateExpense, {
+			id,
+			amountCents: 1_500,
+			envelope: "wants",
+			note: "Taxi",
+		});
+		await finish(t);
+		expect(await vectors(t)).toEqual(before);
+	});
+
+	test("correcting only the amount makes the vector that was missing", async () => {
+		const t = harness();
+		const ana = await onboardUser(t, "ana@correo.com", "Ana");
+		embeddingsFail();
+		const id = await spend(ana, "Taxi");
+		await finish(t);
+		resetOpenAI();
+		await edit(ana, id, "Taxi");
+		await finish(t);
+		expect(await vectors(t)).toMatchObject([{ transactionId: id, embedding: vectorOf("Taxi") }]);
+	});
+
 	test("removing the concept removes the vector", async () => {
 		const t = harness();
 		const ana = await onboardUser(t, "ana@correo.com", "Ana");
@@ -162,6 +192,15 @@ describe("deleting", () => {
 		await ana.as.mutation(api.transactions.deleteExpense, { id });
 		await finish(t);
 		expect(await vectors(t)).toEqual([]);
+	});
+
+	test("the concept stays in no scheduled function, which outlive the account", async () => {
+		const t = harness();
+		const ana = await onboardUser(t, "ana@correo.com", "Ana");
+		await spend(ana, "Psicólogo");
+		const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").take(5));
+		expect(jobs).toHaveLength(1);
+		expect(JSON.stringify(jobs)).not.toContain("Psicólogo");
 	});
 
 	test("the account takes only its own vectors, beyond one batch", async () => {

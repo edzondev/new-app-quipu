@@ -29,7 +29,7 @@ const taxi = {
 };
 
 describe("addMovements", () => {
-	test("saves all of them, each in its envelope, and gives their ids in order", async () => {
+	test("saves all of them, each in its envelope, and gives their ids, the incomes first", async () => {
 		const { as, home, rows } = await ana();
 		const ids = await as.mutation(api.transactions.addMovements, {
 			movements: [
@@ -46,8 +46,34 @@ describe("addMovements", () => {
 		});
 		const saved = await rows();
 		expect(ids.map((id) => saved.find((row) => row.id === id)?.amountCents)).toEqual([
-			1_200, 800, 500, 10_000,
+			10_000, 1_200, 800, 500,
 		]);
+	});
+
+	test("a saving can come out of an income said after it, and both can be undone", async () => {
+		const { as, home } = await ana();
+		const before = await home();
+		const ids = await as.mutation(api.transactions.addMovements, {
+			movements: [
+				{ kind: "saving", amountCents: 11_000 },
+				{ kind: "income", amountCents: 10_000 },
+			],
+		});
+		expect((await home()).savingsCents).toBe(10_000 + 2_000 - 11_000);
+		await as.mutation(api.transactions.deleteMovements, { ids });
+		expect(await home()).toEqual(before);
+	});
+
+	test("each movement counts for the limit of 60 a minute", async () => {
+		const { as, rows } = await ana();
+		const movements = Array.from({ length: 20 }, () => taxi);
+		vi.advanceTimersByTime(61_000);
+		for (let i = 0; i < 3; i++) await as.mutation(api.transactions.addMovements, { movements });
+		const before = await rows();
+		await expect(as.mutation(api.transactions.addMovements, { movements: [taxi] })).rejects.toThrow(
+			/Vas muy rápido/,
+		);
+		expect(await rows()).toEqual(before);
 	});
 
 	test.each([
@@ -180,6 +206,26 @@ describe("«Deshacer»", () => {
 		expect(await everything(person, "2026-10-22")).toEqual(before);
 	});
 
+	test("the latest 5 are by day, also when one of another day came back", async () => {
+		const person = await ana();
+		await person.as.mutation(api.transactions.addMovements, {
+			movements: [{ ...taxi, note: "De ayer" }],
+		});
+		const [old] = await person.rows();
+		if (!old) throw new Error("The expense was not saved");
+		vi.advanceTimersByTime(DAY);
+		const today = "2026-10-21";
+		await person.as.mutation(api.transactions.addMovements, {
+			movements: Array.from({ length: 5 }, () => taxi),
+		});
+		await person.as.mutation(api.transactions.deleteMovements, { ids: [old.id] });
+		await person.as.mutation(api.transactions.addMovements, {
+			movements: [{ ...taxi, note: "De ayer", date: old.date }],
+		});
+		const { rows } = await person.as.query(api.transactions.list, { today, limit: 5 });
+		expect(rows.map((row) => row.date)).toEqual(Array.from({ length: 5 }, () => today));
+	});
+
 	test("a contribution comes back to its goal", async () => {
 		const person = await ana();
 		await person.as.mutation(api.goals.add, { name: "Viaje", targetCents: 5_000 });
@@ -213,6 +259,26 @@ describe("«Deshacer»", () => {
 		const before = await everything(person);
 		await deleteAndUndo(person);
 		expect(await everything(person)).toEqual(before);
+	});
+
+	test("an income that came from the cycle before comes back to this one", async () => {
+		const person = await ana();
+		vi.setSystemTime(new Date("2026-11-13T17:00:00Z"));
+		await person.as.mutation(api.transactions.addIncome, { amountCents: 250_000 });
+		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
+		await person.as.mutation(api.cycles.ensureOpen, {});
+		const before = await everything(person, "2026-11-15");
+		expect((await deleteAndUndo(person, "2026-11-15")).date).toBe("2026-11-13");
+		expect(await everything(person, "2026-11-15")).toEqual(before);
+
+		// No earlier than that window, and nothing else has an earlier day.
+		for (const movement of [
+			{ kind: "income" as const, amountCents: 100, date: "2026-11-11" },
+			{ ...taxi, date: "2026-11-13" },
+		])
+			await expect(
+				person.as.mutation(api.transactions.addMovements, { movements: [movement] }),
+			).rejects.toThrow(/Revisa/);
 	});
 
 	test("an income that waits for the next cycle keeps waiting", async () => {
@@ -254,6 +320,7 @@ describe("deleteMovements", () => {
 		});
 		await as.mutation(api.transactions.deleteMovements, { ids });
 		expect({ home: await home(), rows: await rows() }).toEqual(before);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		await t.run(async (ctx) => {
 			expect(await ctx.db.query("transactionEmbeddings").take(5)).toEqual([]);
 		});
@@ -361,6 +428,27 @@ describe("the reparto", () => {
 		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
 		await as.mutation(api.cycles.ensureOpen, {});
 		expect((await home("2026-11-15")).split).toEqual({ needs: 10, wants: 20, savings: 70 });
+	});
+
+	test("after it, correcting the amount of an old income keeps how it was split", async () => {
+		const { as, home, rows } = await ana();
+		await as.mutation(api.transactions.addMovements, {
+			movements: [{ kind: "income", amountCents: 50_000 }],
+		});
+		const [income] = await rows();
+		if (!income) throw new Error("The income was not saved");
+		// All of its Ahorro is already set aside.
+		await as.mutation(api.transactions.addMovements, {
+			movements: [{ kind: "saving", amountCents: 20_000 }],
+		});
+		await as.mutation(api.cycles.setSplit, { split: { needs: 80, wants: 15, savings: 5 } });
+		const before = await home();
+		await as.mutation(api.transactions.updateIncome, { id: income.id, amountCents: 51_000 });
+		expect(await home()).toMatchObject({
+			needsCents: before.needsCents + 600,
+			wantsCents: before.wantsCents + 200,
+			savingsCents: before.savingsCents + 200,
+		});
 	});
 
 	test("after it, correcting only the concept of an old income moves no money", async () => {

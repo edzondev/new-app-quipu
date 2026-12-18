@@ -1,5 +1,5 @@
 import { openai, type OpenAILanguageModelResponsesOptions } from "@ai-sdk/openai";
-import { generateText, Output } from "ai";
+import { APICallError, generateText, Output } from "ai";
 import { type Infer, v } from "convex/values";
 import * as z from "zod/mini";
 import { action, type ActionCtx } from "./_generated/server";
@@ -150,7 +150,9 @@ async function findExamples(ctx: ActionCtx, userId: string, phrase: string): Pro
 			note && tipo ? [{ concepto: note, tipo }] : [],
 		);
 	} catch (error) {
-		console.error("No examples for the interpreter", error);
+		// Not the error itself: an APICallError carries the request, with what the person said.
+		const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+		console.error("No examples for the interpreter", error instanceof Error && error.name, status);
 		return [];
 	}
 }

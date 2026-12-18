@@ -195,8 +195,8 @@ const common = {
 };
 
 /**
- * Saves the movements of one phrase: all of them, or none if one cannot be saved. It gives their ids
- * for «Deshacer», which deletes them. It also brings back a deleted movement, with the day and, for an
+ * Saves the movements of one phrase: all of them, or none if one cannot be saved. It gives their ids,
+ * in the order they were saved, for «Deshacer», which deletes them. It also brings back a deleted movement, with the day and, for an
  * income, the allocation that `list` gave.
  */
 export const addMovements = mutation({
@@ -217,12 +217,24 @@ export const addMovements = mutation({
 	},
 	returns: v.array(v.id("transactions")),
 	handler: async (ctx, { movements }) => {
-		const { userId, cycle: first, today } = await requireWritableOpenCycle(ctx);
+		await requireUser(ctx);
 		if (movements.length < 1 || movements.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
+		const { userId, cycle: first, today } = await requireWritableOpenCycle(ctx, movements.length);
 		const ids = [];
-		for (const { date = today, ...movement } of movements) {
-			if (!z.iso.date().safeParse(date).success || date < first.startDate || date > today)
-				throw new ConvexError(BAD_INPUT);
+		// The incomes first: «ahorré 200 y me pagaron 2500» saves out of what was just paid.
+		const ordered = [
+			...movements.filter(({ kind }) => kind === "income"),
+			...movements.filter(({ kind }) => kind !== "income"),
+		];
+		for (const { date = today, ...movement } of ordered) {
+			if (!z.iso.date().safeParse(date).success || date > today) throw new ConvexError(BAD_INPUT);
+			// An income of the last days of the cycle before is in this one with its own day. Monthly
+			// cycles have the longest window.
+			const inCycle =
+				movement.kind === "income"
+					? isEarlyIncomeWindow("monthly", date, addDays(first.startDate, -1))
+					: date >= first.startDate;
+			if (!inCycle) throw new ConvexError(BAD_INPUT);
 			// The one before changed the envelopes.
 			const cycle = await ctx.db.get("cycles", first._id);
 			if (!cycle) throw new Error("Missing cycle");
@@ -276,7 +288,7 @@ export const updateExpense = mutation({
 		await ctx.db.patch("cycles", cycle._id, {
 			envelopes: patchEnvelope(without, AMOUNT_KEYS[envelope], -amountCents),
 		});
-		await refreshEmbedding(ctx, id, note);
+		await refreshEmbedding(ctx, id, note, row.note);
 
 		return null;
 	},
@@ -341,6 +353,20 @@ export const addIncome = mutation({
 	},
 });
 
+/**
+ * The new amount goes where the old one went, in the same proportions: the reparto may have changed
+ * since, and correcting an income must not move what was already split.
+ */
+function reallocate(
+	{ amountCents: old, allocation }: Extract<Doc<"transactions">, { kind: "income" }>,
+	amountCents: number,
+): EnvelopeAmounts {
+	if (amountCents === old) return allocation;
+	const wantsCents = Math.floor((amountCents * allocation.wantsCents) / old);
+	const savingsCents = Math.floor((amountCents * allocation.savingsCents) / old);
+	return { needsCents: amountCents - wantsCents - savingsCents, wantsCents, savingsCents };
+}
+
 export const updateIncome = mutation({
 	args: {
 		id: v.id("transactions"),
@@ -353,12 +379,7 @@ export const updateIncome = mutation({
 		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
 		const result = movement.safeParse({ amountCents, note });
 		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		// The same amount keeps its allocation: the reparto may have changed since, and correcting the
-		// concept must not move money.
-		const allocation =
-			amountCents === row.amountCents
-				? row.allocation
-				: applyIncome(ZERO_AMOUNTS, amountCents, cycle.split, row.toSavings).allocation;
+		const allocation = reallocate(row, amountCents);
 		const envelopes = addAmounts(
 			subtractAmounts(cycle.envelopes, row.forNextCycle ? ZERO_AMOUNTS : row.allocation),
 			allocation,
@@ -367,7 +388,7 @@ export const updateIncome = mutation({
 		const cleanNote = result.data.note || undefined;
 		await ctx.db.patch("transactions", id, { amountCents, allocation, note: cleanNote });
 		if (!row.forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
-		await refreshEmbedding(ctx, id, cleanNote);
+		await refreshEmbedding(ctx, id, cleanNote, row.note);
 
 		return null;
 	},
@@ -425,7 +446,7 @@ export const updateSaving = mutation({
 		const cleanNote = result.data.note || undefined;
 		await moveSaving(ctx, cycle, row, amountCents);
 		await ctx.db.patch("transactions", id, { amountCents, note: cleanNote });
-		await refreshEmbedding(ctx, id, cleanNote);
+		await refreshEmbedding(ctx, id, cleanNote, row.note);
 		return null;
 	},
 });
@@ -471,13 +492,13 @@ export const list = query({
 		if (!z.iso.date().safeParse(today).success || !limitSchema.safeParse(limit).success)
 			throw new ConvexError(BAD_INPUT);
 		const { cycle } = await requireOpenCycle(ctx, today);
-		const take = limit ?? MAX_LISTED;
 		const own = await ctx.db
 			.query("transactions")
 			.withIndex("by_cycleId", (q) => q.eq("cycleId", cycle._id))
 			.order("desc")
-			.take(take);
-		const rows = own.sort(newestFirst);
+			.take(MAX_LISTED);
+		// Cut once in order: a movement brought back with «Deshacer» is new, with an older day.
+		const rows = own.sort(newestFirst).slice(0, limit);
 		return {
 			startDate: cycle.startDate,
 			endDate: cycle.endDate,

@@ -229,9 +229,9 @@ async function ensureOpenCycle(ctx: MutationCtx, today: string, userId: string) 
 	return cycle;
 }
 
-export async function requireWritableOpenCycle(ctx: MutationCtx) {
+export async function requireWritableOpenCycle(ctx: MutationCtx, writes = 1) {
 	const open = await requireOpenCycle(ctx);
-	await limitWrites(ctx, open.userId);
+	await limitWrites(ctx, open.userId, writes);
 	return open;
 }
 export async function getDayBudget(ctx: QueryCtx, cycle: Doc<"cycles">, today: string) {
