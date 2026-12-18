@@ -111,6 +111,7 @@ export function MovementSheet({
 							movement={movement}
 							size="sheet"
 							editing
+							disabled={busy}
 							onChange={setMovement}
 							onAmountPress={() => setCorrecting(true)}
 						/>

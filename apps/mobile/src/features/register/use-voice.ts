@@ -8,10 +8,14 @@ const SILENCE_MS = 2_000;
 const NOTHING_HEARD_MS = 8_000;
 /** `volumechange` goes from −2 to 10; above this the wave shows a voice. */
 const VOICE_VOLUME = 2;
+/** How long the next attempt waits for the «end» of the one it interrupted before starting anyway. */
+const END_WAIT_MS = 1_000;
+
+type Locale = { lang: string; onDevice: boolean };
 
 export type VoiceStep = "listening" | "understanding" | "heard" | "failed";
 
-async function chooseLocale() {
+async function chooseLocale(): Promise<Locale> {
 	try {
 		const { locales, installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales({});
 		const { lang, installed } = pickLocale(installedLocales, locales);
@@ -36,7 +40,7 @@ async function askPermission(): Promise<boolean> {
 }
 
 /** Starts the recognizer. False when it would not start. */
-function listen(lang: string, onDevice: boolean): boolean {
+function listen({ lang, onDevice }: Locale): boolean {
 	try {
 		ExpoSpeechRecognitionModule.start({
 			lang,
@@ -65,9 +69,14 @@ export function useVoice(onHeard: (text: string) => void) {
 	// Grows on every start and every cancel. After each wait, an attempt that is no longer this
 	// number gives up: another one started or it was cancelled.
 	const attempt = useRef(0);
-	// The attempt whose recognizer is running; recognizer events only count for it. Nothing waits
-	// for a cancelled attempt's «end»: if it never comes, the next attempt still ends with its own.
+	// The attempt whose recognizer is running; recognizer events only count for it.
 	const listening = useRef<number | null>(null);
+	// The recognizer still owes the «end» of the last session it started, also after drop(). The
+	// next session only starts once it comes, so a late notice of an interrupted attempt never
+	// falls on the new one.
+	const owesEnd = useRef(false);
+	// The language of an attempt waiting for that «end».
+	const waiting = useRef<Locale | null>(null);
 	const finals = useRef<string[]>([]);
 	const latest = useRef("");
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -82,10 +91,11 @@ export function useVoice(onHeard: (text: string) => void) {
 		if (heard) onHeard(heard);
 	}
 
-	/** Ends the current attempt without asking for its result. */
+	/** Ends the current attempt without asking for its result. Its «end» is still owed. */
 	function drop() {
 		attempt.current += 1;
 		clearTimeout(timer.current);
+		waiting.current = null;
 		if (listening.current !== null) ExpoSpeechRecognitionModule.abort();
 		listening.current = null;
 	}
@@ -113,6 +123,22 @@ export function useVoice(onHeard: (text: string) => void) {
 		timer.current = setTimeout(stop, ms);
 	}
 
+	function launch(locale: Locale) {
+		clearTimeout(timer.current);
+		waiting.current = null;
+		if (!listen(locale)) {
+			setStep("failed");
+			return;
+		}
+		listening.current = attempt.current;
+		owesEnd.current = true;
+		stopAfter(NOTHING_HEARD_MS);
+	}
+
+	function launchWaiting() {
+		if (waiting.current) launch(waiting.current);
+	}
+
 	async function start() {
 		// A second tap ends the first attempt, so only the last one opens the microphone.
 		drop();
@@ -128,15 +154,15 @@ export function useVoice(onHeard: (text: string) => void) {
 			setStep("failed");
 			return;
 		}
-		const { lang, onDevice } = await chooseLocale();
+		const locale = await chooseLocale();
 		if (current !== attempt.current) return;
-		listening.current = current;
-		if (!listen(lang, onDevice)) {
-			listening.current = null;
-			setStep("failed");
+		if (!owesEnd.current) {
+			launch(locale);
 			return;
 		}
-		stopAfter(NOTHING_HEARD_MS);
+		// The interrupted session has not ended yet: start on its «end», or after a short wait.
+		waiting.current = locale;
+		timer.current = setTimeout(launchWaiting, END_WAIT_MS);
 	}
 
 	useSpeechRecognitionEvent("result", ({ isFinal, results }) => {
@@ -156,7 +182,9 @@ export function useVoice(onHeard: (text: string) => void) {
 		if (isCurrent()) finish();
 	});
 	useSpeechRecognitionEvent("end", () => {
+		owesEnd.current = false;
 		if (isCurrent()) finish();
+		else launchWaiting();
 	});
 
 	// Leaving the screen ends the attempt, so one still waiting never opens the microphone.
