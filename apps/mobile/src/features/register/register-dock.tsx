@@ -144,9 +144,12 @@ export function RegisterDock() {
 	return (
 		<>
 			<View className="pointer-events-box-none absolute right-0 bottom-4 left-0 flex-row justify-center gap-2.5">
+				{/* While a save goes on, even with the sheet closed, a new dictation would get its result. */}
 				<Pressable
 					className="h-14 flex-row items-center gap-2.5 rounded-full bg-primary pr-7.5 pl-6"
 					accessibilityRole="button"
+					accessibilityState={{ disabled: drafts.saving }}
+					disabled={drafts.saving}
 					onPress={talk}
 				>
 					<Image

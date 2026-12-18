@@ -60,6 +60,14 @@ describe("amounts", () => {
 		["alquiler mil quinientos cincuenta", 155_000],
 		["alquiler ciento veinticinco", 12_500],
 		["un sol de caramelos", 100],
+		["pan 50 céntimos", 50],
+		["pan cincuenta céntimos", 50],
+		["pan 150 céntimos", 150],
+		["pan .50", 50],
+		["pan ,5", 50],
+		["caramelos 1 sol y 50 céntimos", 150],
+		["caramelos un sol y cincuenta céntimos", 150],
+		["taxi doce soles y cincuenta céntimos", 1_250],
 	])("%s", (text, amountCents) => {
 		expect(interpret(text)).toMatchObject([{ amountCents }]);
 	});
@@ -96,6 +104,13 @@ describe("several movements", () => {
 			{ kind: "spend", pocket: "wants", amountCents: 3_000, note: "Pollo a la brasa" },
 			{ kind: "spend", pocket: "needs", amountCents: 1_200, note: "Taxi" },
 			{ kind: "spend", pocket: "savings", amountCents: 10_000, note: "" },
+		]);
+	});
+
+	test("«y» between two amounts joins them only when the second one says céntimos", () => {
+		expect(interpret("pasaje 2 soles y 50 de pan")).toEqual([
+			{ kind: "spend", pocket: "needs", amountCents: 200, note: "Pasaje" },
+			{ kind: "spend", pocket: "needs", amountCents: 5_000, note: "Pan" },
 		]);
 	});
 

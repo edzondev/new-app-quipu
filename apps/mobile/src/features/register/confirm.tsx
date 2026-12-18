@@ -164,7 +164,9 @@ export function useDrafts(onSaved: () => void) {
 		const { note } = movement;
 		if (movement.kind === "income") {
 			const extra = movement.extra ? { type: movement.extra, toSavings: false } : undefined;
-			return addIncome({ amountCents, note, extra });
+			// «Para este ciclo» is this cycle also in its last days, when the server would move it to the
+			// next one. An extra always stays in this cycle.
+			return addIncome({ amountCents, note, extra, forNextCycle: false });
 		}
 		// Without a goal it is free savings.
 		if (movement.pocket === "savings") return addSaving({ amountCents, note });

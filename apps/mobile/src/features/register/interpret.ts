@@ -36,7 +36,9 @@ function valued(list: string, first: number, step: number) {
 	);
 }
 
-const CURRENCY = words("s/ s/. sol soles luca lucas centimo centimos centavos");
+/** Right after a whole number, they make it céntimos: «50 céntimos». */
+const CENTS_WORDS = words("centimo centimos centavo centavos");
+const CURRENCY = new Set([...words("s/ s/. sol soles luca lucas"), ...CENTS_WORDS]);
 const SEPARATORS = words(", ; . ! ? : y e luego despues tambien ademas mas aparte");
 /** After an amount, these words say that what follows belongs to it: «8 de pasaje». */
 const PREPOSITIONS = words("de del en para por al");
@@ -105,11 +107,12 @@ function normalize(text: string): string {
 }
 
 function tokenize(text: string): Token[] {
-	const matches = text.match(/s\/\.?|\d+(?:[.,]\d+)*|\p{L}+|[,;.!?:]/giu) ?? [];
+	// «.50» is an amount too: decimals without the whole part.
+	const matches = text.match(/s\/\.?|\d+(?:[.,]\d+)*|[.,]\d{1,2}(?!\d)|\p{L}+|[,;.!?:]/giu) ?? [];
 	return matches.map((match) => ({ text: match, norm: normalize(match) }));
 }
 
-const isDigits = (norm: string) => /^\d/.test(norm);
+const isDigits = (norm: string) => /^[.,]?\d/.test(norm);
 const isPlainInteger = (norm: string) => /^\d+$/.test(norm);
 const isBig = (norm: string) => norm === "mil" || MILLION.has(norm);
 /** «un taxi» is an article; «un sol» and «un mil» are numbers. */
@@ -198,6 +201,15 @@ function readCents(
 	return cents >= (adjacent ? 10 : 1) && cents <= 99 ? { cents, next: read.next } : null;
 }
 
+/** «con 50» or «con 50 céntimos», and «y 50 céntimos»: after «y» only when it says céntimos. */
+function readJoinedCents(tokens: Token[], start: number) {
+	const joiner = tokens[start]?.norm;
+	if (joiner !== "con" && joiner !== "y") return null;
+	const read = readCents(tokens, start + 1, false);
+	if (!read) return null;
+	return joiner === "con" || CENTS_WORDS.has(tokens[read.next]?.norm ?? "") ? read : null;
+}
+
 function skipCurrency(tokens: Token[], start: number): number {
 	let index = start;
 	while (CURRENCY.has(tokens[index]?.norm ?? "")) index++;
@@ -212,14 +224,15 @@ function readParts(tokens: Token[]): Part[] {
 		if (!token) break;
 		const read = readNumber(tokens, index);
 		if (read) {
-			let cents = read.cents;
+			const inCents = !read.decimals && CENTS_WORDS.has(tokens[read.next]?.norm ?? "");
+			let cents = inCents ? read.cents / 100 : read.cents;
 			let next = skipCurrency(tokens, read.next);
-			if (!read.decimals) {
-				// «12 con 50» or «12 soles con 50 céntimos».
-				const withCon = tokens[next]?.norm === "con" ? readCents(tokens, next + 1, false) : null;
+			if (!read.decimals && !inCents) {
+				// «12 con 50», «12 soles con 50 céntimos» or «1 sol y 50 céntimos».
+				const joined = readJoinedCents(tokens, next);
 				// «doce cincuenta»: two numbers in a row, the second one from 10 to 99.
-				const adjacent = withCon || cents >= 100_000 ? null : readCents(tokens, next, true);
-				const extra = withCon ?? adjacent;
+				const adjacent = joined || cents >= 100_000 ? null : readCents(tokens, next, true);
+				const extra = joined ?? adjacent;
 				if (extra) {
 					cents += extra.cents;
 					next = skipCurrency(tokens, extra.next);
