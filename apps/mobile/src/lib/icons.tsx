@@ -1,16 +1,11 @@
 // The design's icons, taken from reicon. Color with colorClassName="accent-…".
 import Svg, { Path } from "react-native-svg";
 import type { IconComponent } from "reicon-react-native/createIcon";
-import { Bank } from "reicon-react-native/icons/Bank";
-import { Bell } from "reicon-react-native/icons/Bell";
-import { Chat } from "reicon-react-native/icons/Chat";
 import { Check } from "reicon-react-native/icons/Check";
 import { ChevronExpandY } from "reicon-react-native/icons/ChevronExpandY";
 import { ChevronLeft } from "reicon-react-native/icons/ChevronLeft";
 import { ChevronRight } from "reicon-react-native/icons/ChevronRight";
-import { Download } from "reicon-react-native/icons/Download";
 import { Envelope } from "reicon-react-native/icons/Envelope";
-import { Fingerprint } from "reicon-react-native/icons/Fingerprint";
 import { Gear } from "reicon-react-native/icons/Gear";
 import { Home } from "reicon-react-native/icons/Home";
 import { Keyboard } from "reicon-react-native/icons/Keyboard";
@@ -21,14 +16,12 @@ import { MoneyBag } from "reicon-react-native/icons/MoneyBag";
 import { Moon } from "reicon-react-native/icons/Moon";
 import { Plus } from "reicon-react-native/icons/Plus";
 import { Refresh } from "reicon-react-native/icons/Refresh";
-import { Sparkles } from "reicon-react-native/icons/Sparkles";
-import { Tag } from "reicon-react-native/icons/Tag";
 import { Trash2 } from "reicon-react-native/icons/Trash2";
 import { WifiOff } from "reicon-react-native/icons/WifiOff";
 import { X } from "reicon-react-native/icons/X";
 import { useCSSVariable, withUniwind } from "uniwind";
 
-// reicon has no jar or piggy bank (Ahorros) and no rule icon (rules by merchant): MoneyBag and Tag.
+// reicon has no jar or piggy bank (Ahorros): MoneyBag.
 const ICONS = {
 	mic: Microphone,
 	keyboard: Keyboard,
@@ -42,17 +35,10 @@ const ICONS = {
 	trash: Trash2,
 	wifiOff: WifiOff,
 	check: Check,
-	fingerprint: Fingerprint,
-	bell: Bell,
-	spark: Sparkles,
 	plus: Plus,
-	rule: Tag,
 	cycle: Refresh,
-	export: Download,
 	logout: Logout,
 	envelope: Envelope,
-	chat: Chat,
-	bank: Bank,
 	moon: Moon,
 	upDown: ChevronExpandY,
 } satisfies Record<string, IconComponent>;

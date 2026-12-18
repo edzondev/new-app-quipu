@@ -1,11 +1,9 @@
-// The design's illustrations (docs/diseno-v2/Main.dc.html). First use is where Quipu allows itself
-// some delight: the welcome quipu draws itself and the bank notice falls and becomes a knot.
+// The design's illustration (docs/diseno-v2/Main.dc.html). First use is where Quipu allows itself
+// some delight: the welcome quipu draws itself.
 import { useEffect } from "react";
-import { View } from "react-native";
 import Animated, {
 	type SharedValue,
 	Easing,
-	FadeInUp,
 	useAnimatedProps,
 	useSharedValue,
 	withDelay,
@@ -302,104 +300,5 @@ export function WelcomeArt() {
 			))}
 			<AnimatedCircle cx={182} fill={clay} animatedProps={beadProps} />
 		</Svg>
-	);
-}
-
-/** Huella: the fingerprint in a warm circle. */
-export function PasskeyArt() {
-	const warm = useColor("--color-warm");
-	const clay = useColor("--color-primary");
-	return (
-		<Svg width={150} height={150} viewBox="0 0 150 150">
-			<Circle cx={75} cy={75} r={70} fill={warm} />
-			<G transform="translate(35 35) scale(3.33)">
-				<Path
-					d="M12 11v4.5M8.5 9.5a3.5 3.5 0 0 1 7 0v4a10 10 0 0 1-1.2 4.8M8.5 13v1.5a6 6 0 0 1-1 3.3M5.5 7.5A7.5 7.5 0 0 1 19.5 10v3.5M5 11.5v2"
-					stroke={clay}
-					strokeWidth={1.2}
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					fill="none"
-				/>
-			</G>
-		</Svg>
-	);
-}
-
-/** Quipu Plus: a small quipu with one cord per envelope. */
-export function PlusArt() {
-	const ink = useColor("--color-foreground");
-	const clay = useColor("--color-primary");
-	const needs = useColor("--color-envelope-needs");
-	const savings = useColor("--color-envelope-savings");
-	const cords: [number, number, number, string | undefined][] = [
-		[26, 60, 34, clay],
-		[48, 72, 38, needs],
-		[70, 60, 42, savings],
-		[92, 72, 46, clay],
-	];
-	return (
-		<Svg width={120} height={80} viewBox="0 0 120 80">
-			<Path
-				d="M8 14C44 20 76 20 112 14"
-				stroke={ink}
-				strokeWidth={4}
-				strokeLinecap="round"
-				fill="none"
-			/>
-			{cords.map(([x, bottom, knot, color]) => (
-				<G key={x}>
-					<Path d={`M${x} 18V${bottom}`} stroke={color} strokeWidth={3.5} strokeLinecap="round" />
-					<Circle cx={x} cy={knot} r={5} fill={color} />
-				</G>
-			))}
-		</Svg>
-	);
-}
-
-const notice = FadeInUp.duration(600)
-	.delay(200)
-	.easing(Easing.bezier(0.2, 0.8, 0.2, 1))
-	.withInitialValues({ transform: [{ translateY: -26 }] });
-
-/** Permiso del banco: a bank notice falls and becomes a knot on Quipu's cord. */
-export function BankArt() {
-	const surface = useColor("--color-popover");
-	const line = useColor("--color-border");
-	const warm = useColor("--color-warm");
-	const clay = useColor("--color-primary");
-	const clayDark = useColor("--color-primary-strong");
-	const ink = useColor("--color-foreground");
-	const paper = useColor("--color-background");
-	return (
-		<View
-			className="h-[250px] w-[300px]"
-			accessibilityLabel="Un aviso del banco cae y se vuelve un nudo en la cuerda de Quipu."
-		>
-			<Svg width={300} height={250} viewBox="0 30 300 250">
-				<Draw
-					d="M150 142C155 180 145 220 151 270"
-					length={135}
-					color={clay}
-					width={4}
-					delay={700}
-					duration={500}
-				/>
-				<Knot cx={151} cy={186} color={clayDark} delay={1000} />
-				<LongKnot x={142.5} y={216} color={clayDark} paper={paper} delay={1120} />
-				<End cx={151} cy={270} color={clay} delay={1220} />
-			</Svg>
-			<Animated.View entering={notice} className="absolute inset-0">
-				<Svg width={300} height={250} viewBox="0 30 300 250">
-					<Rect x={50} y={78} width={200} height={64} rx={22} fill={surface} />
-					<Rect x={50.5} y={78.5} width={199} height={63} rx={21.5} fill="none" stroke={line} />
-					<Circle cx={82} cy={110} r={14} fill={warm} />
-					<Circle cx={82} cy={110} r={6} fill={clay} />
-					<Rect x={106} y={98} width={86} height={8} rx={4} fill={ink} fillOpacity={0.78} />
-					<Rect x={106} y={114} width={58} height={8} rx={4} fill={ink} fillOpacity={0.28} />
-					<Rect x={200} y={98} width={34} height={8} rx={4} fill={clay} />
-				</Svg>
-			</Animated.View>
-		</View>
 	);
 }

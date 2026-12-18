@@ -31,7 +31,7 @@ const EASE_IN_OUT = cubicBezier(0.77, 0, 0.175, 1);
 export const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 
 /** A new amount or row rises 10 px in 280 ms. */
-export const rise = FadeInDown.duration(280)
+const rise = FadeInDown.duration(280)
 	.easing(easeOut)
 	.withInitialValues({ transform: [{ translateY: 10 }] });
 
@@ -89,15 +89,9 @@ export function Tap({
 // ---------- text ----------
 
 /** q-h1: a screen's title. */
-export function Title({ children, center }: { children: ReactNode; center?: boolean }) {
+export function Title({ children }: { children: ReactNode }) {
 	return (
-		<Text
-			className={
-				center
-					? "mb-2 text-center font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
-					: "mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
-			}
-		>
+		<Text className="mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground">
 			{children}
 		</Text>
 	);
@@ -253,21 +247,13 @@ const BUTTON = {
 		box: "h-[54px] flex-row items-center justify-center gap-2.5 rounded-full bg-warning-foreground",
 		text: "font-sans-semibold text-base text-primary-foreground",
 	},
-	ghost: {
-		box: "h-[54px] flex-row items-center justify-center gap-2.5 rounded-full border border-outline",
-		text: "font-sans-semibold text-base text-foreground",
-	},
 	"ghost-small": {
 		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full border border-outline",
 		text: "font-sans-semibold text-[15px] text-foreground",
 	},
-	"ghost-inline": {
-		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full border border-outline px-5",
-		text: "font-sans-semibold text-[15px] text-foreground",
-	},
 };
 
-/** q-btn and its amb, ghost, sm and inline forms. `waiting` is q-btn.wait: still there, but faded. */
+/** q-btn, its amb form and the small ghost. `waiting` is q-btn.wait: still there, but faded. */
 export function Button({
 	label,
 	variant = "primary",
@@ -341,28 +327,19 @@ export function TextButton({
 	);
 }
 
-/** q-top: the 56 px bar of a pushed screen, with its back (or close) button. */
-export function TopBar({
-	onBack,
-	icon = "back",
-	children,
-}: {
-	onBack: () => void;
-	icon?: "back" | "close";
-	children?: ReactNode;
-}) {
+/** q-top: the 56 px bar of a pushed screen, with its back button. */
+export function TopBar({ onBack }: { onBack: () => void }) {
 	return (
-		<View className="h-14 flex-row items-center justify-between px-2 pt-1.5">
+		<View className="h-14 flex-row items-center px-2 pt-1.5">
 			<Tap
 				box="size-11 items-center justify-center rounded-full"
 				pressedBox="size-11 items-center justify-center rounded-full bg-muted"
 				scale={0.92}
-				label={icon === "back" ? "Atrás" : "Cerrar"}
+				label="Atrás"
 				onPress={onBack}
 			>
-				<Icon name={icon} colorClassName="accent-foreground" />
+				<Icon name="back" colorClassName="accent-foreground" />
 			</Tap>
-			{children}
 		</View>
 	);
 }
@@ -446,7 +423,6 @@ export function Group({ children }: { children: ReactNode }) {
 export function GroupRow({
 	icon,
 	name,
-	sub,
 	warning,
 	role,
 	selected,
@@ -455,7 +431,6 @@ export function GroupRow({
 }: {
 	icon?: IconName;
 	name: string;
-	sub?: string;
 	warning?: boolean;
 	role?: "switch" | "checkbox";
 	selected?: boolean;
@@ -481,19 +456,16 @@ export function GroupRow({
 						colorClassName={warning ? "accent-warning-foreground" : "accent-foreground-soft"}
 					/>
 				) : null}
-				<View className="min-w-0 flex-1 gap-1">
-					<Text
-						className={
-							warning
-								? "font-sans text-[15px] text-warning-foreground"
-								: "font-sans text-[15px] text-foreground"
-						}
-						numberOfLines={1}
-					>
-						{name}
-					</Text>
-					{sub ? <RowSub>{sub}</RowSub> : null}
-				</View>
+				<Text
+					className={
+						warning
+							? "min-w-0 flex-1 font-sans text-[15px] text-warning-foreground"
+							: "min-w-0 flex-1 font-sans text-[15px] text-foreground"
+					}
+					numberOfLines={1}
+				>
+					{name}
+				</Text>
 			</View>
 			{children}
 		</Tap>
@@ -509,34 +481,6 @@ export function Chevron() {
 
 export function Dot({ envelope }: { envelope: Envelope }) {
 	return <View className={ENVELOPE_DOT[envelope]} />;
-}
-
-const PILL = {
-	warning: {
-		box: "rounded-full bg-warning-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-warning-foreground",
-	},
-	info: {
-		box: "rounded-full bg-muted px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-foreground-soft",
-	},
-	ok: {
-		box: "rounded-full bg-success-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-success",
-	},
-	new: {
-		box: "rounded-full bg-primary-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-primary-strong",
-	},
-};
-
-/** q-pill: «Pendiente» in amber, «Android» in grey, «Ahorra 42%» in green, «Plus» in peach. */
-export function Pill({ label, tone = "warning" }: { label: string; tone?: keyof typeof PILL }) {
-	return (
-		<View className={PILL[tone].box}>
-			<Text className={PILL[tone].text}>{label}</Text>
-		</View>
-	);
 }
 
 /** q-offline: the amber «Sin conexión» pill. */
@@ -576,10 +520,6 @@ const CHIP = {
 	plain: {
 		box: "h-10 flex-row items-center gap-2 rounded-full border border-hairline bg-popover px-4",
 		text: "font-sans-semibold text-sm text-foreground",
-	},
-	selected: {
-		box: "h-10 flex-row items-center gap-2 rounded-full border border-foreground bg-foreground px-4",
-		text: "font-sans-semibold text-sm text-background",
 	},
 	soft: {
 		box: "h-10 flex-row items-center gap-2 rounded-full border border-muted bg-muted px-4",
