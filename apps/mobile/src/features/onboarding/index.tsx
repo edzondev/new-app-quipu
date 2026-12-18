@@ -7,7 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { DockButtons, VoiceListening } from "@/features/register";
 import { parseCents } from "@/lib/amount";
 import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
-import { setIncome, splitCents, startFirstDay, useDemo } from "@/lib/demo";
+import { saveSetup, splitCents, startFirstDay, useDemo } from "@/lib/demo";
 import {
 	Button,
 	Chevron,
@@ -43,11 +43,14 @@ export function OnboardingScreen() {
 	const sheet = useSheet<Content>();
 	const [income, setIncomeText] = useState("2500");
 	const [today, setToday] = useState("800");
-	const typedCents = parseCents(income) ?? 0;
+	const incomeCents = parseCents(income);
+	// You may have nothing today, but you need to earn something.
+	const todayCents = parseCents(today);
+	const typed = incomeCents !== null && incomeCents > 0 && todayCents !== null;
 
-	function confirm(incomeCents: number) {
+	function confirm(earned: number, have: number) {
 		sheet.close();
-		setIncome(incomeCents);
+		saveSetup(earned, have);
 		router.push("/split");
 	}
 
@@ -102,7 +105,7 @@ export function OnboardingScreen() {
 							</View>
 						</TapRow>
 						<SheetActions>
-							<Button label="Confirmar" onPress={() => confirm(250000)} />
+							<Button label="Confirmar" onPress={() => confirm(250000, 80000)} />
 							<TextButton label="Repetir" onPress={() => sheet.show("voice")} />
 						</SheetActions>
 					</View>
@@ -124,7 +127,13 @@ export function OnboardingScreen() {
 							placeholder="S/ 0.00"
 						/>
 						<SheetActions>
-							<Button label="Confirmar" waiting={!typedCents} onPress={() => confirm(typedCents)} />
+							<Button
+								label="Confirmar"
+								waiting={!typed}
+								onPress={() => {
+									if (typed) confirm(incomeCents, todayCents);
+								}}
+							/>
 						</SheetActions>
 					</View>
 				) : null}

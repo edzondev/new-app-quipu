@@ -40,7 +40,7 @@ import {
 	TapRow,
 	TextButton,
 } from "@/lib/ui";
-import { interpret, type Spend } from "./interpret";
+import { interpret, type Movement, type Spend } from "./interpret";
 
 export type Item = { concept: string; cents: number; kind: Envelope };
 
@@ -111,12 +111,12 @@ const NEXT_ENVELOPE: Record<Envelope, Envelope> = {
 /** Several spends in one phrase. Touching one moves it to the next envelope. */
 export function MultiSheet({
 	items: heard,
-	quote = "Taxi 12.50, menú 15 y 8 de pasaje",
+	quote,
 	onClose,
 	onAgain,
 }: {
 	items: Item[];
-	quote?: string;
+	quote: string;
 	onClose: () => void;
 	onAgain: () => void;
 }) {
@@ -361,6 +361,15 @@ export function RuleSheet({ onClose }: { onClose: () => void }) {
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
 
+/** Why the line cannot be saved whole, or "" when it can: Escribir saves all of it or nothing. */
+function problemOf(movements: Movement[]): string {
+	if (movements.some((movement) => movement.kind === "income"))
+		return "Aquí solo anotas gastos. El ingreso anótalo con Hablar.";
+	const missing = movements.find((movement) => !movement.amountCents);
+	if (!missing) return "";
+	return missing.note ? `Falta el monto de ${missing.note}.` : "Falta un monto.";
+}
+
 /**
  * Escribir: one line that Quipu reads as you type. With more than one spend in it («taxi 12 y café
  * 9.50») «Guardar» takes them all to the review of several spends.
@@ -374,16 +383,26 @@ export function TypeSheet({
 }) {
 	const [text, setText] = useState("");
 	const [envelope, setEnvelope] = useState<Envelope | null>(null);
-	const spends = interpret(text).filter(
-		(movement): movement is Spend => movement.kind === "spend" && Boolean(movement.amountCents),
-	);
+	const [error, setError] = useState("");
+	const movements = interpret(text);
+	const problem = problemOf(movements);
+	const spends = problem
+		? []
+		: movements.filter((movement): movement is Spend => movement.kind === "spend");
 	const spend = spends.length === 1 ? spends[0] : undefined;
 	const cents = spend?.amountCents ?? 0;
 	const chosen = envelope ?? spend?.pocket ?? "wants";
 	const concept = spend?.note || "Gasto";
 
+	function write(value: string) {
+		setText(value);
+		setEnvelope(null);
+		setError("");
+	}
+
 	function save() {
-		if (spend) onSave(concept, cents, chosen);
+		if (problem) setError(problem);
+		else if (spend) onSave(concept, cents, chosen);
 		else if (spends.length > 1)
 			onMany(
 				spends.map((s) => ({
@@ -408,12 +427,14 @@ export function TypeSheet({
 				autoComplete="off"
 				returnKeyType="done"
 				value={text}
-				onChangeText={(value) => {
-					setText(value);
-					setEnvelope(null);
-				}}
+				onChangeText={write}
 				onSubmitEditing={save}
 			/>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : null}
 			{text.trim() ? null : (
 				<>
 					<View className="mt-3.5">
@@ -425,10 +446,7 @@ export function TypeSheet({
 								key={example}
 								label={example}
 								look="small-soft"
-								onPress={() => {
-									setText(example);
-									setEnvelope(null);
-								}}
+								onPress={() => write(example)}
 							/>
 						))}
 					</View>
@@ -456,7 +474,7 @@ export function TypeSheet({
 				</View>
 			) : null}
 			<SheetActions>
-				<Button label="Guardar" waiting={spends.length === 0} onPress={save} />
+				<Button label="Guardar" waiting={movements.length === 0} onPress={save} />
 			</SheetActions>
 		</View>
 	);

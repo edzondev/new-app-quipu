@@ -53,7 +53,7 @@ test.describe("Registrar por voz", { tags: ["registrar"] }, () => {
 
 		await screen.getByText("Guardar todo").waitFor({ timeout: 10_000 });
 		await agent.assert(
-			`${top.sheet} Sin título. Una cita «Taxi doce cincuenta, menú quince y ocho de pasaje». Tres filas con «Necesidades ⇅» debajo de cada nombre: Taxi S/ 12.50, Menú S/ 15.00 y Pasaje S/ 8.00, y una fila «Total» con S/ 35.50. Abajo, el botón principal «Guardar todo» y el botón de texto «Repetir».`,
+			`${top.sheet} Sin título. Una cita «Taxi 12.50, menú 15 y 8 de pasaje». Tres filas con «Necesidades ⇅» debajo de cada nombre: Taxi S/ 12.50, Menú S/ 15.00 y Pasaje S/ 8.00, y una fila «Total» con S/ 35.50. Abajo, el botón principal «Guardar todo» y el botón de texto «Repetir».`,
 			look,
 		);
 	});

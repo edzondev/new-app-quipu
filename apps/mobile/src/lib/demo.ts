@@ -6,6 +6,9 @@ import type { Envelope } from "./budget";
 /** A spend from an envelope, income for this cycle, or an extra income that goes to Ahorro. */
 export type Kind = Envelope | "income" | "extra";
 
+/** Percent of each income for Necesidades and Gustos. Ahorro keeps the rest. */
+type Split = { needs: number; wants: number };
+
 export type DemoMovement = {
 	id: number;
 	concept: string;
@@ -16,6 +19,8 @@ export type DemoMovement = {
 	/** Saved on the phone without a connection. */
 	pending?: boolean;
 	bank?: string;
+	/** Incomes only: the reparto when it was noted, so deleting or editing it takes back what it added. */
+	split?: Split;
 };
 
 export type DemoGoal = { id: number; name: string; savedCents: number; targetCents: number };
@@ -30,7 +35,8 @@ export type Bank = "bcp" | "yape" | "interbank" | "bbva" | "plin" | "scotiabank"
 
 type Toast = { id: number; text: string; undo?: () => void };
 
-type Money = { envelopes: Record<Envelope, number>; ngStart: number; spent: number };
+/** `spent`: today's spending from Necesidades and Gustos. */
+type Money = { envelopes: Record<Envelope, number>; spent: number };
 
 type Demo = Money & {
 	session: Session;
@@ -41,7 +47,7 @@ type Demo = Money & {
 	movements: DemoMovement[];
 	goals: DemoGoal[];
 	bills: Bill[];
-	split: { needs: number; wants: number };
+	split: Split;
 	incomeCents: number;
 	payday: number;
 	plus: boolean;
@@ -66,7 +72,6 @@ function example(session: Session): Demo {
 		name: "Edzon",
 		email: "edzon@correo.pe",
 		envelopes: { needs: 101648, wants: 49250, savings: 72000 },
-		ngStart: 153098,
 		spent: 2200,
 		daysLeft: 22,
 		cycleDay: 9,
@@ -114,43 +119,52 @@ function subscribe(listener: () => void) {
 	return () => listeners.delete(listener);
 }
 
-export function useDemo(): Demo {
-	return useSyncExternalStore(subscribe, () => state);
+/** The current state, outside React. */
+export function readDemo(): Demo {
+	return state;
 }
 
-/** «Puedes gastar hoy»: what is left for today, negative once today's spending passes it. */
+export function useDemo(): Demo {
+	return useSyncExternalStore(subscribe, readDemo);
+}
+
+/**
+ * «Puedes gastar hoy»: Necesidades and Gustos as they were this morning, over the days left, minus
+ * today's spending. Negative once today's spending passes it.
+ */
 export function spendableToday(demo: Demo): number {
-	return Math.round(demo.ngStart / demo.daysLeft) - demo.spent;
+	const morning = demo.envelopes.needs + demo.envelopes.wants + demo.spent;
+	return Math.round(morning / demo.daysLeft) - demo.spent;
 }
 
 /** An income split into the envelopes. Ahorro keeps what rounding leaves, so the three add up. */
-export function splitCents(cents: number, split: Demo["split"]): Record<Envelope, number> {
+export function splitCents(cents: number, split: Split): Record<Envelope, number> {
 	const needs = Math.round((cents * split.needs) / 100);
 	const wants = Math.round((cents * split.wants) / 100);
 	return { needs, wants, savings: cents - needs - wants };
 }
 
 /** What `movement` does to the envelopes, applied once (`sign` 1) or undone (`sign` -1). */
-function applied(money: Money, movement: DemoMovement, sign: 1 | -1, split: Demo["split"]): Money {
+function applied(money: Money, movement: DemoMovement, sign: 1 | -1): Money {
 	const envelopes = { ...money.envelopes };
-	let { ngStart, spent } = money;
+	let { spent } = money;
 	if (movement.kind === "income") {
-		const { needs, wants, savings } = splitCents(movement.cents, split);
+		if (!movement.split) throw new Error(`Income ${movement.id} has no reparto`);
+		const { needs, wants, savings } = splitCents(movement.cents, movement.split);
 		envelopes.needs += sign * needs;
 		envelopes.wants += sign * wants;
 		envelopes.savings += sign * savings;
-		if (movement.daysAgo === 0) ngStart += sign * (needs + wants);
 	} else if (movement.kind === "extra") {
 		envelopes.savings += sign * movement.cents;
 	} else {
 		envelopes[movement.kind] -= sign * movement.cents;
 		if (movement.kind !== "savings" && movement.daysAgo === 0) spent += sign * movement.cents;
 	}
-	return { envelopes, ngStart, spent };
+	return { envelopes, spent };
 }
 
 function moneyOf(current: Demo): Money {
-	return { envelopes: current.envelopes, ngStart: current.ngStart, spent: current.spent };
+	return { envelopes: current.envelopes, spent: current.spent };
 }
 
 // ---------- session ----------
@@ -170,26 +184,25 @@ export function signIn() {
 	update(() => ({}));
 }
 
-export function setIncome(incomeCents: number) {
-	update(() => ({ incomeCents }));
+/**
+ * Configuración: what you earn each cycle, split from now on as each income comes, and what you have
+ * today, split now into the envelopes of the first day.
+ */
+export function saveSetup(incomeCents: number, todayCents: number) {
+	update((current) => ({ incomeCents, envelopes: splitCents(todayCents, current.split) }));
 }
 
 /** «Empezar» after Tu reparto: the first day of the cycle, with nothing noted yet. */
 export function startFirstDay() {
-	update((current) => {
-		const envelopes = splitCents(current.incomeCents, current.split);
-		return {
-			session: "in",
-			cycleDay: 1,
-			daysLeft: 30,
-			envelopes,
-			ngStart: envelopes.needs + envelopes.wants,
-			spent: 0,
-			movements: [],
-			goals: [],
-			bills: [],
-		};
-	});
+	update(() => ({
+		session: "in",
+		cycleDay: 1,
+		daysLeft: 30,
+		spent: 0,
+		movements: [],
+		goals: [],
+		bills: [],
+	}));
 }
 
 export function signOut(toast?: string) {
@@ -215,8 +228,9 @@ export function addMovements(list: Omit<DemoMovement, "id" | "daysAgo">[]): numb
 		let money = moneyOf(current);
 		let nextId = current.nextId;
 		const added = list.map((item) => {
-			const movement = { ...item, id: ++nextId, daysAgo: 0 };
-			money = applied(money, movement, 1, current.split);
+			const movement: DemoMovement = { ...item, id: ++nextId, daysAgo: 0 };
+			if (movement.kind === "income") movement.split = current.split;
+			money = applied(money, movement, 1);
 			ids.push(movement.id);
 			return movement;
 		});
@@ -235,7 +249,7 @@ export function removeMovements(ids: number[]) {
 	update((current) => {
 		let money = moneyOf(current);
 		for (const movement of current.movements) {
-			if (ids.includes(movement.id)) money = applied(money, movement, -1, current.split);
+			if (ids.includes(movement.id)) money = applied(money, movement, -1);
 		}
 		return { ...money, movements: current.movements.filter((m) => !ids.includes(m.id)) };
 	});
@@ -246,12 +260,7 @@ export function editMovement(id: number, change: Partial<Omit<DemoMovement, "id"
 		const old = current.movements.find((m) => m.id === id);
 		if (!old) return {};
 		const edited = { ...old, ...change };
-		const money = applied(
-			applied(moneyOf(current), old, -1, current.split),
-			edited,
-			1,
-			current.split,
-		);
+		const money = applied(applied(moneyOf(current), old, -1), edited, 1);
 		return { ...money, movements: current.movements.map((m) => (m.id === id ? edited : m)) };
 	});
 }
@@ -267,7 +276,7 @@ export function deleteMovement(id: number) {
 			const movements = [...current.movements];
 			movements.splice(index, 0, movement);
 			return {
-				...applied(moneyOf(current), movement, 1, current.split),
+				...applied(moneyOf(current), movement, 1),
 				movements,
 				freshId: movement.id,
 			};
@@ -318,15 +327,11 @@ export function deleteGoal(id: number, to: "savings" | "spend") {
 	const move = (sign: 1 | -1) =>
 		update((current) => {
 			const envelopes = { ...current.envelopes };
-			let { ngStart } = current;
 			if (to === "savings") envelopes.savings += sign * goal.savedCents;
-			else {
-				envelopes.wants += sign * goal.savedCents;
-				ngStart += sign * goal.savedCents;
-			}
+			else envelopes.wants += sign * goal.savedCents;
 			const goals = current.goals.filter((g) => g.id !== id);
 			if (sign === -1) goals.splice(index, 0, goal);
-			return { envelopes, ngStart, goals };
+			return { envelopes, goals };
 		});
 	move(1);
 	showToast(`${goal.name} eliminada`, () => move(-1));
