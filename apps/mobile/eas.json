@@ -19,6 +19,12 @@
 			"environment": "preview",
 			"credentialsSource": "remote"
 		},
+		"e2e": {
+			"extends": "preview",
+			"android": {
+				"buildType": "apk"
+			}
+		},
 		"production": {
 			"autoIncrement": true,
 			"channel": "production",

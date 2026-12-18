@@ -1,115 +1,102 @@
-import { api } from "@quipu/backend/convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
-import * as Haptics from "expo-haptics";
-import type { ErrorBoundaryProps } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { Plus } from "reicon-react-native/icons/Plus";
-import { withUniwind } from "uniwind";
+// Ahorros: the general savings and the goals.
+import { ScrollView, Text, View } from "react-native";
 import { RegisterDock } from "@/features/register";
+import { useDemo } from "@/lib/demo";
 import {
-	AmountText,
+	Amount,
+	Bar,
+	Button,
 	Chevron,
+	Empty,
 	Eyebrow,
-	LoadError,
 	money,
-	RowDetail,
+	RowName,
+	RowSub,
 	RowValue,
-	ScreenTitle,
+	Section,
+	Sheet,
+	Tap,
+	Title,
+	useSheet,
 } from "@/lib/ui";
-import { useOpenCycle } from "@/lib/use-open-cycle";
-import { type Goal, GoalBar, GoalSheet } from "./goal-sheet";
-import { GoalScreen } from "./goal-screen";
+import { GoalDeleteSheet, GoalNewSheet, GoalSheet } from "./goal-sheet";
+import { progressPercent } from "./progress";
 
-const PlusIcon = withUniwind(Plus);
+type Content = { k: "goal"; id: number } | { k: "delete"; id: number } | { k: "new" };
 
-/** Y: Ahorro general, the goals with how far they are, and «Nueva meta». Touch a goal to open it. */
 export function SavingsScreen() {
-	// Aportar needs the open cycle, and no other tab may have opened it yet.
-	useOpenCycle();
-	const list = useQuery(api.goals.list);
-	const add = useMutation(api.goals.add);
-	const [creating, setCreating] = useState(false);
-	const [selected, setSelected] = useState<{ goal: Goal; key: number } | null>(null);
-	const [open, setOpen] = useState(false);
-	// The live goal, so Ahorrado follows a contribution; once deleted, the last one lets the sheet close.
-	const shown =
-		selected && (list?.goals.find((goal) => goal.id === selected.goal.id) ?? selected.goal);
-
-	function select(goal: Goal) {
-		// A new key starts the sheet fresh; keeping the last one lets it close with its content.
-		setSelected({ goal, key: (selected?.key ?? 0) + 1 });
-		setOpen(true);
-	}
-
+	const { envelopes, goals } = useDemo();
+	const sheet = useSheet<Content>();
+	const total = goals.reduce((sum, goal) => sum + goal.savedCents, 0);
+	const content = sheet.content;
 	return (
 		<View className="flex-1 bg-background pt-safe">
-			<ScrollView contentContainerClassName="px-6 pb-28">
-				<ScreenTitle>Ahorros</ScreenTitle>
-				{list ? (
-					<>
-						<View className="mt-2 mb-1.5">
-							<Eyebrow>Ahorro general</Eyebrow>
+			<ScrollView contentContainerClassName="px-6 pt-3.5 pb-[130px]">
+				<Title>Ahorros</Title>
+				<View className="mt-1.5 rounded-3xl bg-warm px-5 pt-5 pb-[18px]">
+					<Eyebrow>Ahorro general</Eyebrow>
+					<View className="my-2.5">
+						<Amount cents={envelopes.savings} size="l" />
+					</View>
+					<Text className="font-sans text-[13px] leading-[19px] text-muted-foreground">
+						Lo que apartas cada ciclo llega aquí. Pásalo a tus metas cuando quieras.
+					</Text>
+				</View>
+				<Section title="Metas">
+					<Eyebrow>{goals.length ? money(total) : ""}</Eyebrow>
+				</Section>
+				{goals.map((goal) => (
+					<Tap
+						key={goal.id}
+						className="-mx-3"
+						box="min-h-[60px] gap-[9px] rounded-2xl px-3 py-2.5"
+						pressedBox="min-h-[60px] gap-[9px] rounded-2xl bg-muted px-3 py-2.5"
+						scale={1}
+						label={goal.name}
+						onPress={() => sheet.show({ k: "goal", id: goal.id })}
+					>
+						<View className="flex-row items-center justify-between gap-3">
+							<RowName>{goal.name}</RowName>
+							<View className="flex-row items-center gap-1">
+								<RowValue>{money(goal.savedCents)}</RowValue>
+								<Chevron />
+							</View>
 						</View>
-						<AmountText cents={list.freeCents} size="hero" />
-						<View className="mt-6.5 mb-1">
-							<Eyebrow>Metas</Eyebrow>
-						</View>
-						{list.goals.map((goal) => (
-							<Pressable
-								key={goal.id}
-								className="gap-2 pt-3 pb-2.5 active:bg-press"
-								onPress={() => select(goal)}
-							>
-								<View className="flex-row items-center justify-between gap-3">
-									<Text
-										className="min-w-0 flex-1 font-sans text-[15px] text-foreground"
-										numberOfLines={1}
-									>
-										{goal.name}
-									</Text>
-									<View className="flex-row items-center gap-1">
-										<RowValue>{money(goal.savedCents)}</RowValue>
-										<Chevron />
-									</View>
-								</View>
-								<GoalBar savedCents={goal.savedCents} targetCents={goal.targetCents} size="row" />
-								<RowDetail>de {money(goal.targetCents)}</RowDetail>
-							</Pressable>
-						))}
-						<Pressable
-							className="mt-[18px] h-12 flex-row items-center justify-center gap-2.5 rounded-full border-[1.5px] border-input"
-							accessibilityRole="button"
-							onPress={() => setCreating(true)}
-						>
-							<PlusIcon size={20} colorClassName="accent-foreground" />
-							<Text className="font-sans text-base text-foreground">Nueva meta</Text>
-						</Pressable>
-					</>
+						<Bar envelope="savings" fraction={goal.savedCents / goal.targetCents} />
+						<RowSub>
+							de {money(goal.targetCents)} · {progressPercent(goal.savedCents, goal.targetCents)}%
+						</RowSub>
+					</Tap>
+				))}
+				{goals.length === 0 ? (
+					<Empty>
+						Aún no tienes metas. Ponle nombre a lo que quieres y te decimos cuánto apartar.
+					</Empty>
 				) : null}
+				<View className="mt-4">
+					<Button
+						label="Nueva meta"
+						variant="ghost-small"
+						icon="plus"
+						onPress={() => sheet.show({ k: "new" })}
+					/>
+				</View>
 			</ScrollView>
 			<RegisterDock />
-			{selected && shown ? (
-				<GoalSheet key={selected.key} goal={shown} isOpen={open} onClose={() => setOpen(false)} />
-			) : null}
-			{creating ? (
-				<GoalScreen
-					label="Nueva meta"
-					name=""
-					amount={null}
-					onSubmit={async ({ name, cents }) => {
-						if (!cents) return;
-						await add({ name, targetCents: cents });
-						void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-						setCreating(false);
-					}}
-					onClose={() => setCreating(false)}
-				/>
-			) : null}
+			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall>
+				{content?.k === "goal" ? (
+					<GoalSheet
+						key={sheet.key}
+						id={content.id}
+						onClose={sheet.close}
+						onDelete={() => sheet.swap({ k: "delete", id: content.id })}
+					/>
+				) : content?.k === "delete" ? (
+					<GoalDeleteSheet key={sheet.key} id={content.id} onClose={sheet.close} />
+				) : content?.k === "new" ? (
+					<GoalNewSheet key={sheet.key} name="" onClose={sheet.close} />
+				) : null}
+			</Sheet>
 		</View>
 	);
-}
-
-export function SavingsErrorBoundary({ retry }: ErrorBoundaryProps) {
-	return <LoadError message="No pudimos cargar tus ahorros." retry={retry} />;
 }

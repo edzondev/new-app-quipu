@@ -1,319 +1,424 @@
-import { api } from "@quipu/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+// What the dock's sheet shows once Quipu has heard or read something: the result, to confirm or fix.
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { ENVELOPE_DOT, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
-import { useOneAtATime } from "@/lib/form";
+import { Text, TextInput, View } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { parseCents } from "@/lib/amount";
+import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
 import {
-	AmountText,
+	addMovements,
+	editMovement,
+	removeMovements,
+	setDemo,
+	showToast,
+	useDemo,
+} from "@/lib/demo";
+import { Icon } from "@/lib/icons";
+import {
+	Amount,
+	AmountInput,
 	Button,
-	Chevron,
-	ErrorText,
+	Chip,
+	ConceptInput,
+	Dot,
+	EASE_OUT,
+	EnvelopePicker,
 	Eyebrow,
-	errorText,
+	easeOut,
+	Heading,
+	Help,
+	Lead,
 	money,
-	Row,
-	RowDetail,
+	OfflinePill,
+	Quote,
+	RowName,
+	RowSub,
 	RowValue,
+	Segmented,
+	SheetActions,
+	TapRow,
+	TextButton,
 } from "@/lib/ui";
-import type { Movement } from "./interpret";
+import { interpret, type Spend } from "./interpret";
 
-const NO_AMOUNT = "Escribe un monto.";
+export type Item = { concept: string; cents: number; kind: Envelope };
 
-export function kindLabel(movement: Movement): string {
-	if (movement.kind === "income") return "Ingreso";
-	return movement.pocket === "savings" ? "Ahorro" : "Gasto";
-}
-
-const SEGMENT_ON =
-	"h-[42px] flex-1 flex-row items-center justify-center gap-[7px] rounded-full border border-border bg-popover";
-const SEGMENT_OFF =
-	"h-[42px] flex-1 flex-row items-center justify-center gap-[7px] rounded-full border border-transparent";
-
-type Option = { label: string; dot?: string; on: boolean; onPress: () => void };
-
-function Segmented({ options }: { options: Option[] }) {
+/** «Anotado»: the spend is already saved; the amount, concept and envelope can still change. */
+export function SavedSheet({ id, onClose }: { id: number; onClose: () => void }) {
+	const movement = useDemo().movements.find((m) => m.id === id);
+	const [amount, setAmount] = useState(movement ? (movement.cents / 100).toFixed(2) : "");
+	const [concept, setConcept] = useState(movement?.concept ?? "");
+	if (!movement || movement.kind === "income" || movement.kind === "extra") return null;
 	return (
-		<View className="flex-row gap-1.5 rounded-full bg-muted p-1">
-			{options.map((option) => (
-				<Pressable
-					key={option.label}
-					className={option.on ? SEGMENT_ON : SEGMENT_OFF}
-					accessibilityRole="radio"
-					accessibilityState={{ selected: option.on }}
-					onPress={option.onPress}
+		<View className="flex-1">
+			<View className="mb-1.5 flex-row items-center gap-2">
+				<Animated.View
+					entering={ZoomIn.duration(360).delay(80).easing(easeOut)}
+					className="size-[22px] items-center justify-center rounded-full bg-success"
 				>
-					{option.dot ? <View className={option.dot} /> : null}
-					<Text className="font-sans text-[13.5px] text-foreground">{option.label}</Text>
-				</Pressable>
-			))}
-		</View>
-	);
-}
-
-/**
- * Necesidades | Gustos | Ahorro for a spend, «Para este ciclo» | «Extra» for income. A saved
- * expense only moves between Necesidades and Gustos: the server does not change its kind.
- */
-export function Choice({
-	movement,
-	onChange,
-	editing = false,
-}: {
-	movement: Movement;
-	onChange: (movement: Movement) => void;
-	editing?: boolean;
-}) {
-	if (movement.kind === "income") {
-		if (editing) return null;
-		return (
-			<Segmented
-				options={[
-					{
-						label: "Para este ciclo",
-						on: movement.extra === null,
-						onPress: () => onChange({ ...movement, extra: null }),
-					},
-					{
-						label: "Extra",
-						on: movement.extra !== null,
-						onPress: () => onChange({ ...movement, extra: movement.extra ?? "other" }),
-					},
-				]}
-			/>
-		);
-	}
-	if (editing && movement.pocket === "savings") return null;
-	const pockets: Envelope[] = editing ? ["needs", "wants"] : ENVELOPES;
-	return (
-		<Segmented
-			options={pockets.map((pocket) => ({
-				label: ENVELOPE_LABELS[pocket],
-				dot: ENVELOPE_DOT[pocket],
-				on: movement.pocket === pocket,
-				onPress: () => onChange({ ...movement, pocket }),
-			}))}
-		/>
-	);
-}
-
-/** Kind, amount (touch it to correct it), concept and the choice. */
-export function MovementCard({
-	movement,
-	onChange,
-	onAmountPress,
-	size,
-	editing,
-}: {
-	movement: Movement;
-	onChange: (movement: Movement) => void;
-	onAmountPress: () => void;
-	size: "sheet" | "small";
-	editing?: boolean;
-}) {
-	return (
-		<View>
-			<Eyebrow>{kindLabel(movement)}</Eyebrow>
-			<Pressable
-				className="mt-1.5 mb-0.5 self-start"
-				accessibilityRole="button"
-				onPress={onAmountPress}
-			>
-				<AmountText cents={movement.amountCents} size={size} />
-			</Pressable>
-			<Text className="mt-1 mb-4.5 font-sans text-base text-foreground">{movement.note}</Text>
-			<Choice movement={movement} onChange={onChange} editing={editing} />
-		</View>
-	);
-}
-
-export type Draft = { movement: Movement; error: string | null };
-
-/**
- * The movements waiting for «Guardar». They are saved one by one; the ones that fail stay with
- * their error and the saved ones leave, so trying again never repeats them.
- */
-export function useDrafts(onSaved: () => void) {
-	const [drafts, setDrafts] = useState<Draft[]>([]);
-	const [saving, setSaving] = useState(false);
-	// Some were saved and some failed: the phrase must not be read again, or the saved ones repeat.
-	const [savedSome, setSavedSome] = useState(false);
-	const addExpense = useMutation(api.transactions.addExpense);
-	const addSaving = useMutation(api.transactions.addSaving);
-	const addIncome = useMutation(api.transactions.addIncome);
-
-	function load(movements: Movement[]) {
-		setDrafts(movements.map((movement) => ({ movement, error: null })));
-		setSavedSome(false);
-	}
-
-	function change(index: number, movement: Movement) {
-		setDrafts(drafts.map((draft, at) => (at === index ? { movement, error: null } : draft)));
-	}
-
-	function send(movement: Movement, amountCents: number) {
-		const { note } = movement;
-		if (movement.kind === "income") {
-			const extra = movement.extra ? { type: movement.extra, toSavings: false } : undefined;
-			// «Para este ciclo» is this cycle also in its last days, when the server would move it to the
-			// next one. An extra always stays in this cycle.
-			return addIncome({ amountCents, note, extra, forNextCycle: false });
-		}
-		// Without a goal it is free savings.
-		if (movement.pocket === "savings") return addSaving({ amountCents, note });
-		return addExpense({ amountCents, envelope: movement.pocket, note });
-	}
-
-	const save = useOneAtATime(async () => {
-		const ready = drafts.flatMap(({ movement }) =>
-			movement.amountCents === null ? [] : [{ movement, amountCents: movement.amountCents }],
-		);
-		if (ready.length < drafts.length) {
-			setDrafts(
-				drafts.map((draft) =>
-					draft.movement.amountCents === null ? { ...draft, error: NO_AMOUNT } : draft,
-				),
-			);
-			return;
-		}
-		setSaving(true);
-		const failed: Draft[] = [];
-		for (const { movement, amountCents } of ready) {
-			try {
-				await send(movement, amountCents);
-			} catch (caught) {
-				failed.push({ movement, error: errorText(caught) });
-			}
-		}
-		setSaving(false);
-		setDrafts(failed);
-		if (failed.length < ready.length) setSavedSome(true);
-		if (failed.length === 0) {
-			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-			onSaved();
-		}
-	});
-
-	return { drafts, load, change, save, saving, savedSome };
-}
-
-function rowDetail(movement: Movement) {
-	if (movement.kind === "income") {
-		return {
-			dot: "size-2 rounded-full bg-success",
-			label: movement.extra ? "Ingreso · Extra" : "Ingreso",
-		};
-	}
-	return { dot: ENVELOPE_DOT[movement.pocket], label: ENVELOPE_LABELS[movement.pocket] };
-}
-
-function DraftRow({ movement, onPress }: { movement: Movement; onPress: () => void }) {
-	const detail = rowDetail(movement);
-	const amount = movement.amountCents;
-	return (
-		<Row
-			name={movement.note || kindLabel(movement)}
-			detail={
-				<>
-					<View className={detail.dot} />
-					<RowDetail>{detail.label}</RowDetail>
-				</>
-			}
-			value={
-				<>
-					{amount === null ? (
-						<RowValue tone="empty">{money(0)}</RowValue>
-					) : movement.kind === "income" ? (
-						<RowValue tone="income">+ {money(amount)}</RowValue>
-					) : (
-						<RowValue>{money(amount)}</RowValue>
-					)}
-					<Chevron />
-				</>
-			}
-			onPress={onPress}
-		/>
-	);
-}
-
-/**
- * What the interpreter understood, waiting for «Guardar». One movement shows its card; several
- * show a row each and the total of what goes out (income is not added). `onRepeat` only comes
- * with the voice.
- */
-export function Confirm({
-	drafts,
-	quote,
-	saving,
-	size,
-	onChange,
-	onCorrect,
-	onSave,
-	onRepeat,
-}: {
-	drafts: Draft[];
-	quote?: string;
-	saving: boolean;
-	size: "sheet" | "small";
-	onChange: (index: number, movement: Movement) => void;
-	onCorrect: (index: number) => void;
-	onSave: () => void;
-	onRepeat?: () => void;
-}) {
-	const [only] = drafts;
-	if (drafts.length === 1 && only) {
-		return (
-			<View>
-				<MovementCard
-					movement={only.movement}
-					size={size}
-					onChange={(movement) => onChange(0, movement)}
-					onAmountPress={() => onCorrect(0)}
-				/>
-				{only.error ? (
-					<View className="mt-3">
-						<ErrorText>{only.error}</ErrorText>
-					</View>
-				) : null}
-				<View className="mt-4.5 gap-1">
-					<Button label="Guardar" variant="primary" disabled={saving} onPress={onSave} />
-					{onRepeat ? (
-						<Button label="Repetir" variant="text" disabled={saving} onPress={onRepeat} />
-					) : null}
-				</View>
-			</View>
-		);
-	}
-	const total = drafts.reduce(
-		(sum, { movement }) => (movement.kind === "income" ? sum : sum + (movement.amountCents ?? 0)),
-		0,
-	);
-	return (
-		<View>
-			{quote ? (
-				<Text className="mt-0.5 mb-2.5 font-display text-[19px] leading-[26px] text-foreground">
-					«{quote}»
+					<Icon name="check" size={14} colorClassName="accent-popover" />
+				</Animated.View>
+				<Text className="font-sans-semibold text-[11px] tracking-[1.3px] text-success uppercase">
+					Anotado
 				</Text>
-			) : null}
-			<ScrollView className="max-h-[320px]" nestedScrollEnabled>
-				{drafts.map((draft, index) => (
-					<View key={index}>
-						<DraftRow movement={draft.movement} onPress={() => onCorrect(index)} />
-						{draft.error ? <ErrorText>{draft.error}</ErrorText> : null}
+			</View>
+			<AmountInput
+				value={amount}
+				onChangeText={(text) => {
+					setAmount(text);
+					const cents = parseCents(text);
+					if (cents) editMovement(id, { cents });
+				}}
+			/>
+			<ConceptInput
+				value={concept}
+				onChangeText={(text) => {
+					setConcept(text);
+					if (text.trim()) editMovement(id, { concept: text });
+				}}
+			/>
+			<EnvelopePicker value={movement.kind} onChange={(kind) => editMovement(id, { kind })} />
+			<SheetActions>
+				<Button label="Listo" onPress={onClose} />
+				<TextButton
+					label="Deshacer"
+					onPress={() => {
+						onClose();
+						removeMovements([id]);
+					}}
+				/>
+			</SheetActions>
+		</View>
+	);
+}
+
+const NEXT_ENVELOPE: Record<Envelope, Envelope> = {
+	needs: "wants",
+	wants: "savings",
+	savings: "needs",
+};
+
+/** Several spends in one phrase. Touching one moves it to the next envelope. */
+export function MultiSheet({
+	items: heard,
+	onClose,
+	onAgain,
+}: {
+	items: Item[];
+	onClose: () => void;
+	onAgain: () => void;
+}) {
+	const [items, setItems] = useState(heard);
+	return (
+		<View className="flex-1">
+			<Quote>Taxi 12.50, menú 15 y 8 de pasaje</Quote>
+			{items.map((item, index) => (
+				<TapRow
+					key={item.concept}
+					label={`${item.concept}, ${money(item.cents)}, sobre ${ENVELOPE_LABELS[item.kind]}. Tocar para cambiar de sobre`}
+					onPress={() => {
+						void Haptics.selectionAsync();
+						setItems(
+							items.map((other, at) =>
+								at === index ? { ...other, kind: NEXT_ENVELOPE[other.kind] } : other,
+							),
+						);
+					}}
+				>
+					<View className="min-w-0 flex-1 gap-1">
+						<RowName>{item.concept}</RowName>
+						<View className="flex-row items-center gap-1.5">
+							<Dot envelope={item.kind} />
+							<RowSub>{ENVELOPE_LABELS[item.kind]}</RowSub>
+							<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
+						</View>
+					</View>
+					<RowValue>{money(item.cents)}</RowValue>
+				</TapRow>
+			))}
+			<View className="mt-1.5 flex-row justify-between border-t border-border pt-3.5">
+				<Text className="font-sans text-[15px] text-muted-foreground">Total</Text>
+				<Text className="font-sans text-[15px] text-foreground tabular-nums">
+					{money(items.reduce((total, item) => total + item.cents, 0))}
+				</Text>
+			</View>
+			<SheetActions>
+				<Button
+					label="Guardar todo"
+					onPress={() => {
+						const ids = addMovements(items);
+						void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+						onClose();
+						showToast(`${items.length} gastos anotados`, () => removeMovements(ids));
+					}}
+				/>
+				<TextButton label="Repetir" onPress={onAgain} />
+			</SheetActions>
+		</View>
+	);
+}
+
+const INCOME_TYPES: { value: "cycle" | "extra"; label: string }[] = [
+	{ value: "cycle", label: "Para este ciclo" },
+	{ value: "extra", label: "Extra" },
+];
+
+/** An income: for this cycle it is split into the three envelopes; an extra goes whole to Ahorro. */
+export function IncomeSheet({
+	item,
+	onClose,
+	onAgain,
+}: {
+	item: { concept: string; cents: number };
+	onClose: () => void;
+	onAgain: () => void;
+}) {
+	const { split } = useDemo();
+	const [type, setType] = useState<"cycle" | "extra">("cycle");
+	const percents: Record<Envelope, number> = {
+		needs: split.needs,
+		wants: split.wants,
+		savings: 100 - split.needs - split.wants,
+	};
+	return (
+		<View className="flex-1">
+			<View className="mb-1.5">
+				<Eyebrow>Ingreso</Eyebrow>
+			</View>
+			<Amount cents={item.cents} size="l" />
+			<Text className="mt-1.5 mb-[18px] font-sans text-base text-foreground-soft">
+				{item.concept}
+			</Text>
+			<Segmented options={INCOME_TYPES} value={type} onChange={setType} label="Tipo de ingreso" />
+			{type === "cycle" ? (
+				<View className="mt-3 gap-2">
+					{ENVELOPES.map((envelope) => (
+						<View key={envelope} className="flex-row items-center justify-between gap-3">
+							<View className="flex-row items-center gap-1.5">
+								<Dot envelope={envelope} />
+								<Text className="font-sans text-sm text-foreground-soft">
+									{ENVELOPE_LABELS[envelope]} · {percents[envelope]}%
+								</Text>
+							</View>
+							<Text className="font-sans text-sm text-success tabular-nums">
+								+{money(Math.round((item.cents * percents[envelope]) / 100))}
+							</Text>
+						</View>
+					))}
+				</View>
+			) : (
+				<View className="mt-3">
+					<Help>Va completo a tu Ahorro general. No cambia lo que puedes gastar hoy.</Help>
+				</View>
+			)}
+			<SheetActions>
+				<Button
+					label="Guardar"
+					onPress={() => {
+						const ids = addMovements([
+							{
+								concept: item.concept,
+								cents: item.cents,
+								kind: type === "cycle" ? "income" : "extra",
+							},
+						]);
+						onClose();
+						showToast("Ingreso guardado", () => removeMovements(ids));
+					}}
+				/>
+				<TextButton label="Repetir" onPress={onAgain} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** Nothing understood: try again or type it. */
+export function ErrorSheet({ onAgain, onType }: { onAgain: () => void; onType: () => void }) {
+	return (
+		<View className="flex-1">
+			<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
+				<Icon name="mic" size={30} colorClassName="accent-warning-foreground" />
+				<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
+			</View>
+			<Heading center>No te escuché bien</Heading>
+			<Lead center>Habla cerca del teléfono o escríbelo.</Lead>
+			<SheetActions>
+				<Button label="Intentar de nuevo" onPress={onAgain} />
+				<TextButton label="Escribir" onPress={onType} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** Without a connection the movement stays on the phone, marked Pendiente. */
+export function OfflineSheet({ quote, onClose }: { quote: string; onClose: () => void }) {
+	return (
+		<View className="flex-1">
+			<View className="mt-1 mb-4 self-center">
+				<OfflinePill />
+			</View>
+			<Heading center>Guardado en tu teléfono</Heading>
+			<View className="mt-2">
+				<Quote center>{quote}</Quote>
+			</View>
+			<Lead center>Se sincroniza solo cuando vuelva la conexión.</Lead>
+			<SheetActions>
+				<Button label="Listo" onPress={onClose} />
+			</SheetActions>
+		</View>
+	);
+}
+
+const WEEKS = [
+	{ label: "S1", bar: "h-[38px] w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
+	{ label: "S2", bar: "h-[62px] w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
+	{ label: "S3", bar: "h-6 w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
+	{ label: "S4", bar: "h-20 w-[30px] rounded-t-lg rounded-b-sm bg-primary" },
+];
+
+const GROW_Y = {
+	from: { opacity: 0, transform: [{ scaleY: 0.15 }] },
+	to: { opacity: 1, transform: [{ scaleY: 1 }] },
+};
+
+/** Quipu Plus: a question about your money, answered with the amount and the weeks. */
+export function AskSheet({ onClose }: { onClose: () => void }) {
+	return (
+		<View className="flex-1">
+			<Quote>¿Cuánto gasté en taxi este mes?</Quote>
+			<View className="mt-2 self-center">
+				<Amount cents={8650} size="l" />
+			</View>
+			<View className="mt-2">
+				<Lead center>7 viajes · S/ 12.36 en promedio</Lead>
+			</View>
+			<View
+				className="mt-4 mb-1 h-28 flex-row items-end justify-center gap-[26px]"
+				accessibilityLabel="Gasto en taxi por semana"
+			>
+				{WEEKS.map((week, index) => (
+					<View key={week.label} className="items-center gap-2">
+						<Animated.View
+							className={week.bar}
+							style={{
+								transformOrigin: "bottom",
+								animationName: GROW_Y,
+								animationDuration: 560,
+								animationDelay: index * 45,
+								animationTimingFunction: EASE_OUT,
+								animationFillMode: "backwards",
+							}}
+						/>
+						<Text className="font-sans text-xs text-muted-foreground">{week.label}</Text>
 					</View>
 				))}
-			</ScrollView>
-			<View className="flex-row justify-between pt-3">
-				<Text className="font-sans text-[15px] text-muted-foreground">Total</Text>
-				<Text className="font-sans text-[15px] text-foreground tabular-nums">{money(total)}</Text>
 			</View>
-			<View className="mt-4.5 gap-1">
-				<Button label="Guardar todo" variant="primary" disabled={saving} onPress={onSave} />
-				{onRepeat ? (
-					<Button label="Repetir" variant="text" disabled={saving} onPress={onRepeat} />
-				) : null}
+			<SheetActions>
+				<Button label="Listo" onPress={onClose} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** Quipu Plus: after Tambo goes to Gustos, offers to always note it there. */
+export function RuleSheet({ onClose }: { onClose: () => void }) {
+	return (
+		<View>
+			<View className="mt-1.5 mb-[18px] flex-row items-center justify-center gap-2.5">
+				<Chip label="Tambo" look="soft" />
+				<Icon name="chevron" size={20} colorClassName="accent-muted-foreground" />
+				<Chip label="Gustos" look="soft" envelope="wants" />
 			</View>
+			<Heading center>¿Tambo siempre en Gustos?</Heading>
+			<Lead center>La próxima vez lo anotamos así, sin preguntar.</Lead>
+			<View className="mt-5 gap-1">
+				<Button
+					label="Siempre"
+					onPress={() => {
+						setDemo({ tamboRule: true });
+						onClose();
+						showToast("Regla creada: Tambo va a Gustos");
+					}}
+				/>
+				<TextButton label="Solo esta vez" onPress={onClose} />
+			</View>
+		</View>
+	);
+}
+
+const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
+
+/** Escribir: one line that Quipu reads as you type. */
+export function TypeSheet({
+	onSave,
+}: {
+	onSave: (concept: string, cents: number, envelope: Envelope) => void;
+}) {
+	const [text, setText] = useState("");
+	const [envelope, setEnvelope] = useState<Envelope | null>(null);
+	const spend = interpret(text).find(
+		(movement): movement is Spend => movement.kind === "spend" && Boolean(movement.amountCents),
+	);
+	const cents = spend?.amountCents ?? 0;
+	const chosen = envelope ?? spend?.pocket ?? "wants";
+	const concept = spend?.note || "Gasto";
+
+	function save() {
+		if (spend) onSave(concept, cents, chosen);
+	}
+
+	return (
+		<View className="flex-1">
+			<Heading>Escribe tu gasto</Heading>
+			<TextInput
+				className="mt-3 h-[54px] rounded-[18px] border-[1.5px] border-muted bg-muted px-[18px] font-sans text-base text-foreground focus:border-foreground"
+				placeholderTextColorClassName="accent-muted-foreground"
+				cursorColorClassName="accent-primary"
+				placeholder="Ej.: 18.50 tambo gustos"
+				accessibilityLabel="Gasto"
+				autoFocus
+				autoComplete="off"
+				returnKeyType="done"
+				value={text}
+				onChangeText={(value) => {
+					setText(value);
+					setEnvelope(null);
+				}}
+				onSubmitEditing={save}
+			/>
+			{text.trim() ? null : (
+				<>
+					<View className="mt-3.5">
+						<Help>Monto, qué fue y, si quieres, el sobre. Prueba:</Help>
+					</View>
+					<View className="mt-2.5 flex-row flex-wrap gap-2">
+						{EXAMPLES.map((example) => (
+							<Chip
+								key={example}
+								label={example}
+								look="small-soft"
+								onPress={() => {
+									setText(example);
+									setEnvelope(null);
+								}}
+							/>
+						))}
+					</View>
+				</>
+			)}
+			{spend ? (
+				<View className="mt-[18px]">
+					<Eyebrow>Gasto</Eyebrow>
+					<View className="mt-2 mb-1">
+						<Amount cents={cents} size="m" />
+					</View>
+					<Text className="mt-1.5 mb-3.5 font-sans text-base text-foreground-soft">{concept}</Text>
+					<EnvelopePicker value={chosen} onChange={setEnvelope} />
+				</View>
+			) : null}
+			<SheetActions>
+				<Button label="Guardar" waiting={!spend} onPress={save} />
+			</SheetActions>
 		</View>
 	);
 }

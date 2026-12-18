@@ -1,135 +1,198 @@
-import { api } from "@quipu/backend/convex/_generated/api";
-import { useStore } from "@tanstack/react-form";
-import { useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
+// Configuración: what you earn and what you have today, said or typed, then Tu reparto.
+// With test data: the voice always hears «gano dos mil quinientos y hoy tengo ochocientos».
+import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import * as z from "zod/mini";
+import { ScrollView, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { DockButtons, VoiceListening } from "@/features/register";
 import { parseCents } from "@/lib/amount";
-import { showFieldError, useAppForm, useOneAtATime } from "@/lib/form";
-import { KeyboardAvoidingView } from "@/lib/ui";
+import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
+import { setIncome, startFirstDay, useDemo } from "@/lib/demo";
+import {
+	Button,
+	Chevron,
+	Dot,
+	easeOut,
+	Eyebrow,
+	Field,
+	Group,
+	GroupRow,
+	Heading,
+	Help,
+	Lead,
+	money,
+	Quote,
+	RowName,
+	RowSub,
+	RowValue,
+	Sheet,
+	SheetActions,
+	Split,
+	TapRow,
+	TextButton,
+	Title,
+	useSheet,
+} from "@/lib/ui";
 
-const NAME_MAX = 40;
+const SAID = "Gano dos mil quinientos y hoy tengo ochocientos".split(" ");
 
-/** The name asked in Bienvenida. The server checks the same rule. */
-const nameSchema = z
-	.string()
-	.check(
-		z.trim(),
-		z.minLength(1, "Escribe tu nombre."),
-		z.maxLength(NAME_MAX, `Máximo ${NAME_MAX} caracteres.`),
-	);
+type Content = "voice" | "heard" | "type";
 
-/** Ingreso and Hoy: any amount, 0 included. */
-const amountSchema = z
-	.string()
-	.check(z.refine((value) => parseCents(value) !== null, "Revisa el monto."));
-
+/** Configuración: one phrase with both amounts, or the two fields. */
 export function OnboardingScreen() {
-	const profile = useQuery(api.profiles.myProfile);
-	const complete = useMutation(api.profiles.completeOnboarding);
-	const [first, setFirst] = useState(true);
-	const form = useAppForm({
-		// An account made on the web before the name moved here already has one.
-		defaultValues: { name: profile?.name ?? "", income: "", today: "" },
-		onSubmit: async ({ value, formApi }) => {
-			if (first) {
-				setFirst(false);
-				return;
-			}
-			const incomeCents = parseCents(value.income);
-			const todayCents = parseCents(value.today);
-			// The field validators already rejected anything that is not an amount.
-			if (incomeCents === null || todayCents === null) return;
-			try {
-				// When it saves, the profile gets a plan and the root layout opens the tabs.
-				await complete({
-					name: value.name.trim(),
-					cadence: "monthly",
-					cycleStartDay: 1,
-					...(incomeCents ? { incomeCents } : {}),
-					todayCents,
-					split: { needs: 50, wants: 30, savings: 20 },
-				});
-			} catch (caught) {
-				showFieldError(
-					formApi,
-					"today",
-					caught instanceof ConvexError && typeof caught.data === "string"
-						? caught.data
-						: "No pudimos guardarlo. Inténtalo otra vez.",
-				);
-			}
-		},
-	});
-	const submit = useOneAtATime(form.handleSubmit);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const sheet = useSheet<Content>();
+	const [income, setIncomeText] = useState("2500");
+	const [today, setToday] = useState("800");
+	const typedCents = parseCents(income) ?? 0;
+
+	function confirm(incomeCents: number) {
+		sheet.close();
+		setIncome(incomeCents);
+		router.push("/split");
+	}
 
 	return (
-		<View className="flex-1 bg-background pt-safe pb-safe">
-			<KeyboardAvoidingView behavior="padding" className="flex-1">
-				<View className="flex-1 px-6 pt-14">
-					<Text className="mb-1.5 text-xs font-semibold tracking-widest text-muted-foreground">
-						{first ? "1 DE 2" : "2 DE 2"}
-					</Text>
-					{first ? (
-						<View className="mb-6">
-							<form.AppField name="name" validators={{ onSubmit: nameSchema }}>
-								{(field) => (
-									<field.TextField
-										label="Tu nombre"
-										autoCapitalize="words"
-										autoComplete="name"
-										textContentType="givenName"
-									/>
-								)}
-							</form.AppField>
-						</View>
-					) : null}
-					<Text className="mb-2 text-3xl text-foreground">
-						{first ? "¿Cuánto ganas?" : "¿Cuánto tienes hoy?"}
-					</Text>
-					<Text className="mb-6 text-base text-muted-foreground">
-						{first ? "Por ciclo de cobro." : "Lo que tienes ahora, sumando efectivo y cuentas."}
-					</Text>
-					{first ? (
-						<form.AppField name="income" validators={{ onSubmit: amountSchema }}>
-							{(field) => (
-								<field.AmountField accessibilityLabel="¿Cuánto ganas?" onSubmitEditing={submit} />
-							)}
-						</form.AppField>
-					) : (
-						<form.AppField name="today" validators={{ onSubmit: amountSchema }}>
-							{(field) => (
-								<field.AmountField
-									accessibilityLabel="¿Cuánto tienes hoy?"
-									onSubmitEditing={submit}
-								/>
-							)}
-						</form.AppField>
-					)}
+		<View className="flex-1 bg-background">
+			<ScrollView contentContainerClassName="px-6 pt-safe-offset-3 pb-[210px]">
+				<View className="mb-2.5">
+					<Eyebrow>Último paso</Eyebrow>
 				</View>
-				<View className="gap-2.5 px-6 pb-6">
-					<Pressable
-						className="h-14 items-center justify-center rounded-full bg-primary disabled:opacity-60"
-						disabled={isSubmitting}
-						onPress={submit}
-					>
-						<Text className="text-base font-medium text-primary-foreground">
-							{first ? "Continuar" : "Empezar"}
-						</Text>
-					</Pressable>
-					{first ? null : (
-						<Pressable
-							className="h-14 items-center justify-center rounded-full border-[1.5px] border-input disabled:opacity-60"
-							disabled={isSubmitting}
-							onPress={() => setFirst(true)}
+				<Title>¿Cuánto ganas y cuánto tienes hoy?</Title>
+				<Lead>Dilo en una frase, por ejemplo: «gano 2500 y hoy tengo 800».</Lead>
+				<View className="mt-[18px]">
+					<Group>
+						<GroupRow name="Ganas por ciclo">
+							<RowValue tone="muted">S/ —</RowValue>
+						</GroupRow>
+						<GroupRow name="Tienes hoy">
+							<RowValue tone="muted">S/ —</RowValue>
+						</GroupRow>
+					</Group>
+				</View>
+				<View className="mt-3">
+					<Help>
+						Lo usamos para calcular cuánto puedes gastar cada día. Puedes cambiarlo luego.
+					</Help>
+				</View>
+			</ScrollView>
+			<DockButtons solo onSpeak={() => sheet.show("voice")} onType={() => sheet.show("type")} />
+			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall={sheet.content === "voice"}>
+				{sheet.content === "voice" ? (
+					<VoiceListening
+						key={sheet.key}
+						words={SAID}
+						highlight={[1, 2, 3, 7]}
+						onDone={() => sheet.swap("heard")}
+					/>
+				) : sheet.content === "heard" ? (
+					<View>
+						<Quote>Gano dos mil quinientos y hoy tengo ochocientos</Quote>
+						<TapRow onPress={() => sheet.swap("type")}>
+							<RowName>Ganas por ciclo</RowName>
+							<View className="flex-row items-center gap-1">
+								<RowValue>{money(250000)}</RowValue>
+								<Chevron />
+							</View>
+						</TapRow>
+						<TapRow onPress={() => sheet.swap("type")}>
+							<RowName>Tienes hoy</RowName>
+							<View className="flex-row items-center gap-1">
+								<RowValue>{money(80000)}</RowValue>
+								<Chevron />
+							</View>
+						</TapRow>
+						<SheetActions>
+							<Button label="Confirmar" onPress={() => confirm(250000)} />
+							<TextButton label="Repetir" onPress={() => sheet.show("voice")} />
+						</SheetActions>
+					</View>
+				) : sheet.content === "type" ? (
+					<View>
+						<Heading>Escríbelo</Heading>
+						<Field
+							label="Ganas por ciclo"
+							value={income}
+							onChangeText={setIncomeText}
+							keyboardType="decimal-pad"
+							placeholder="S/ 0.00"
+						/>
+						<Field
+							label="Tienes hoy"
+							value={today}
+							onChangeText={setToday}
+							keyboardType="decimal-pad"
+							placeholder="S/ 0.00"
+						/>
+						<SheetActions>
+							<Button label="Confirmar" waiting={!typedCents} onPress={() => confirm(typedCents)} />
+						</SheetActions>
+					</View>
+				) : null}
+			</Sheet>
+		</View>
+	);
+}
+
+const SUBS: Record<Envelope, string> = {
+	needs: "Comida, pasajes, servicios",
+	wants: "Salidas, antojos, suscripciones",
+	savings: "Para tus metas",
+};
+
+/** One after the other, 110 ms apart. */
+function step(index: number) {
+	return FadeInDown.duration(520)
+		.delay(index * 110)
+		.easing(easeOut)
+		.withInitialValues({ transform: [{ translateY: 12 }] });
+}
+
+/** Tu reparto: the income split into the three envelopes. */
+export function SplitScreen() {
+	const { incomeCents, split } = useDemo();
+	const parts: Record<Envelope, number> = {
+		needs: split.needs,
+		wants: split.wants,
+		savings: 100 - split.needs - split.wants,
+	};
+	return (
+		<View className="flex-1 bg-background">
+			<ScrollView contentContainerClassName="px-6 pt-safe-offset-3 pb-[140px]">
+				<View className="mb-2.5">
+					<Eyebrow>Tu reparto</Eyebrow>
+				</View>
+				<Title>Así se reparten tus {money(incomeCents)}</Title>
+				<Lead>Cada vez que cobres, Quipu lo separa solo en tres sobres.</Lead>
+				<View className="mt-[18px] mb-1.5">
+					<Split parts={parts} />
+				</View>
+				<View className="mt-3">
+					{ENVELOPES.map((envelope, index) => (
+						<Animated.View
+							key={envelope}
+							entering={step(index)}
+							className="min-h-[60px] flex-row items-center justify-between gap-3 py-2.5"
 						>
-							<Text className="text-base font-medium text-foreground">Volver</Text>
-						</Pressable>
-					)}
+							<View className="min-w-0 flex-1 gap-1">
+								<View className="flex-row items-center gap-3">
+									<Dot envelope={envelope} />
+									<Text className="font-sans text-[15px] text-foreground">
+										{ENVELOPE_LABELS[envelope]} · {parts[envelope]}%
+									</Text>
+								</View>
+								<RowSub>{SUBS[envelope]}</RowSub>
+							</View>
+							<RowValue>{money(Math.round((incomeCents * parts[envelope]) / 100))}</RowValue>
+						</Animated.View>
+					))}
+					<Animated.View entering={step(3)} className="mt-2">
+						<Help>Puedes cambiar los porcentajes cuando quieras en Ajustes.</Help>
+					</Animated.View>
 				</View>
-			</KeyboardAvoidingView>
+			</ScrollView>
+			<View className="absolute inset-x-6 bottom-safe-or-[34px]">
+				<Button label="Empezar" onPress={startFirstDay} />
+			</View>
 		</View>
 	);
 }

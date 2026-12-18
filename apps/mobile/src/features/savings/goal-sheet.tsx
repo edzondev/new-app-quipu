@@ -1,218 +1,193 @@
-import { api } from "@quipu/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
+// A goal's sheets: its progress and top-ups, deleting it, and a new goal (also from Inicio).
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { useOneAtATime } from "@/lib/form";
-import { Button, Chevron, ErrorText, errorText, money, Row, RowValue, Sheet } from "@/lib/ui";
-import { GoalScreen } from "./goal-screen";
+import { parseCents } from "@/lib/amount";
+import { addGoal, deleteGoal, fundGoal, useDemo } from "@/lib/demo";
+import {
+	Amount,
+	Bar,
+	Button,
+	Chip,
+	Eyebrow,
+	Field,
+	Heading,
+	Help,
+	Lead,
+	money,
+	Radio,
+	RowSub,
+	SheetActions,
+	Tap,
+	TextButton,
+} from "@/lib/ui";
 import { progressPercent } from "./progress";
 
-export type Goal = FunctionReturnType<typeof api.goals.list>["goals"][number];
+const TOP_UPS = [2000, 5000, 10000];
 
-const BARS = {
-	row: "h-1.5 overflow-hidden rounded-[3px] bg-muted",
-	sheet: "mt-3.5 mb-0.5 h-2 overflow-hidden rounded-[3px] bg-muted",
-};
-
-/** The goal's progress bar. Its width is the only inline style: it changes with each goal. */
-export function GoalBar({
-	savedCents,
-	targetCents,
-	size,
+/** A goal: how far it is and the top-ups from Ahorro general. */
+export function GoalSheet({
+	id,
+	onClose,
+	onDelete,
 }: {
-	savedCents: number;
-	targetCents: number;
-	size: keyof typeof BARS;
+	id: number;
+	onClose: () => void;
+	onDelete: () => void;
 }) {
+	const { goals, envelopes } = useDemo();
+	const goal = goals.find((g) => g.id === id);
+	if (!goal) return null;
 	return (
-		<View className={BARS[size]}>
-			<View
-				className="h-full rounded-[3px] bg-envelope-savings"
-				style={{ width: `${progressPercent(savedCents, targetCents)}%` }}
-			/>
+		<View className="flex-1">
+			<Heading>{goal.name}</Heading>
+			<View className="mt-2.5 flex-row items-end gap-2.5">
+				<Amount cents={goal.savedCents} size="l" />
+				<RowSub>de {money(goal.targetCents)}</RowSub>
+			</View>
+			<View className="mt-4 mb-2">
+				<Bar envelope="savings" fraction={goal.savedCents / goal.targetCents} big />
+			</View>
+			<RowSub>
+				{progressPercent(goal.savedCents, goal.targetCents)}% · te faltan{" "}
+				{money(Math.max(0, goal.targetCents - goal.savedCents))}
+			</RowSub>
+			<View className="mt-6">
+				<Eyebrow>Aportar desde Ahorro general · {money(envelopes.savings)}</Eyebrow>
+			</View>
+			<View className="mt-2.5 flex-row flex-wrap gap-2">
+				{TOP_UPS.map((cents) => (
+					<Chip
+						key={cents}
+						label={`+ S/ ${cents / 100}`}
+						look={envelopes.savings < cents ? "soft" : "plain"}
+						onPress={
+							envelopes.savings < cents
+								? undefined
+								: () => {
+										void Haptics.selectionAsync();
+										fundGoal(id, cents);
+									}
+						}
+					/>
+				))}
+			</View>
+			<View className="mt-auto gap-1 pt-[22px]">
+				<Button label="Listo" onPress={onClose} />
+				<TextButton label="Eliminar meta" tone="warning" onPress={onDelete} />
+			</View>
 		</View>
 	);
 }
 
-function success() {
-	void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+/** Deleting a goal asks where its money goes. */
+export function GoalDeleteSheet({ id, onClose }: { id: number; onClose: () => void }) {
+	const goal = useDemo().goals.find((g) => g.id === id);
+	const [to, setTo] = useState<"savings" | "spend">("savings");
+	if (!goal) return null;
+	return (
+		<View className="flex-1">
+			<Heading>¿Eliminar {goal.name}?</Heading>
+			<Lead>Tiene {money(goal.savedCents)}. ¿A dónde lo pasamos?</Lead>
+			<View className="mt-3">
+				<Option
+					on={to === "savings"}
+					title="Pasar a Ahorro general"
+					sub="Sigue apartado para otra meta"
+					onPress={() => setTo("savings")}
+				/>
+				<Option
+					on={to === "spend"}
+					title="Pasar a lo que puedes gastar"
+					sub="Se suma a Gustos"
+					onPress={() => setTo("spend")}
+				/>
+			</View>
+			<SheetActions>
+				<Button
+					label="Eliminar meta"
+					variant="warning"
+					onPress={() => {
+						onClose();
+						deleteGoal(id, to);
+					}}
+				/>
+				<TextButton label="Cancelar" onPress={onClose} />
+			</SheetActions>
+		</View>
+	);
 }
 
-/**
- * Z (Nombre, Meta, Ahorrado, «Guardar» and «Eliminar») and AA (delete) for one goal. Each row opens
- * its full screen and the sheet hides meanwhile. Nombre and Meta wait for «Guardar»; Aportar saves
- * on its own check. Deleting moves what the goal has to Ahorro general, without asking.
- */
-export function GoalSheet({
-	goal,
-	isOpen,
-	onClose,
+/** q-opt: a choice with its radio and a line under it. */
+function Option({
+	on,
+	title,
+	sub,
+	onPress,
 }: {
-	goal: Goal;
-	isOpen: boolean;
-	onClose: () => void;
+	on: boolean;
+	title: string;
+	sub: string;
+	onPress: () => void;
 }) {
-	const [mode, setMode] = useState<"edit" | "delete">("edit");
-	// Only what was edited here; the rest follows the live goal, so «Guardar» does not write back
-	// a name or target changed on another device while this sheet was open.
-	const [editedName, setName] = useState<string | null>(null);
-	const [editedTarget, setTargetCents] = useState<number | null>(null);
-	const name = editedName ?? goal.name;
-	const targetCents = editedTarget ?? goal.targetCents;
-	const [asking, setAsking] = useState<"name" | "target" | "contribute" | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const update = useMutation(api.goals.update);
-	const remove = useMutation(api.goals.remove);
-	const addSaving = useMutation(api.transactions.addSaving);
-
-	function run(action: () => Promise<null>, onDone: () => void) {
-		return async () => {
-			setError(null);
-			setBusy(true);
-			// No «finally»: React Compiler does not handle it yet and would skip this component.
-			try {
-				await action();
-				setBusy(false);
-				onDone();
-			} catch (caught) {
-				setBusy(false);
-				setError(errorText(caught));
-			}
-		};
-	}
-
-	const save = useOneAtATime(
-		run(
-			// The month is sent back as it was: without it the server clears it.
-			() => update({ id: goal.id, name, targetCents, targetMonth: goal.targetMonth ?? undefined }),
-			() => {
-				success();
-				onClose();
-			},
-		),
-	);
-	const erase = useOneAtATime(run(() => remove({ id: goal.id }), onClose));
-
 	return (
-		<>
-			<Sheet isPresented={isOpen && asking === null} onDismiss={onClose}>
-				{mode === "edit" ? (
-					<View>
-						<Text
-							className="mt-1 mb-1.5 font-display text-[25px] leading-[30px] text-foreground"
-							numberOfLines={1}
-						>
-							{name}
-						</Text>
-						<Row
-							name="Nombre"
-							value={
-								<>
-									<RowValue>{name}</RowValue>
-									<Chevron />
-								</>
-							}
-							onPress={() => setAsking("name")}
-						/>
-						<Row
-							name="Meta"
-							value={
-								<>
-									<RowValue>{money(targetCents)}</RowValue>
-									<Chevron />
-								</>
-							}
-							onPress={() => setAsking("target")}
-						/>
-						<Row
-							name="Ahorrado"
-							value={
-								<>
-									<RowValue>{money(goal.savedCents)}</RowValue>
-									<Chevron />
-								</>
-							}
-							onPress={() => setAsking("contribute")}
-						/>
-						<GoalBar savedCents={goal.savedCents} targetCents={targetCents} size="sheet" />
-						{error ? (
-							<View className="mt-3">
-								<ErrorText>{error}</ErrorText>
-							</View>
-						) : null}
-						<View className="mt-4.5 gap-1">
-							<Button label="Guardar" variant="primary" disabled={busy} onPress={save} />
-							<Button
-								label="Eliminar"
-								variant="text-warning"
-								disabled={busy}
-								onPress={() => {
-									setError(null);
-									setMode("delete");
-								}}
-							/>
-						</View>
-					</View>
-				) : (
-					<View>
-						<Text className="mt-1 mb-1.5 font-display text-[25px] leading-[30px] text-foreground">
-							¿Eliminar {goal.name}?
-						</Text>
-						<Text className="font-sans text-[15px] leading-[22px] text-muted-foreground">
-							Tiene {money(goal.savedCents)}
-						</Text>
-						{error ? (
-							<View className="mt-3">
-								<ErrorText>{error}</ErrorText>
-							</View>
-						) : null}
-						<View className="mt-4.5 gap-1">
-							<Button label="Eliminar" variant="warning" disabled={busy} onPress={erase} />
-							<Button label="Cancelar" variant="text" disabled={busy} onPress={onClose} />
-						</View>
-					</View>
-				)}
-			</Sheet>
-			{asking === "name" ? (
-				<GoalScreen
-					label="Nombre"
-					name={name}
-					onSubmit={(typed) => {
-						setName(typed.name);
-						setAsking(null);
-					}}
-					onClose={() => setAsking(null)}
-				/>
+		<Tap
+			className="mt-2"
+			box={
+				on
+					? "min-h-[58px] flex-row items-center gap-3 rounded-[18px] border-[1.5px] border-foreground bg-popover px-4 py-2"
+					: "min-h-[58px] flex-row items-center gap-3 rounded-[18px] border-[1.5px] border-muted bg-muted px-4 py-2"
+			}
+			role="radio"
+			selected={on}
+			label={title}
+			onPress={onPress}
+		>
+			<Radio on={on} />
+			<View className="flex-1">
+				<Text className="font-sans text-[15px] text-foreground">{title}</Text>
+				<Text className="font-sans text-[12.5px] text-muted-foreground">{sub}</Text>
+			</View>
+		</Tap>
+	);
+}
+
+/** Nueva meta: a name and an amount. It says how much a cycle reaches it in 6 months. */
+export function GoalNewSheet({ name, onClose }: { name: string; onClose: () => void }) {
+	const [goalName, setGoalName] = useState(name);
+	const [target, setTarget] = useState("");
+	const cents = parseCents(target) ?? 0;
+	return (
+		<View className="flex-1">
+			<Heading>Nueva meta</Heading>
+			<Field
+				label="¿Para qué?"
+				value={goalName}
+				onChangeText={setGoalName}
+				placeholder="Ej.: Viaje a Cusco"
+			/>
+			<Field
+				label="¿Cuánto necesitas?"
+				value={target}
+				onChangeText={setTarget}
+				keyboardType="decimal-pad"
+				placeholder="S/ 0.00"
+			/>
+			{cents > 0 ? (
+				<View className="mt-2">
+					<Help>Con {money(Math.ceil(cents / 600) * 100)} por ciclo la logras en 6 meses.</Help>
+				</View>
 			) : null}
-			{asking === "target" ? (
-				<GoalScreen
-					label="Meta"
-					amount={targetCents}
-					note={name}
-					onSubmit={({ cents }) => {
-						if (cents) setTargetCents(cents);
-						setAsking(null);
+			<SheetActions>
+				<Button
+					label="Crear meta"
+					waiting={!goalName.trim() || cents <= 0}
+					onPress={() => {
+						onClose();
+						addGoal(goalName.trim(), cents);
 					}}
-					onClose={() => setAsking(null)}
 				/>
-			) : null}
-			{asking === "contribute" ? (
-				<GoalScreen
-					label="Aportar"
-					amount={null}
-					note={goal.name}
-					onSubmit={async ({ cents }) => {
-						if (!cents) return;
-						await addSaving({ goalId: goal.id, amountCents: cents });
-						success();
-						setAsking(null);
-					}}
-					onClose={() => setAsking(null)}
-				/>
-			) : null}
-		</>
+			</SheetActions>
+		</View>
 	);
 }
