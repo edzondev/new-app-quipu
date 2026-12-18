@@ -845,15 +845,19 @@ export function AmountInput({
 export function ConceptInput({
 	value,
 	onChangeText,
+	placeholder,
 }: {
 	value: string;
 	onChangeText: (text: string) => void;
+	placeholder: string;
 }) {
 	return (
 		<TextInput
 			className="mt-1.5 mb-[18px] p-0 font-sans text-base text-foreground-soft"
 			cursorColorClassName="accent-primary"
+			placeholderTextColorClassName="accent-muted-foreground"
 			accessibilityLabel="Concepto"
+			placeholder={placeholder}
 			maxLength={40}
 			value={value}
 			onChangeText={onChangeText}
@@ -890,7 +894,9 @@ export function Sheet({
 			modifiers={KEYBOARD_MODIFIERS}
 		>
 			<RNHostView matchContents={MATCH_HEIGHT}>
+				{/* Closing, it is still on screen for a moment: a second tap would save twice. */}
 				<View
+					pointerEvents={isPresented ? "auto" : "none"}
 					className={
 						tall ? "min-h-[470px] bg-popover px-6 pt-1 pb-8.5" : "bg-popover px-6 pt-1 pb-8.5"
 					}

@@ -1,14 +1,17 @@
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
+import { useNetworkState } from "expo-network";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
-import { authClient } from "@/lib/auth-client";
+import { convexAuthClient } from "@/lib/auth-client";
+import { OfflinePill } from "@/lib/ui";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -27,7 +30,7 @@ export default function RootLayout() {
 		<GestureRoot className="flex-1">
 			<KeyboardProvider>
 				<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-					<ConvexBetterAuthProvider client={convex} authClient={authClient}>
+					<ConvexBetterAuthProvider client={convex} authClient={convexAuthClient}>
 						<RootStack />
 					</ConvexBetterAuthProvider>
 				</SafeAreaListener>
@@ -50,15 +53,29 @@ const START: Record<Session, Href> = { out: "/welcome", setup: "/onboarding", in
 function RootStack() {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	const profile = useQuery(api.profiles.myProfile, isAuthenticated ? {} : "skip");
+	const { isConnected } = useNetworkState();
+	const [last, setLast] = useState<Session | null>(null);
 	const dark = useUniwind().theme === "dark";
 	// Paints the screen behind the stack's transitions with the theme's paper.
 	const contentStyle = useResolveClassNames("bg-background");
+	let session: Session | null;
 	if (isLoading || (isAuthenticated && profile === undefined)) {
-		return <View className="flex-1 bg-background" />;
+		// Better Auth asks again each time the app comes back to the front. Without an account its
+		// screens stay meanwhile: the person went to their mail to read the code.
+		session = last === "out" ? last : null;
+	} else {
+		// A null profile with a token: the session was closed elsewhere while the token is still valid.
+		// That is no account, not an account without a plan.
+		session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
 	}
-	// A null profile with a token: the session was closed elsewhere while the token is still valid. That
-	// is no account, not an account without a plan.
-	const session: Session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
+	if (session !== last) setLast(session);
+	if (!session) {
+		return (
+			<View className="flex-1 items-center justify-center bg-background">
+				{isConnected === false ? <OfflinePill /> : null}
+			</View>
+		);
+	}
 	return (
 		<>
 			<StatusBar style={dark ? "light" : "dark"} />

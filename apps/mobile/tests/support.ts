@@ -64,7 +64,8 @@ export async function startWithSpends(ui: Ui) {
 	const { screen } = ui;
 	await screen.getByRole("button", "Escribir un gasto").tap();
 	await screen.getByRole("textbox").fill("taxi 12.50 y cine 32");
-	await screen.getByText("2 gastos").waitFor();
+	// The small titles reach the screen in capitals.
+	await screen.getByText("2 GASTOS").waitFor();
 	await screen.getByText("Guardar").tap();
 	await screen.getByText("Guardar todo").tap();
 	await screen.getByText("2 gastos anotados").waitFor();

@@ -42,7 +42,9 @@ export function MovementSheet({ row, onClose }: { row: ListRow; onClose: () => v
 			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
 				{(field) => <field.AmountField />}
 			</form.AppField>
-			<form.AppField name="concept">{(field) => <field.ConceptField />}</form.AppField>
+			<form.AppField name="concept">
+				{(field) => <field.ConceptField placeholder={conceptOf({ ...row, note: null })} />}
+			</form.AppField>
 			{row.envelope ? (
 				<form.AppField name="envelope">{(field) => <field.EnvelopeField />}</form.AppField>
 			) : null}

@@ -63,9 +63,16 @@ function AmountField() {
 	);
 }
 
-function ConceptField() {
+/** `placeholder`: what the movement is called while it has no concept. */
+function ConceptField({ placeholder }: { placeholder: string }) {
 	const field = useFieldContext<string>();
-	return <ConceptInput value={field.state.value} onChangeText={field.handleChange} />;
+	return (
+		<ConceptInput
+			value={field.state.value}
+			onChangeText={field.handleChange}
+			placeholder={placeholder}
+		/>
+	);
 }
 
 function EnvelopeField() {

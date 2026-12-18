@@ -95,7 +95,9 @@ export function SpendSheet({
 			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
 				{(field) => <field.AmountField />}
 			</form.AppField>
-			<form.AppField name="concept">{(field) => <field.ConceptField />}</form.AppField>
+			<form.AppField name="concept">
+				{(field) => <field.ConceptField placeholder="Gasto" />}
+			</form.AppField>
 			<form.AppField name="envelope">{(field) => <field.EnvelopeField />}</form.AppField>
 			<SheetActions>
 				<form.AppForm>

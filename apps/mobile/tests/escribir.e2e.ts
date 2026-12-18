@@ -30,8 +30,8 @@ test.describe("Escribir", { tags: ["escribir"] }, () => {
 
 	test("Escribir sin un monto avisa en ámbar", async ({ agent, screen }) => {
 		await screen.getByRole("textbox").fill("taxi 12 y pasaje");
-		await screen.getByText("Entendiendo…").waitFor();
-		await screen.getByText("Entendiendo…").waitFor({ state: "hidden" });
+		await screen.getByText("ENTENDIENDO…").waitFor();
+		await screen.getByText("ENTENDIENDO…").waitFor({ state: "hidden" });
 
 		await screen.getByText("Guardar").tap();
 
@@ -44,7 +44,7 @@ test.describe("Escribir", { tags: ["escribir"] }, () => {
 
 	test("Varios gastos se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("textbox").fill("Taxi 12.50, menú 15 y 8 de pasaje");
-		await screen.getByText("3 gastos").waitFor();
+		await screen.getByText("3 GASTOS").waitFor();
 
 		await screen.getByText("Guardar").tap();
 

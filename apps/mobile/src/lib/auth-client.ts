@@ -20,3 +20,27 @@ export const authClient = createAuthClient({
 export function sendSignInCode(email: string) {
 	return authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
 }
+
+const TOKEN_RETRY_MS = 2_000;
+
+/**
+ * The client for Convex. Convex takes no token as a closed session, and a call that does not get
+ * through gives none either. So this one asks until the server answers: only a 401 closes it.
+ */
+export const convexAuthClient = {
+	useSession: authClient.useSession,
+	getSession: authClient.getSession,
+	convex: {
+		async token(options?: Parameters<typeof authClient.convex.token>[0]) {
+			for (;;) {
+				try {
+					const result = await authClient.convex.token(options);
+					if (result.data || result.error.status === 401) return result;
+				} catch {
+					// The call rejected instead of answering (no network).
+				}
+				await new Promise((resolve) => setTimeout(resolve, TOKEN_RETRY_MS));
+			}
+		},
+	},
+};
