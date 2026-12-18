@@ -16,7 +16,7 @@
 - Usa Zod solo en el borde (entradas de usuario, webhooks y argumentos de Convex). Adentro los datos ya llegan validados.
 - Reserva `try/catch` para el borde y deja que los errores se propaguen desde las funciones internas, para que no se pierdan en silencio.
 - En móvil, los datos van solo por los hooks de Convex. TanStack Query es solo para web.
-- Formularios móviles con `createFormHook` de `apps/mobile/src/lib/form.tsx`, que ya trae los campos con su error en ámbar y `useOneAtATime` contra el doble envío.
+- Formularios móviles con `createFormHook` de `apps/mobile/src/lib/form.tsx`, que ya trae los campos con su error en ámbar y el botón de enviar desactivado mientras envía, contra el doble envío.
 - En móvil usa solo `className` de Uniwind con tokens de `apps/mobile/src/global.css`. Sin `StyleSheet` ni colores hexadecimales, para que el tema se aplique en todas partes. Tampoco construyas clases concatenando o interpolando cadenas, porque Uniwind no las detecta al compilar.
 - No escribas `useMemo`, `useCallback` ni `memo` a mano: React Compiler ya memoriza. Solo si demuestras que el compilador omite ese componente (bailout).
 - Muestra los errores en línea y en ámbar, nunca en rojo ni con toasts. Es una decisión de diseño.

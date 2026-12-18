@@ -339,7 +339,7 @@ export function OfflineSheet({ onClose }: { onClose: () => void }) {
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
 /** The pause in typing after which the line is read. */
-const PAUSE_MS = 1000;
+const PAUSE_MS = 500;
 
 /**
  * Escribir: one line that the AI reads at each pause. With more than one spend in it («taxi 12 y café
@@ -411,6 +411,8 @@ export function TypeSheet({
 			if (spends.length > 1) onMany(spends, line);
 			return;
 		}
+		// The keyboard's key does not wait like the button: the same spend is not saved twice.
+		if (saving) return;
 		const chosen = { ...spend, envelope: envelope ?? spend.envelope };
 		void save(async () => {
 			await note([chosen], spendNotice(chosen.amountCents ?? 0, chosen.envelope));
