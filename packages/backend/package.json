@@ -16,6 +16,7 @@
 	},
 	"scripts": {
 		"dev": "convex dev",
+		"eval": "vitest run --mode eval",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit"
 	},

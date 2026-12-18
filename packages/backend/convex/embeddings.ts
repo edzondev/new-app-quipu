@@ -29,7 +29,7 @@ export async function startAiCall(ctx: ActionCtx, userId: string, text: string) 
 	return phrase.data;
 }
 
-async function embedText(value: string) {
+export async function embedText(value: string) {
 	const { embedding } = await embed({
 		model: openai.embedding("text-embedding-3-small"),
 		value,
