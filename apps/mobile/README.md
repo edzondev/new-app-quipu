@@ -8,3 +8,7 @@ Van en `apps/mobile/.env.local` (no se versiona). Se incrustan al empaquetar, as
 
 - `EXPO_PUBLIC_CONVEX_URL`: URL `.convex.cloud` del deployment (queries y mutaciones).
 - `EXPO_PUBLIC_CONVEX_SITE_URL`: URL `.convex.site` del mismo deployment (Better Auth).
+
+## Tests e2e
+
+`pnpm --filter mobile run test:e2e` usa el build de EAS de `E2E_ANDROID_BUILD_ID`. Cada test crea su propia cuenta, así que el deployment de Convex de ese build necesita `OTP_DELIVERY=log` (el código sale en `convex logs`) y `OPENAI_API_KEY` (los de Escribir leen frases con la IA).

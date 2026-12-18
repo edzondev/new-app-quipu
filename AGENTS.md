@@ -2,7 +2,7 @@
 
 - El diseño no vive en el repo. Edzon lo mantiene en local dentro de `docs/` (excluido de git). Pídele la pantalla a reproducir y mira solo esa, sin leer el HTML completo ni crear scripts para leerlo: el resto gasta contexto y no aplica a la tarea. Del diseño no se deducen reglas de negocio, contratos de datos ni alcance.
 - Aún no existe un documento de corte de producto. Sigue el alcance explícito de la tarea y pregunta si falta una decisión de producto.
-- La IA en el servidor es de una fase posterior (interpretar lo que dice el usuario y extraer varios movimientos desde Convex). En v1 el intérprete de voz corre en el teléfono, así que no agregues IA en Convex hasta que una tarea lo pida.
+- La IA corre solo en Convex: `interpreter.ts` lee la frase y `embeddings.ts` busca por significado. El teléfono reconoce la voz y envía el texto. La IA nunca guarda un movimiento: la persona lo confirma. La búsqueda por significado nunca se usa para sumas, saldos ni totales.
 - Solo el webhook de Polar cambia el estado de pago, porque es el único origen verificado. Nada del cliente puede marcar un pago.
 - Cloudflare se maneja con la CLI `cf` y `cloudflare.config.ts`, no con Wrangler.
 - Cada push a `master` despliega a develop y cada tag `v*` despliega a producción.

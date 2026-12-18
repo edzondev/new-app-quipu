@@ -22,6 +22,12 @@ export default {
 			tools: mobileTools(android),
 		},
 	},
-	targets: [{ name: "android", engine: android, app: { bundleId: "com.quipu.finance" } }],
+	targets: [
+		{
+			name: "android",
+			engine: android,
+			app: { bundleId: "com.quipu.finance", permissions: { microphone: "grant" } },
+		},
+	],
 	workers: 1,
 } satisfies E2EConfig;
