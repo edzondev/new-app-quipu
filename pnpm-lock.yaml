@@ -463,6 +463,9 @@ importers:
 
   packages/backend:
     dependencies:
+      '@ai-sdk/openai':
+        specifier: 4.0.134
+        version: 4.0.134(zod@4.6.7)
       '@better-auth/expo':
         specifier: 1.7.30
         version: 1.7.30(5482deb006456269d82b7ded884f3abc)
@@ -484,6 +487,9 @@ importers:
       '@polar-sh/sdk':
         specifier: 1.6.0
         version: 1.6.0(@opentelemetry/api@1.9.1)
+      ai:
+        specifier: 7.1.5
+        version: 7.1.5(zod@4.6.7)
       better-auth:
         specifier: 1.7.30
         version: 1.7.30(@opentelemetry/api@1.9.1)(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.27.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.4.0)(supports-color@10.2.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.21)(vitest@5.1.2(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))

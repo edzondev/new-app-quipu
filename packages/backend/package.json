@@ -16,10 +16,12 @@
 	},
 	"scripts": {
 		"dev": "convex dev",
+		"eval": "vitest run --mode eval",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@ai-sdk/openai": "4.0.134",
 		"@better-auth/expo": "1.7.30",
 		"@better-auth/passkey": "1.7.30",
 		"@convex-dev/better-auth": "0.13.1",
@@ -27,6 +29,7 @@
 		"@convex-dev/rate-limiter": "0.4.3",
 		"@convex-dev/resend": "0.2.10",
 		"@polar-sh/sdk": "1.6.0",
+		"ai": "7.1.5",
 		"better-auth": "1.7.30",
 		"convex": "1.51.2",
 		"zod": "4.6.7"

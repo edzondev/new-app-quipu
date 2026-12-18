@@ -1,64 +1,57 @@
 // Editing a movement, from Inicio or Movimientos.
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { View } from "react-native";
-import { readAmount } from "@/lib/amount";
-import { deleteMovement, editMovement, type Kind, useDemo } from "@/lib/demo";
-import {
-	AmountInput,
-	Button,
-	ConceptInput,
-	EnvelopePicker,
-	Eyebrow,
-	Heading,
-	Help,
-	Lead,
-	money,
-	Pill,
-	SheetActions,
-	TextButton,
-} from "@/lib/ui";
+import { amountSchema, amountText, parseCents } from "@/lib/amount";
+import { requireConnection, saveForm, useAppForm, useSave } from "@/lib/form";
+import { showToast } from "@/lib/toast";
+import { Button, Eyebrow, Heading, Help, Lead, money, SheetActions, TextButton } from "@/lib/ui";
+import { conceptOf, type ListRow, toRestore } from "./row";
 
 /** Amount, concept and envelope of a movement. «Eliminar» asks first, then leaves a «Deshacer». */
-export function MovementSheet({ id, onClose }: { id: number; onClose: () => void }) {
-	const movement = useDemo().movements.find((m) => m.id === id);
+export function MovementSheet({ row, onClose }: { row: ListRow; onClose: () => void }) {
+	const updateExpense = useMutation(api.transactions.updateExpense);
+	const updateIncome = useMutation(api.transactions.updateIncome);
 	const [confirming, setConfirming] = useState(false);
-	const [amount, setAmount] = useState(movement ? (movement.cents / 100).toFixed(2) : "");
-	const [concept, setConcept] = useState(movement?.concept ?? "");
-	const [kind, setKind] = useState<Kind>(movement?.kind ?? "needs");
-	const [error, setError] = useState("");
-	if (!movement) return null;
-	if (confirming) return <MovementDelete id={id} onClose={onClose} />;
+	const form = useAppForm({
+		defaultValues: {
+			amount: amountText(row.amountCents),
+			concept: row.note ?? "",
+			envelope: row.envelope ?? "needs",
+		},
+		onSubmit: async ({ value, formApi }) => {
+			const fields = {
+				id: row.id,
+				amountCents: parseCents(value.amount) ?? 0,
+				note: value.concept,
+			};
+			await saveForm(formApi, "amount", async () => {
+				if (row.envelope) await updateExpense({ ...fields, envelope: value.envelope });
+				else await updateIncome(fields);
+				onClose();
+			});
+		},
+	});
+	if (confirming) return <MovementDelete row={row} onClose={onClose} />;
 	return (
 		<View className="flex-1">
-			<View className="mb-1.5 flex-row items-center gap-2">
-				<Eyebrow>{kind === "income" || kind === "extra" ? "Ingreso" : "Gasto"}</Eyebrow>
-				{movement.pending ? <Pill label="Pendiente" /> : null}
+			<View className="mb-1.5">
+				<Eyebrow>{row.envelope ? "Gasto" : "Ingreso"}</Eyebrow>
 			</View>
-			<AmountInput
-				value={amount}
-				onChangeText={(text) => {
-					setAmount(text);
-					setError("");
-				}}
-			/>
-			{error ? <Help warn>{error}</Help> : null}
-			<ConceptInput value={concept} onChangeText={setConcept} />
-			{kind === "income" || kind === "extra" ? null : (
-				<EnvelopePicker value={kind} onChange={setKind} />
-			)}
+			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
+				{(field) => <field.AmountField />}
+			</form.AppField>
+			<form.AppField name="concept">
+				{(field) => <field.ConceptField placeholder={conceptOf({ ...row, note: null })} />}
+			</form.AppField>
+			{row.envelope ? (
+				<form.AppField name="envelope">{(field) => <field.EnvelopeField />}</form.AppField>
+			) : null}
 			<SheetActions>
-				<Button
-					label="Guardar"
-					onPress={() => {
-						const read = readAmount(amount);
-						if ("error" in read) {
-							setError(read.error);
-							return;
-						}
-						editMovement(id, { concept: concept.trim() || "Gasto", kind, cents: read.cents });
-						onClose();
-					}}
-				/>
+				<form.AppForm>
+					<form.SubmitButton label="Guardar" />
+				</form.AppForm>
 				<TextButton label="Eliminar" tone="warning" onPress={() => setConfirming(true)} />
 			</SheetActions>
 		</View>
@@ -66,23 +59,36 @@ export function MovementSheet({ id, onClose }: { id: number; onClose: () => void
 }
 
 /** Asks before deleting. «Eliminar» deletes it and leaves a «Deshacer»; «Cancelar» keeps it. */
-export function MovementDelete({ id, onClose }: { id: number; onClose: () => void }) {
-	const movement = useDemo().movements.find((m) => m.id === id);
-	if (!movement) return null;
+export function MovementDelete({ row, onClose }: { row: ListRow; onClose: () => void }) {
+	const remove = useMutation(api.transactions.deleteMovements);
+	const add = useMutation(api.transactions.addMovements);
+	const { save, saving, error } = useSave();
 	return (
 		<View>
 			<Heading>¿Eliminar este movimiento?</Heading>
 			<Lead>
-				{movement.concept} · {money(movement.cents)}
+				{conceptOf(row)} · {money(row.amountCents)}
 			</Lead>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : null}
 			<SheetActions>
 				<Button
 					label="Eliminar"
 					variant="warning"
-					onPress={() => {
-						onClose();
-						deleteMovement(id);
-					}}
+					waiting={saving}
+					onPress={() =>
+						save(async () => {
+							await remove({ ids: [row.id] });
+							onClose();
+							showToast(`${conceptOf(row)} eliminado`, async () => {
+								await requireConnection();
+								await add({ movements: [toRestore(row)] });
+							});
+						})
+					}
 				/>
 				<TextButton label="Cancelar" onPress={onClose} />
 			</SheetActions>

@@ -1,8 +1,9 @@
-import { getProfile } from "./profiles";
+import { getProfile, requireUser } from "./profiles";
 import { addDays, formatCents, isEarlyIncomeWindow } from "../shared/format";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import * as z from "zod/mini";
 import {
+	addAmounts,
 	applyIncome,
 	type EnvelopeAmounts,
 	subtractAmounts,
@@ -12,7 +13,8 @@ import {
 } from "./cycles";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
-import { envelope, extraType, movementKind, spendable } from "./schema";
+import { deleteEmbedding, refreshEmbedding } from "./embeddings";
+import { amounts, envelope, extraType, movementKind, spendable } from "./schema";
 
 const AMOUNT_KEYS = {
 	needs: "needsCents",
@@ -21,25 +23,27 @@ const AMOUNT_KEYS = {
 } as const;
 
 const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
+export const NOTE_MAX = 40;
+export const amountSchema = z
+	.int(BAD_INPUT)
+	.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000"));
 const movement = z.object({
-	amountCents: z
-		.int(BAD_INPUT)
-		.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000")),
-	note: z.optional(z.string().check(z.trim(), z.maxLength(40, BAD_INPUT))),
+	amountCents: amountSchema,
+	note: z.optional(z.string().check(z.trim(), z.maxLength(NOTE_MAX, BAD_INPUT))),
 });
 type TxKind = Doc<"transactions">["kind"];
 
 const NOT_FOUND = "No encontramos este dato.";
 const INCOME_ALREADY_SAVED = "Ya usaste parte de este ingreso en tu ahorro.";
-const savingOverAhorro = (max: number) =>
+export const savingOverAhorro = (max: number) =>
 	`Solo tienes S/ ${formatCents(max)} para este ahorro. Baja el monto.`;
-async function requireOwnOpenRow(ctx: MutationCtx, id: Id<"transactions">, expected: TxKind) {
+async function requireOwnOpenRow(ctx: MutationCtx, id: Id<"transactions">, expected?: TxKind) {
 	const open = await requireWritableOpenCycle(ctx);
 	const row = await ctx.db.get("transactions", id);
 	if (
 		!row ||
 		row.userId !== open.userId ||
-		row.kind !== expected ||
+		(expected && row.kind !== expected) ||
 		row.cycleId !== open.cycle._id
 	) {
 		throw new ConvexError(NOT_FOUND);
@@ -64,6 +68,108 @@ function envelopesWithoutIncome(
 	return without;
 }
 
+type OpenCycle = Awaited<ReturnType<typeof requireWritableOpenCycle>>;
+type Fields = { amountCents: number; note?: string };
+
+/** The amount and the concept as they are saved. */
+function checkMovement({ amountCents, note }: Fields) {
+	const result = movement.safeParse({ amountCents, note });
+	if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
+	return { amountCents, note: result.data.note || undefined };
+}
+
+// The three ways to save a movement. They read `cycle.envelopes` as it came: whoever saves several
+// gives each one the cycle the previous one left.
+
+async function insertExpense(
+	ctx: MutationCtx,
+	{ userId, cycle, today }: OpenCycle,
+	{ envelope, ...fields }: Fields & { envelope: Infer<typeof spendable> },
+) {
+	const { amountCents, note } = checkMovement(fields);
+	const id = await ctx.db.insert("transactions", {
+		kind: "expense",
+		cycleId: cycle._id,
+		userId,
+		amountCents,
+		date: today,
+		envelope,
+		note,
+	});
+	await refreshEmbedding(ctx, id, note);
+	await ctx.db.patch("cycles", cycle._id, {
+		envelopes: patchEnvelope(cycle.envelopes, AMOUNT_KEYS[envelope], -amountCents),
+	});
+	return id;
+}
+
+async function insertIncome(
+	ctx: MutationCtx,
+	{ userId, cycle, today }: OpenCycle,
+	{
+		extra,
+		forNextCycle: chosen,
+		allocation: given,
+		...fields
+	}: Fields & {
+		extra?: { type: Infer<typeof extraType>; toSavings: boolean };
+		forNextCycle?: boolean;
+		allocation?: EnvelopeAmounts;
+	},
+) {
+	const { amountCents, note } = checkMovement(fields);
+	const plan = (await getProfile(ctx, userId))?.plan;
+	if (!plan) throw new ConvexError(BAD_INPUT);
+	const forNextCycle =
+		!extra && isEarlyIncomeWindow(plan.cadence, today, cycle.endDate) && chosen !== false;
+	const allocation =
+		given ?? applyIncome(ZERO_AMOUNTS, amountCents, cycle.split, extra?.toSavings).allocation;
+	const id = await ctx.db.insert("transactions", {
+		kind: "income",
+		cycleId: cycle._id,
+		userId,
+		amountCents,
+		date: today,
+		extraType: extra?.type,
+		toSavings: extra?.toSavings,
+		forNextCycle: forNextCycle || undefined,
+		allocation,
+		note,
+	});
+	await refreshEmbedding(ctx, id, note);
+	if (!forNextCycle)
+		await ctx.db.patch("cycles", cycle._id, { envelopes: addAmounts(cycle.envelopes, allocation) });
+	return id;
+}
+
+export async function insertSaving(
+	ctx: MutationCtx,
+	{ userId, cycle, today }: OpenCycle,
+	{ goalId, ...fields }: Fields & { goalId?: Id<"goals"> },
+) {
+	const { amountCents, note } = checkMovement(fields);
+	if (amountCents > cycle.envelopes.savingsCents)
+		throw new ConvexError(savingOverAhorro(cycle.envelopes.savingsCents));
+	if (goalId) {
+		const goal = await ctx.db.get("goals", goalId);
+		if (!goal || goal.userId !== userId) throw new ConvexError(NOT_FOUND);
+	}
+	const id = await ctx.db.insert("transactions", {
+		kind: "saving",
+		cycleId: cycle._id,
+		userId,
+		amountCents,
+		date: today,
+		goalId,
+		note,
+	});
+	await refreshEmbedding(ctx, id, note);
+	await ctx.db.patch("cycles", cycle._id, {
+		envelopes: patchEnvelope(cycle.envelopes, "savingsCents", -amountCents),
+	});
+	return id;
+}
+
 export const addExpense = mutation({
 	args: {
 		amountCents: v.number(),
@@ -71,51 +177,149 @@ export const addExpense = mutation({
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { amountCents, envelope, note }) => {
-		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		const result = movement.safeParse({ amountCents, note });
-		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		const key = AMOUNT_KEYS[envelope];
-		await ctx.db.insert("transactions", {
-			kind: "expense",
-			cycleId: cycle._id,
-			userId,
-			amountCents,
-			date: today,
-			envelope,
-			note: result.data.note || undefined,
-		});
-		await ctx.db.patch("cycles", cycle._id, {
-			envelopes: patchEnvelope(cycle.envelopes, key, -amountCents),
-		});
+	handler: async (ctx, expense) => {
+		const open = await requireWritableOpenCycle(ctx);
+		await insertExpense(ctx, open, expense);
 		return null;
 	},
 });
 
+const MAX_AT_ONCE = 20;
+const cents = z.int().check(z.nonnegative());
+const allocationSchema = z.object({ needsCents: cents, wantsCents: cents, savingsCents: cents });
+const common = {
+	amountCents: v.number(),
+	note: v.optional(v.string()),
+	/** Today unless it is said: a deleted movement comes back to its own day. */
+	date: v.optional(v.string()),
+};
+
+/**
+ * Saves the movements of one phrase: all of them, or none if one cannot be saved. It gives their ids,
+ * in the order they were saved, for «Deshacer», which deletes them. It also brings back a deleted movement, with the day and, for an
+ * income, the allocation that `list` gave.
+ */
+export const addMovements = mutation({
+	args: {
+		movements: v.array(
+			v.union(
+				v.object({ ...common, kind: v.literal("expense"), envelope: spendable }),
+				v.object({ ...common, kind: v.literal("saving"), goalId: v.optional(v.id("goals")) }),
+				v.object({
+					...common,
+					kind: v.literal("income"),
+					extra: v.optional(v.object({ type: extraType, toSavings: v.boolean() })),
+					forNextCycle: v.optional(v.boolean()),
+					allocation: v.optional(amounts),
+				}),
+			),
+		),
+	},
+	returns: v.array(v.id("transactions")),
+	handler: async (ctx, { movements }) => {
+		await requireUser(ctx);
+		if (movements.length < 1 || movements.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
+		const { userId, cycle: first, today } = await requireWritableOpenCycle(ctx, movements.length);
+		const ids = [];
+		// The incomes first: «ahorré 200 y me pagaron 2500» saves out of what was just paid.
+		const ordered = [
+			...movements.filter(({ kind }) => kind === "income"),
+			...movements.filter(({ kind }) => kind !== "income"),
+		];
+		for (const { date = today, ...movement } of ordered) {
+			if (!z.iso.date().safeParse(date).success || date > today) throw new ConvexError(BAD_INPUT);
+			// An income of the last days of the cycle before is in this one with its own day. Monthly
+			// cycles have the longest window.
+			const inCycle =
+				movement.kind === "income"
+					? isEarlyIncomeWindow("monthly", date, addDays(first.startDate, -1))
+					: date >= first.startDate;
+			if (!inCycle) throw new ConvexError(BAD_INPUT);
+			// The one before changed the envelopes.
+			const cycle = await ctx.db.get("cycles", first._id);
+			if (!cycle) throw new Error("Missing cycle");
+			const open = { userId, cycle, today: date };
+			if (movement.kind === "expense") ids.push(await insertExpense(ctx, open, movement));
+			else if (movement.kind === "saving") ids.push(await insertSaving(ctx, open, movement));
+			else {
+				const { allocation } = movement;
+				if (
+					allocation &&
+					(!allocationSchema.safeParse(allocation).success ||
+						allocation.needsCents + allocation.wantsCents + allocation.savingsCents !==
+							movement.amountCents)
+				)
+					throw new ConvexError(BAD_INPUT);
+				ids.push(await insertIncome(ctx, open, movement));
+			}
+		}
+		return ids;
+	},
+});
+
+/**
+ * Edits a spend. Its envelope can also be Ahorro: there it becomes a saving, which is how money set
+ * aside is kept, and it becomes an expense again when it leaves.
+ */
 export const updateExpense = mutation({
 	args: {
 		id: v.id("transactions"),
 		amountCents: v.number(),
-		envelope: spendable,
+		envelope,
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { id, amountCents, envelope, note }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "expense");
-		if (row.kind !== "expense") throw new ConvexError(NOT_FOUND);
-		const result = movement.safeParse({ amountCents, note });
-		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		const oldKey = AMOUNT_KEYS[row.envelope];
-		const newKey = AMOUNT_KEYS[envelope];
-		let envelopes = patchEnvelope(cycle.envelopes, oldKey, row.amountCents);
-		envelopes = patchEnvelope(envelopes, newKey, -amountCents);
-		await ctx.db.patch("transactions", id, {
-			amountCents,
-			envelope,
-			note: result.data.note || undefined,
+	handler: async (ctx, { id, envelope, ...fields }) => {
+		const { cycle, row } = await requireOwnOpenRow(ctx, id);
+		if (row.kind === "income") throw new ConvexError(NOT_FOUND);
+		const { amountCents, note } = checkMovement(fields);
+		const oldKey = row.kind === "expense" ? AMOUNT_KEYS[row.envelope] : "savingsCents";
+		const without = patchEnvelope(cycle.envelopes, oldKey, row.amountCents);
+		if (envelope === "savings" && amountCents > without.savingsCents)
+			throw new ConvexError(savingOverAhorro(without.savingsCents));
+		const kept = { userId: row.userId, cycleId: row.cycleId, date: row.date, amountCents, note };
+		await ctx.db.replace(
+			"transactions",
+			id,
+			envelope === "savings"
+				? { ...kept, kind: "saving", goalId: row.kind === "saving" ? row.goalId : undefined }
+				: { ...kept, kind: "expense", envelope },
+		);
+		await ctx.db.patch("cycles", cycle._id, {
+			envelopes: patchEnvelope(without, AMOUNT_KEYS[envelope], -amountCents),
 		});
-		await ctx.db.patch("cycles", cycle._id, { envelopes });
+		await refreshEmbedding(ctx, id, note, row.note);
 
+		return null;
+	},
+});
+
+/** Deletes a movement of the open cycle, and its envelopes go back to how they were without it. */
+async function deleteRow(
+	ctx: MutationCtx,
+	{ cycle, row }: Awaited<ReturnType<typeof requireOwnOpenRow>>,
+) {
+	let { envelopes } = cycle;
+	if (row.kind === "income") {
+		if (!row.forNextCycle) envelopes = envelopesWithoutIncome(envelopes, row.allocation);
+	} else {
+		const key = row.kind === "expense" ? AMOUNT_KEYS[row.envelope] : "savingsCents";
+		envelopes = patchEnvelope(envelopes, key, row.amountCents);
+	}
+	await ctx.db.patch("cycles", cycle._id, { envelopes });
+	await ctx.db.delete("transactions", row._id);
+	await deleteEmbedding(ctx, row._id);
+}
+
+/** Deletes any movements, all or none: «Eliminar», and «Deshacer» with the ids of `addMovements`. */
+export const deleteMovements = mutation({
+	args: { ids: v.array(v.id("transactions")) },
+	returns: v.null(),
+	handler: async (ctx, { ids }) => {
+		await requireUser(ctx);
+		if (ids.length < 1 || ids.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
+		// The last one first: a saving may have used the Ahorro of an income noted before it.
+		for (const id of [...ids].reverse()) await deleteRow(ctx, await requireOwnOpenRow(ctx, id));
 		return null;
 	},
 });
@@ -124,14 +328,8 @@ export const deleteExpense = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "expense");
-		if (row.kind !== "expense") throw new ConvexError(NOT_FOUND);
-		const key = AMOUNT_KEYS[row.envelope];
-		await ctx.db.patch("cycles", cycle._id, {
-			envelopes: patchEnvelope(cycle.envelopes, key, row.amountCents),
-		});
-		await ctx.db.delete("transactions", id);
-
+		const own = await requireOwnOpenRow(ctx, id, "expense");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });
@@ -148,36 +346,26 @@ export const addIncome = mutation({
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { amountCents, extra, forNextCycle: chosen, note }) => {
-		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		const result = movement.safeParse({ amountCents, note });
-		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		const plan = (await getProfile(ctx, userId))?.plan;
-		if (!plan) throw new ConvexError(BAD_INPUT);
-		const forNextCycle =
-			!extra && isEarlyIncomeWindow(plan.cadence, today, cycle.endDate) && chosen !== false;
-		const { envelopes, allocation } = applyIncome(
-			cycle.envelopes,
-			amountCents,
-			cycle.split,
-			extra?.toSavings,
-		);
-		await ctx.db.insert("transactions", {
-			kind: "income",
-			cycleId: cycle._id,
-			userId,
-			amountCents,
-			date: today,
-			extraType: extra?.type,
-			toSavings: extra?.toSavings,
-			forNextCycle: forNextCycle || undefined,
-			allocation,
-			note: result.data.note || undefined,
-		});
-		if (!forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
+	handler: async (ctx, income) => {
+		const open = await requireWritableOpenCycle(ctx);
+		await insertIncome(ctx, open, income);
 		return null;
 	},
 });
+
+/**
+ * The new amount goes where the old one went, in the same proportions: the reparto may have changed
+ * since, and correcting an income must not move what was already split.
+ */
+function reallocate(
+	{ amountCents: old, allocation }: Extract<Doc<"transactions">, { kind: "income" }>,
+	amountCents: number,
+): EnvelopeAmounts {
+	if (amountCents === old) return allocation;
+	const wantsCents = Math.floor((amountCents * allocation.wantsCents) / old);
+	const savingsCents = Math.floor((amountCents * allocation.savingsCents) / old);
+	return { needsCents: amountCents - wantsCents - savingsCents, wantsCents, savingsCents };
+}
 
 export const updateIncome = mutation({
 	args: {
@@ -191,19 +379,16 @@ export const updateIncome = mutation({
 		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
 		const result = movement.safeParse({ amountCents, note });
 		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		const { envelopes, allocation } = applyIncome(
+		const allocation = reallocate(row, amountCents);
+		const envelopes = addAmounts(
 			subtractAmounts(cycle.envelopes, row.forNextCycle ? ZERO_AMOUNTS : row.allocation),
-			amountCents,
-			cycle.split,
-			row.toSavings,
+			allocation,
 		);
 		if (envelopes.savingsCents < 0) throw new ConvexError(INCOME_ALREADY_SAVED);
-		await ctx.db.patch("transactions", id, {
-			amountCents,
-			allocation,
-			note: result.data.note || undefined,
-		});
+		const cleanNote = result.data.note || undefined;
+		await ctx.db.patch("transactions", id, { amountCents, allocation, note: cleanNote });
 		if (!row.forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
+		await refreshEmbedding(ctx, id, cleanNote, row.note);
 
 		return null;
 	},
@@ -213,15 +398,8 @@ export const deleteIncome = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "income");
-		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
-		if (!row.forNextCycle) {
-			await ctx.db.patch("cycles", cycle._id, {
-				envelopes: envelopesWithoutIncome(cycle.envelopes, row.allocation),
-			});
-		}
-		await ctx.db.delete("transactions", id);
-
+		const own = await requireOwnOpenRow(ctx, id, "income");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });
@@ -233,29 +411,9 @@ export const addSaving = mutation({
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { amountCents, goalId, note }) => {
-		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
-		const result = movement.safeParse({ amountCents, note });
-		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		if (amountCents > cycle.envelopes.savingsCents)
-			throw new ConvexError(savingOverAhorro(cycle.envelopes.savingsCents));
-
-		if (goalId) {
-			const goal = await ctx.db.get("goals", goalId);
-			if (!goal || goal.userId !== userId) throw new ConvexError(NOT_FOUND);
-		}
-		await ctx.db.insert("transactions", {
-			kind: "saving",
-			cycleId: cycle._id,
-			userId,
-			amountCents,
-			date: today,
-			goalId,
-			note: result.data.note || undefined,
-		});
-		await ctx.db.patch("cycles", cycle._id, {
-			envelopes: patchEnvelope(cycle.envelopes, "savingsCents", -amountCents),
-		});
+	handler: async (ctx, saving) => {
+		const open = await requireWritableOpenCycle(ctx);
+		await insertSaving(ctx, open, saving);
 		return null;
 	},
 });
@@ -288,6 +446,7 @@ export const updateSaving = mutation({
 		const cleanNote = result.data.note || undefined;
 		await moveSaving(ctx, cycle, row, amountCents);
 		await ctx.db.patch("transactions", id, { amountCents, note: cleanNote });
+		await refreshEmbedding(ctx, id, cleanNote, row.note);
 		return null;
 	},
 });
@@ -296,11 +455,8 @@ export const deleteSaving = mutation({
 	args: { id: v.id("transactions") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		const { cycle, row } = await requireOwnOpenRow(ctx, id, "saving");
-		if (row.kind !== "saving") throw new ConvexError(NOT_FOUND);
-		await moveSaving(ctx, cycle, row, 0);
-		await ctx.db.delete("transactions", id);
-
+		const own = await requireOwnOpenRow(ctx, id, "saving");
+		await deleteRow(ctx, own);
 		return null;
 	},
 });
@@ -325,6 +481,9 @@ export const list = query({
 				envelope: v.union(envelope, v.null()),
 				goalId: v.union(v.id("goals"), v.null()),
 				extra: v.boolean(),
+				extraType: v.union(extraType, v.null()),
+				toSavings: v.boolean(),
+				allocation: v.union(amounts, v.null()),
 				startsOn: v.union(v.string(), v.null()),
 			}),
 		),
@@ -333,13 +492,13 @@ export const list = query({
 		if (!z.iso.date().safeParse(today).success || !limitSchema.safeParse(limit).success)
 			throw new ConvexError(BAD_INPUT);
 		const { cycle } = await requireOpenCycle(ctx, today);
-		const take = limit ?? MAX_LISTED;
 		const own = await ctx.db
 			.query("transactions")
 			.withIndex("by_cycleId", (q) => q.eq("cycleId", cycle._id))
 			.order("desc")
-			.take(take);
-		const rows = own.sort(newestFirst);
+			.take(MAX_LISTED);
+		// Cut once in order: a movement brought back with «Deshacer» is new, with an older day.
+		const rows = own.sort(newestFirst).slice(0, limit);
 		return {
 			startDate: cycle.startDate,
 			endDate: cycle.endDate,
@@ -357,6 +516,9 @@ export const list = query({
 							: null,
 				goalId: (row.kind === "saving" && row.goalId) || null,
 				extra: row.kind === "income" && row.extraType !== undefined,
+				extraType: (row.kind === "income" && row.extraType) || null,
+				toSavings: row.kind === "income" && row.toSavings === true,
+				allocation: row.kind === "income" ? row.allocation : null,
 				startsOn: row.kind === "income" && row.forNextCycle ? addDays(cycle.endDate, 1) : null,
 			})),
 		};

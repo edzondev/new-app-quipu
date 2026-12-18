@@ -1,73 +1,30 @@
-// Hablar and the keyboard over the tabs, and the sheets they open. The voice is simulated with the
-// prototype's five phrases, one after the other, until the real recognizer is connected.
-import * as Haptics from "expo-haptics";
-import { useNetworkState } from "expo-network";
-import { useEffect, useState } from "react";
+// Hablar and the keyboard over the tabs, and the sheets they open.
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useAction } from "convex/react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { ENVELOPE_LABELS, type Envelope } from "@/lib/budget";
-import { addMovements, type DemoMovement, removeMovements, showToast, useDemo } from "@/lib/demo";
+import { errorText } from "@/lib/errors";
+import { isOffline, requireConnection } from "@/lib/form";
 import { Icon } from "@/lib/icons";
-import { EASE_OUT, Eyebrow, money, Sheet, Tap, Toast, useSheet } from "@/lib/ui";
+import { EASE_OUT, Eyebrow, Sheet, Tap, Toast, useSheet } from "@/lib/ui";
 import {
-	AskSheet,
 	ErrorSheet,
 	IncomeSheet,
-	type Item,
 	MultiSheet,
 	OfflineSheet,
-	RuleSheet,
-	SavedSheet,
+	SpendSheet,
 	TypeSheet,
 } from "./confirm";
-
-type Phrase = { words: string[]; highlight: number[] } & (
-	| { kind: "one"; item: Item }
-	/** `quote`: the phrase as Varios gastos shows it in the design, with the amounts in digits. */
-	| { kind: "multi"; items: Item[]; quote: string }
-	| { kind: "income"; item: { concept: string; cents: number } }
-	| { kind: "ask" }
-	| { kind: "error" }
-);
-
-const PHRASES: Phrase[] = [
-	{
-		kind: "one",
-		words: "Treinta y cinco soles en almuerzo con amigos".split(" "),
-		highlight: [0, 1, 2, 3],
-		item: { concept: "Almuerzo con amigos", cents: 3500, kind: "wants" },
-	},
-	{
-		kind: "multi",
-		words: "Taxi doce cincuenta, menú quince y ocho de pasaje".split(" "),
-		highlight: [1, 2, 4, 6],
-		quote: "Taxi 12.50, menú 15 y 8 de pasaje",
-		items: [
-			{ concept: "Taxi", cents: 1250, kind: "needs" },
-			{ concept: "Menú", cents: 1500, kind: "needs" },
-			{ concept: "Pasaje", cents: 800, kind: "needs" },
-		],
-	},
-	{
-		kind: "income",
-		words: "Me pagaron dos mil quinientos de sueldo".split(" "),
-		highlight: [2, 3, 4],
-		item: { concept: "Sueldo", cents: 250000 },
-	},
-	{ kind: "ask", words: "¿Cuánto gasté en taxi este mes?".split(" "), highlight: [3, 4, 5] },
-	{ kind: "error", words: "Eh… este… nada, nada".split(" "), highlight: [] },
-];
+import type { Movement } from "./movement-rules";
+import { useVoice } from "./use-voice";
 
 type Content =
-	| { k: "voice"; phrase: number }
-	| { k: "saved"; id: number }
+	| { k: "voice" }
 	/** `from`: said or typed, so «Repetir» goes back to the same place. */
-	| { k: "multi"; items: Item[]; quote: string; from: "voice" | "type" }
-	| { k: "income"; item: { concept: string; cents: number } }
-	| { k: "error" }
-	| { k: "ask" }
-	| { k: "rule" }
-	| { k: "offline"; quote: string }
+	| { k: "read"; movements: Movement[]; quote: string; from: "voice" | "type" }
+	/** Without `message`, nothing was understood. */
+	| { k: "error"; message?: string }
+	| { k: "offline" }
 	| { k: "type" };
 
 /** q-dock: Hablar and the keyboard. `solo` is the one of Configuración, without tabs below. */
@@ -143,40 +100,19 @@ const SWEEP = { from: { transform: [{ scaleX: 0 }] }, to: { transform: [{ scaleX
 const wordIn = FadeIn.duration(240);
 
 /**
- * Escuchando… then Entendiendo…: the words appear one by one and the amount gets marked. Ends by
- * calling `onDone`, on its own after a pause or when «Terminar» is touched.
+ * Escuchando… then Entendiendo…: the words appear as they are said and, once it stops listening, the
+ * amounts in digits get marked.
  */
 export function VoiceListening({
-	words,
-	highlight,
-	listening,
-	onDone,
+	text,
+	thinking,
+	onStop,
 }: {
-	words: string[];
-	highlight: number[];
-	/** False once the sheet closes: the sheet keeps it on screen as it leaves, but a listening you
-	 * cancel never ends in `onDone`. */
-	listening: boolean;
-	onDone: () => void;
+	text: string;
+	thinking: boolean;
+	onStop: () => void;
 }) {
-	const [shown, setShown] = useState(0);
-	const [thinking, setThinking] = useState(false);
-
-	// The simulated recognizer: a word every 190 ms, 900 ms of silence, 1.1 s to understand.
-	useEffect(() => {
-		if (!listening) return;
-		if (thinking) {
-			const timer = setTimeout(onDone, 1100);
-			return () => clearTimeout(timer);
-		}
-		if (shown < words.length) {
-			const timer = setTimeout(() => setShown(shown + 1), 190);
-			return () => clearTimeout(timer);
-		}
-		const timer = setTimeout(() => setThinking(true), 900);
-		return () => clearTimeout(timer);
-	}, [listening, thinking, shown, words.length, onDone]);
-
+	const words = text.split(" ").filter(Boolean);
 	return (
 		<View className="flex-1">
 			<Eyebrow center>{thinking ? "Entendiendo…" : "Escuchando…"}</Eyebrow>
@@ -215,9 +151,9 @@ export function VoiceListening({
 				</View>
 			)}
 			<View className="min-h-24 flex-row flex-wrap justify-center px-1.5">
-				{words.slice(0, thinking ? words.length : shown).map((word, index) => (
+				{words.map((word, index) => (
 					<Animated.View key={index} entering={wordIn} className="mx-[3px]">
-						{thinking && highlight.includes(index) ? (
+						{thinking && /\d/.test(word) ? (
 							<Animated.View
 								className="absolute inset-y-0 -inset-x-[5px] rounded-lg bg-primary-soft"
 								style={{
@@ -247,7 +183,7 @@ export function VoiceListening({
 						box="size-16 items-center justify-center rounded-full bg-foreground"
 						scale={0.92}
 						label="Terminar"
-						onPress={() => setThinking(true)}
+						onPress={onStop}
 					>
 						<View className="size-5 rounded-[5px] bg-background" />
 					</Tap>
@@ -262,67 +198,34 @@ export function VoiceListening({
 
 /** The dock of Inicio, Movimientos and Ahorros, with the fade under it and the toast over it. */
 export function RegisterDock() {
-	const demo = useDemo();
-	const network = useNetworkState();
-	const offline = network.isConnected === false || network.isInternetReachable === false;
+	const interpret = useAction(api.interpreter.interpret);
 	const sheet = useSheet<Content>();
-	// The prototype says its phrases in turn: each Hablar is the next one.
-	const [said, setSaid] = useState(0);
+	const voice = useVoice((text) => void heard(text));
 
-	function listen(phrase: number) {
-		sheet.show({ k: "voice", phrase });
-	}
-
-	function speak() {
-		listen(said % PHRASES.length);
-		setSaid(said + 1);
-	}
-
-	function heard(index: number) {
-		const phrase = PHRASES[index];
-		if (!phrase) return;
-		if (offline && phrase.kind !== "error" && phrase.kind !== "ask") {
-			const list: Pick<DemoMovement, "concept" | "cents" | "kind">[] =
-				phrase.kind === "one"
-					? [phrase.item]
-					: phrase.kind === "multi"
-						? phrase.items
-						: [{ ...phrase.item, kind: "income" }];
-			addMovements(list.map((item) => ({ ...item, pending: true })));
-			sheet.swap({ k: "offline", quote: phrase.words.join(" ") });
+	async function speak() {
+		if (await isOffline()) {
+			sheet.show({ k: "offline" });
 			return;
 		}
-		if (phrase.kind === "one") {
-			const [id = 0] = addMovements([phrase.item]);
-			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-			sheet.swap({ k: "saved", id });
-		} else if (phrase.kind === "multi") {
-			sheet.swap({ k: "multi", items: phrase.items, quote: phrase.quote, from: "voice" });
-		} else if (phrase.kind === "income") {
-			sheet.swap({ k: "income", item: phrase.item });
-		} else if (phrase.kind === "ask") {
-			sheet.swap({ k: "ask" });
-		} else {
-			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-			sheet.swap({ k: "error" });
+		sheet.show({ k: "voice" });
+		void voice.start();
+	}
+
+	async function heard(quote: string) {
+		try {
+			await requireConnection();
+			const movements = await interpret({ text: quote });
+			sheet.swap(
+				movements.length ? { k: "read", movements, quote, from: "voice" } : { k: "error" },
+			);
+		} catch (caught) {
+			sheet.swap({ k: "error", message: errorText(caught) });
 		}
 	}
 
-	function again() {
-		listen(Math.max(0, said - 1) % PHRASES.length);
-	}
-
-	function typed(concept: string, cents: number, envelope: Envelope) {
-		const ids = addMovements([{ concept, cents, kind: envelope }]);
-		void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-		if (concept === "Tambo" && envelope === "wants" && demo.plus && !demo.tamboRule) {
-			sheet.swap({ k: "rule" });
-			return;
-		}
+	function close() {
+		voice.cancel();
 		sheet.close();
-		showToast(`Anotado: ${money(cents)} en ${ENVELOPE_LABELS[envelope]}`, () =>
-			removeMovements(ids),
-		);
 	}
 
 	const content = sheet.content;
@@ -334,48 +237,64 @@ export function RegisterDock() {
 			/>
 			<DockButtons onSpeak={speak} onType={() => sheet.show({ k: "type" })} />
 			<Toast place="dock" />
-			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall={content?.k !== "rule"}>
+			<Sheet isPresented={sheet.open} onDismiss={close} tall>
 				{content ? (
 					<Animated.View
 						key={`${sheet.key}-${content.k}`}
 						entering={FadeIn.duration(300)}
 						className="flex-1"
 					>
-						{content.k === "voice" ? (
+						{content.k === "error" || (content.k === "voice" && voice.step === "failed") ? (
+							<ErrorSheet
+								message={content.k === "error" ? content.message : undefined}
+								onAgain={speak}
+								onType={() => sheet.swap({ k: "type" })}
+							/>
+						) : content.k === "voice" ? (
 							<VoiceListening
-								words={PHRASES[content.phrase]?.words ?? []}
-								highlight={PHRASES[content.phrase]?.highlight ?? []}
-								listening={sheet.open}
-								onDone={() => heard(content.phrase)}
+								text={voice.text}
+								thinking={voice.step === "understanding" || voice.step === "heard"}
+								onStop={voice.stop}
 							/>
-						) : content.k === "saved" ? (
-							<SavedSheet id={content.id} onClose={sheet.close} />
-						) : content.k === "multi" ? (
-							<MultiSheet
-								items={content.items}
+						) : content.k === "read" ? (
+							<ReadSheet
+								movements={content.movements}
 								quote={content.quote}
-								onClose={sheet.close}
-								onAgain={content.from === "type" ? () => sheet.swap({ k: "type" }) : again}
+								onClose={close}
+								onAgain={content.from === "type" ? () => sheet.swap({ k: "type" }) : speak}
 							/>
-						) : content.k === "income" ? (
-							<IncomeSheet item={content.item} onClose={sheet.close} onAgain={again} />
-						) : content.k === "error" ? (
-							<ErrorSheet onAgain={speak} onType={() => sheet.swap({ k: "type" })} />
 						) : content.k === "offline" ? (
-							<OfflineSheet quote={content.quote} onClose={sheet.close} />
-						) : content.k === "ask" ? (
-							<AskSheet onClose={sheet.close} />
-						) : content.k === "rule" ? (
-							<RuleSheet onClose={sheet.close} />
+							<OfflineSheet onClose={close} />
 						) : (
 							<TypeSheet
-								onSave={typed}
-								onMany={(items, quote) => sheet.swap({ k: "multi", items, quote, from: "type" })}
+								onClose={close}
+								onMany={(movements, quote) =>
+									sheet.swap({ k: "read", movements, quote, from: "type" })
+								}
 							/>
 						)}
 					</Animated.View>
 				) : null}
 			</Sheet>
 		</>
+	);
+}
+
+/** What was understood, to confirm: one spend, one income or several movements. */
+function ReadSheet({
+	movements,
+	...rest
+}: {
+	movements: Movement[];
+	quote: string;
+	onClose: () => void;
+	onAgain: () => void;
+}) {
+	const [only] = movements;
+	if (!only || movements.length > 1) return <MultiSheet movements={movements} {...rest} />;
+	return only.kind === "income" ? (
+		<IncomeSheet movement={only} onClose={rest.onClose} onAgain={rest.onAgain} />
+	) : (
+		<SpendSheet movement={only} onClose={rest.onClose} onAgain={rest.onAgain} />
 	);
 }

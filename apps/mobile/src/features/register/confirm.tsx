@@ -1,31 +1,26 @@
 // What the dock's sheet shows once Quipu has heard or read something: the result, to confirm or fix.
+// Nothing is saved before «Guardar».
+import { api } from "@quipu/backend/convex/_generated/api";
+import { getLimaDate, splitIncome } from "@quipu/backend/shared/format";
+import { useStore } from "@tanstack/react-form";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
-import { readAmount } from "@/lib/amount";
-import { ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
-import {
-	addMovements,
-	editMovement,
-	removeMovements,
-	setDemo,
-	showToast,
-	useDemo,
-	splitCents,
-} from "@/lib/demo";
+import { amountSchema, amountText, parseCents } from "@/lib/amount";
+import { ENVELOPE_CENTS, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
+import { errorText } from "@/lib/errors";
+import { requireConnection, saveForm, useAppForm, useSave } from "@/lib/form";
 import { Icon } from "@/lib/icons";
+import { showToast } from "@/lib/toast";
 import {
 	Amount,
-	AmountInput,
 	Button,
 	Chip,
-	ConceptInput,
 	Dot,
-	EASE_OUT,
 	EnvelopePicker,
 	Eyebrow,
-	easeOut,
 	Heading,
 	Help,
 	Lead,
@@ -40,63 +35,75 @@ import {
 	TapRow,
 	TextButton,
 } from "@/lib/ui";
-import { interpret, type Movement, type Spend } from "./interpret";
+import { type Movement, problemOf, readyToSave, type Spend } from "./movement-rules";
 
-export type Item = { concept: string; cents: number; kind: Envelope };
+type Income = Extract<Movement, { kind: "income" }>;
 
-/**
- * «Anotado»: the spend is already saved. A new amount or concept is kept at «Listo», and only if the
- * amount is valid; the envelope changes at once.
- */
-export function SavedSheet({ id, onClose }: { id: number; onClose: () => void }) {
-	const movement = useDemo().movements.find((m) => m.id === id);
-	const [amount, setAmount] = useState(movement ? (movement.cents / 100).toFixed(2) : "");
-	const [concept, setConcept] = useState(movement?.concept ?? "");
-	const [error, setError] = useState("");
-	if (!movement || movement.kind === "income" || movement.kind === "extra") return null;
+/** Saves the movements, all or none, and leaves a notice with «Deshacer». */
+function useNote() {
+	const add = useMutation(api.transactions.addMovements);
+	const remove = useMutation(api.transactions.deleteMovements);
+	return async (movements: Movement[], notice: string) => {
+		const ready = readyToSave(movements);
+		if ("error" in ready) throw new ConvexError(ready.error);
+		const ids = await add(ready);
+		void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+		showToast(notice, async () => {
+			await requireConnection();
+			await remove({ ids });
+		});
+	};
+}
 
-	function done() {
-		const read = readAmount(amount);
-		if ("error" in read) {
-			setError(read.error);
-			return;
-		}
-		editMovement(id, { cents: read.cents, concept: concept.trim() || movement?.concept });
-		onClose();
-	}
+function spendNotice(cents: number, envelope: Envelope) {
+	return `Anotado: ${money(cents)} en ${ENVELOPE_LABELS[envelope]}`;
+}
 
+/** One spend: its amount, concept and envelope can be fixed before «Guardar». */
+export function SpendSheet({
+	movement,
+	onClose,
+	onAgain,
+}: {
+	movement: Spend;
+	onClose: () => void;
+	onAgain: () => void;
+}) {
+	const note = useNote();
+	const form = useAppForm({
+		defaultValues: {
+			amount: amountText(movement.amountCents),
+			concept: movement.note,
+			envelope: movement.envelope,
+		},
+		onSubmit: async ({ value: { amount, concept, envelope }, formApi }) => {
+			const amountCents = parseCents(amount) ?? 0;
+			await saveForm(formApi, "amount", async () => {
+				await note(
+					[{ kind: "spend", envelope, amountCents, note: concept }],
+					spendNotice(amountCents, envelope),
+				);
+				onClose();
+			});
+		},
+	});
 	return (
 		<View className="flex-1">
-			<View className="mb-1.5 flex-row items-center gap-2">
-				<Animated.View
-					entering={ZoomIn.duration(360).delay(80).easing(easeOut)}
-					className="size-[22px] items-center justify-center rounded-full bg-success"
-				>
-					<Icon name="check" size={14} colorClassName="accent-popover" />
-				</Animated.View>
-				<Text className="font-sans-semibold text-[11px] tracking-[1.3px] text-success uppercase">
-					Anotado
-				</Text>
+			<View className="mb-1.5">
+				<Eyebrow>Gasto</Eyebrow>
 			</View>
-			<AmountInput
-				value={amount}
-				onChangeText={(text) => {
-					setAmount(text);
-					setError("");
-				}}
-			/>
-			{error ? <Help warn>{error}</Help> : null}
-			<ConceptInput value={concept} onChangeText={setConcept} />
-			<EnvelopePicker value={movement.kind} onChange={(kind) => editMovement(id, { kind })} />
+			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
+				{(field) => <field.AmountField />}
+			</form.AppField>
+			<form.AppField name="concept">
+				{(field) => <field.ConceptField placeholder="Gasto" />}
+			</form.AppField>
+			<form.AppField name="envelope">{(field) => <field.EnvelopeField />}</form.AppField>
 			<SheetActions>
-				<Button label="Listo" onPress={done} />
-				<TextButton
-					label="Deshacer"
-					onPress={() => {
-						onClose();
-						removeMovements([id]);
-					}}
-				/>
+				<form.AppForm>
+					<form.SubmitButton label="Guardar" />
+				</form.AppForm>
+				<TextButton label="Repetir" onPress={onAgain} />
 			</SheetActions>
 		</View>
 	);
@@ -108,61 +115,95 @@ const NEXT_ENVELOPE: Record<Envelope, Envelope> = {
 	savings: "needs",
 };
 
-/** Several spends in one phrase. Touching one moves it to the next envelope. */
+function conceptOf(movement: Movement) {
+	return movement.note || (movement.kind === "income" ? "Ingreso" : "Gasto");
+}
+
+/** Several movements in one phrase. Touching a spend moves it to the next envelope. */
 export function MultiSheet({
-	items: heard,
+	movements: heard,
 	quote,
 	onClose,
 	onAgain,
 }: {
-	items: Item[];
+	movements: Movement[];
 	quote: string;
 	onClose: () => void;
 	onAgain: () => void;
 }) {
-	const [items, setItems] = useState(heard);
+	const note = useNote();
+	const { save, saving, error } = useSave();
+	const [movements, setMovements] = useState(heard);
+	const spends = movements.filter((movement) => movement.kind === "spend");
+
+	function moveOn(index: number, spend: Spend) {
+		void Haptics.selectionAsync();
+		const moved = { ...spend, envelope: NEXT_ENVELOPE[spend.envelope] };
+		setMovements(movements.map((other, at) => (at === index ? moved : other)));
+	}
+
 	return (
 		<View className="flex-1">
 			<Quote>{quote}</Quote>
-			{items.map((item, index) => (
-				<TapRow
-					key={index}
-					label={`${item.concept}, ${money(item.cents)}, sobre ${ENVELOPE_LABELS[item.kind]}. Tocar para cambiar de sobre`}
-					onPress={() => {
-						void Haptics.selectionAsync();
-						setItems(
-							items.map((other, at) =>
-								at === index ? { ...other, kind: NEXT_ENVELOPE[other.kind] } : other,
-							),
-						);
-					}}
-				>
-					<View className="min-w-0 flex-1 gap-1">
-						<RowName>{item.concept}</RowName>
-						<View className="flex-row items-center gap-1.5">
-							<Dot envelope={item.kind} />
-							<RowSub>{ENVELOPE_LABELS[item.kind]}</RowSub>
-							<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
+			{movements.map((movement, index) => {
+				const amount = movement.amountCents === null ? "S/ —" : money(movement.amountCents);
+				if (movement.kind === "income") {
+					return (
+						<View
+							key={index}
+							className="min-h-[60px] flex-row items-center justify-between gap-3 py-2.5"
+						>
+							<View className="min-w-0 flex-1 gap-1">
+								<RowName>{conceptOf(movement)}</RowName>
+								<RowSub>{movement.extra ? "Ingreso extra" : "Ingreso"}</RowSub>
+							</View>
+							<RowValue tone={movement.amountCents === null ? "muted" : "income"}>
+								{movement.amountCents === null ? amount : `+${amount}`}
+							</RowValue>
 						</View>
-					</View>
-					<RowValue>{money(item.cents)}</RowValue>
-				</TapRow>
-			))}
+					);
+				}
+				const label = ENVELOPE_LABELS[movement.envelope];
+				return (
+					<TapRow
+						key={index}
+						label={`${conceptOf(movement)}, ${amount}, sobre ${label}. Tocar para cambiar de sobre`}
+						onPress={() => moveOn(index, movement)}
+					>
+						<View className="min-w-0 flex-1 gap-1">
+							<RowName>{conceptOf(movement)}</RowName>
+							<View className="flex-row items-center gap-1.5">
+								<Dot envelope={movement.envelope} />
+								<RowSub>{label}</RowSub>
+								<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
+							</View>
+						</View>
+						<RowValue tone={movement.amountCents === null ? "muted" : "plain"}>{amount}</RowValue>
+					</TapRow>
+				);
+			})}
 			<View className="mt-1.5 flex-row justify-between border-t border-border pt-3.5">
 				<Text className="font-sans text-[15px] text-muted-foreground">Total</Text>
 				<Text className="font-sans text-[15px] text-foreground tabular-nums">
-					{money(items.reduce((total, item) => total + item.cents, 0))}
+					{money(spends.reduce((total, spend) => total + (spend.amountCents ?? 0), 0))}
 				</Text>
 			</View>
 			<SheetActions>
+				{error ? (
+					<View className="mb-2">
+						<Help warn>{error}</Help>
+					</View>
+				) : null}
 				<Button
 					label="Guardar todo"
-					onPress={() => {
-						const ids = addMovements(items);
-						void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-						onClose();
-						showToast(`${items.length} gastos anotados`, () => removeMovements(ids));
-					}}
+					waiting={saving}
+					onPress={() =>
+						save(async () => {
+							const what = spends.length === movements.length ? "gastos" : "movimientos";
+							await note(movements, `${movements.length} ${what} anotados`);
+							onClose();
+						})
+					}
 				/>
 				<TextButton label="Repetir" onPress={onAgain} />
 			</SheetActions>
@@ -177,84 +218,101 @@ const INCOME_TYPES: { value: "cycle" | "extra"; label: string }[] = [
 
 /** An income: for this cycle it is split into the three envelopes; an extra goes whole to Ahorro. */
 export function IncomeSheet({
-	item,
+	movement,
 	onClose,
 	onAgain,
 }: {
-	item: { concept: string; cents: number };
+	movement: Income;
 	onClose: () => void;
 	onAgain: () => void;
 }) {
-	const { split } = useDemo();
-	const shares = splitCents(item.cents, split);
-	const [type, setType] = useState<"cycle" | "extra">("cycle");
-	const percents: Record<Envelope, number> = {
-		needs: split.needs,
-		wants: split.wants,
-		savings: 100 - split.needs - split.wants,
-	};
+	const note = useNote();
+	const [today] = useState(() => getLimaDate());
+	const split = useQuery(api.balances.getHome, { today })?.split;
+	const [type, setType] = useState<"cycle" | "extra">(movement.extra ? "extra" : "cycle");
+	const form = useAppForm({
+		defaultValues: { amount: amountText(movement.amountCents) },
+		onSubmit: async ({ value, formApi }) => {
+			const amountCents = parseCents(value.amount) ?? 0;
+			const extra = type === "extra" ? (movement.extra ?? "other") : null;
+			await saveForm(formApi, "amount", async () => {
+				await note([{ ...movement, amountCents, extra }], "Ingreso guardado");
+				onClose();
+			});
+		},
+	});
+	const cents = useStore(form.store, (state) => parseCents(state.values.amount)) ?? 0;
 	return (
 		<View className="flex-1">
 			<View className="mb-1.5">
 				<Eyebrow>Ingreso</Eyebrow>
 			</View>
-			<Amount cents={item.cents} size="l" />
+			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
+				{(field) =>
+					// Said without an amount, it is written here: without it there is nothing to save.
+					movement.amountCents === null ? (
+						<field.AmountField />
+					) : (
+						<>
+							<Amount cents={movement.amountCents} size="l" />
+							<field.FieldError />
+						</>
+					)
+				}
+			</form.AppField>
 			<Text className="mt-1.5 mb-[18px] font-sans text-base text-foreground-soft">
-				{item.concept}
+				{conceptOf(movement)}
 			</Text>
 			<Segmented options={INCOME_TYPES} value={type} onChange={setType} label="Tipo de ingreso" />
-			{type === "cycle" ? (
+			{type === "extra" ? (
+				<View className="mt-3">
+					<Help>Va completo a tu Ahorro general. No cambia lo que puedes gastar hoy.</Help>
+				</View>
+			) : split ? (
 				<View className="mt-3 gap-2">
 					{ENVELOPES.map((envelope) => (
 						<View key={envelope} className="flex-row items-center justify-between gap-3">
 							<View className="flex-row items-center gap-1.5">
 								<Dot envelope={envelope} />
 								<Text className="font-sans text-sm text-foreground-soft">
-									{ENVELOPE_LABELS[envelope]} · {percents[envelope]}%
+									{ENVELOPE_LABELS[envelope]} · {split[envelope]}%
 								</Text>
 							</View>
 							<Text className="font-sans text-sm text-success tabular-nums">
-								+{money(shares[envelope])}
+								+{money(splitIncome(cents, split)[ENVELOPE_CENTS[envelope]])}
 							</Text>
 						</View>
 					))}
 				</View>
-			) : (
-				<View className="mt-3">
-					<Help>Va completo a tu Ahorro general. No cambia lo que puedes gastar hoy.</Help>
-				</View>
-			)}
+			) : null}
 			<SheetActions>
-				<Button
-					label="Guardar"
-					onPress={() => {
-						const ids = addMovements([
-							{
-								concept: item.concept,
-								cents: item.cents,
-								kind: type === "cycle" ? "income" : "extra",
-							},
-						]);
-						onClose();
-						showToast("Ingreso guardado", () => removeMovements(ids));
-					}}
-				/>
+				<form.AppForm>
+					<form.SubmitButton label="Guardar" />
+				</form.AppForm>
 				<TextButton label="Repetir" onPress={onAgain} />
 			</SheetActions>
 		</View>
 	);
 }
 
-/** Nothing understood: try again or type it. */
-export function ErrorSheet({ onAgain, onType }: { onAgain: () => void; onType: () => void }) {
+/** Nothing understood, or the phrase could not be read (`message` says why): try again or type it. */
+export function ErrorSheet({
+	message,
+	onAgain,
+	onType,
+}: {
+	message?: string;
+	onAgain: () => void;
+	onType: () => void;
+}) {
 	return (
 		<View className="flex-1">
 			<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
 				<Icon name="mic" size={30} colorClassName="accent-warning-foreground" />
 				<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
 			</View>
-			<Heading center>No te escuché bien</Heading>
-			<Lead center>Habla cerca del teléfono o escríbelo.</Lead>
+			<Heading center>{message ? "No pudimos leerlo" : "No te escuché bien"}</Heading>
+			<Lead center>{message ?? "Habla cerca del teléfono o escríbelo."}</Lead>
 			<SheetActions>
 				<Button label="Intentar de nuevo" onPress={onAgain} />
 				<TextButton label="Escribir" onPress={onType} />
@@ -263,155 +321,96 @@ export function ErrorSheet({ onAgain, onType }: { onAgain: () => void; onType: (
 	);
 }
 
-/** Without a connection the movement stays on the phone, marked Pendiente. */
-export function OfflineSheet({ quote, onClose }: { quote: string; onClose: () => void }) {
+/** Without a connection there is nothing to read the phrase with, so nothing is noted. */
+export function OfflineSheet({ onClose }: { onClose: () => void }) {
 	return (
 		<View className="flex-1">
 			<View className="mt-1 mb-4 self-center">
 				<OfflinePill />
 			</View>
-			<Heading center>Guardado en tu teléfono</Heading>
-			<View className="mt-2">
-				<Quote center>{quote}</Quote>
-			</View>
-			<Lead center>Se sincroniza solo cuando vuelva la conexión.</Lead>
+			<Lead center>Inténtalo cuando vuelva.</Lead>
 			<SheetActions>
 				<Button label="Listo" onPress={onClose} />
 			</SheetActions>
-		</View>
-	);
-}
-
-const WEEKS = [
-	{ label: "S1", bar: "h-[38px] w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
-	{ label: "S2", bar: "h-[62px] w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
-	{ label: "S3", bar: "h-6 w-[30px] rounded-t-lg rounded-b-sm bg-primary-soft" },
-	{ label: "S4", bar: "h-20 w-[30px] rounded-t-lg rounded-b-sm bg-primary" },
-];
-
-const GROW_Y = {
-	from: { opacity: 0, transform: [{ scaleY: 0.15 }] },
-	to: { opacity: 1, transform: [{ scaleY: 1 }] },
-};
-
-/** Quipu Plus: a question about your money, answered with the amount and the weeks. */
-export function AskSheet({ onClose }: { onClose: () => void }) {
-	return (
-		<View className="flex-1">
-			<Quote>¿Cuánto gasté en taxi este mes?</Quote>
-			<View className="mt-2 self-center">
-				<Amount cents={8650} size="l" />
-			</View>
-			<View className="mt-2">
-				<Lead center>7 viajes · S/ 12.36 en promedio</Lead>
-			</View>
-			<View
-				className="mt-4 mb-1 h-28 flex-row items-end justify-center gap-[26px]"
-				accessibilityLabel="Gasto en taxi por semana"
-			>
-				{WEEKS.map((week, index) => (
-					<View key={week.label} className="items-center gap-2">
-						<Animated.View
-							className={week.bar}
-							style={{
-								transformOrigin: "bottom",
-								animationName: GROW_Y,
-								animationDuration: 560,
-								animationDelay: index * 45,
-								animationTimingFunction: EASE_OUT,
-								animationFillMode: "backwards",
-							}}
-						/>
-						<Text className="font-sans text-xs text-muted-foreground">{week.label}</Text>
-					</View>
-				))}
-			</View>
-			<SheetActions>
-				<Button label="Listo" onPress={onClose} />
-			</SheetActions>
-		</View>
-	);
-}
-
-/** Quipu Plus: after Tambo goes to Gustos, offers to always note it there. */
-export function RuleSheet({ onClose }: { onClose: () => void }) {
-	return (
-		<View>
-			<View className="mt-1.5 mb-[18px] flex-row items-center justify-center gap-2.5">
-				<Chip label="Tambo" look="soft" />
-				<Icon name="chevron" size={20} colorClassName="accent-muted-foreground" />
-				<Chip label="Gustos" look="soft" envelope="wants" />
-			</View>
-			<Heading center>¿Tambo siempre en Gustos?</Heading>
-			<Lead center>La próxima vez lo anotamos así, sin preguntar.</Lead>
-			<View className="mt-5 gap-1">
-				<Button
-					label="Siempre"
-					onPress={() => {
-						setDemo({ tamboRule: true });
-						onClose();
-						showToast("Regla creada: Tambo va a Gustos");
-					}}
-				/>
-				<TextButton label="Solo esta vez" onPress={onClose} />
-			</View>
 		</View>
 	);
 }
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
-
-/** Why the line cannot be saved whole, or "" when it can: Escribir saves all of it or nothing. */
-function problemOf(movements: Movement[]): string {
-	if (movements.some((movement) => movement.kind === "income"))
-		return "Aquí solo anotas gastos. El ingreso anótalo con Hablar.";
-	const missing = movements.find((movement) => !movement.amountCents);
-	if (!missing) return "";
-	return missing.note ? `Falta el monto de ${missing.note}.` : "Falta un monto.";
-}
+/** The pause in typing after which the line is read. */
+const PAUSE_MS = 700;
 
 /**
- * Escribir: one line that Quipu reads as you type. With more than one spend in it («taxi 12 y café
+ * Escribir: one line that the AI reads at each pause. With more than one spend in it («taxi 12 y café
  * 9.50») «Guardar» takes them all to the review of several spends.
  */
 export function TypeSheet({
-	onSave,
+	onClose,
 	onMany,
 }: {
-	onSave: (concept: string, cents: number, envelope: Envelope) => void;
-	onMany: (items: Item[], quote: string) => void;
+	onClose: () => void;
+	onMany: (movements: Movement[], quote: string) => void;
 }) {
+	const interpret = useAction(api.interpreter.interpret);
+	const note = useNote();
+	const { save, saving, error, setError } = useSave();
 	const [text, setText] = useState("");
 	const [envelope, setEnvelope] = useState<Envelope | null>(null);
-	const [error, setError] = useState("");
-	const movements = interpret(text);
+	const [read, setRead] = useState<{ line: string; movements: Movement[] } | null>(null);
+	// The line on screen, for the answers that come late, and the pause it waits for.
+	const latest = useRef("");
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const line = text.trim();
+	// What was read of another line says nothing about this one: it is neither shown nor saved.
+	const movements = read?.line === line ? read.movements : [];
+	const reading = line !== "" && read?.line !== line && !error;
+	const understoodNothing = read?.line === line && movements.length === 0;
 	const problem = problemOf(movements);
-	const spends = problem
-		? []
-		: movements.filter((movement): movement is Spend => movement.kind === "spend");
+	const spends = problem ? [] : movements.filter((movement) => movement.kind === "spend");
 	const spend = spends.length === 1 ? spends[0] : undefined;
-	const cents = spend?.amountCents ?? 0;
-	const chosen = envelope ?? spend?.pocket ?? "wants";
-	const concept = spend?.note || "Gasto";
 
+	async function readLine(asked: string) {
+		setError("");
+		try {
+			await requireConnection();
+			const answer = await interpret({ text: asked });
+			if (latest.current === asked) setRead({ line: asked, movements: answer });
+		} catch (caught) {
+			if (latest.current === asked) setError(errorText(caught));
+		}
+	}
+
+	/** The line goes to the AI once the person stops typing, not at each letter. */
 	function write(value: string) {
+		const next = value.trim();
+		latest.current = next;
 		setText(value);
 		setEnvelope(null);
 		setError("");
+		clearTimeout(timer.current);
+		if (next && next !== read?.line)
+			timer.current = setTimeout(() => void readLine(next), PAUSE_MS);
 	}
 
-	function save() {
-		if (problem) setError(problem);
-		else if (spend) onSave(concept, cents, chosen);
-		else if (spends.length > 1)
-			onMany(
-				spends.map((s) => ({
-					concept: s.note || "Gasto",
-					cents: s.amountCents ?? 0,
-					kind: s.pocket,
-				})),
-				text.trim(),
-			);
+	function submit() {
+		if (read?.line !== line) {
+			// It could not be read: «Guardar» asks again.
+			if (error) void readLine(line);
+			return;
+		}
+		if (problem) {
+			setError(problem);
+			return;
+		}
+		if (!spend) {
+			if (spends.length > 1) onMany(spends, line);
+			return;
+		}
+		const chosen = { ...spend, envelope: envelope ?? spend.envelope };
+		void save(async () => {
+			await note([chosen], spendNotice(chosen.amountCents ?? 0, chosen.envelope));
+			onClose();
+		});
 	}
 
 	return (
@@ -426,16 +425,17 @@ export function TypeSheet({
 				autoFocus
 				autoComplete="off"
 				returnKeyType="done"
+				maxLength={300}
 				value={text}
 				onChangeText={write}
-				onSubmitEditing={save}
+				onSubmitEditing={submit}
 			/>
 			{error ? (
 				<View className="mt-2">
 					<Help warn>{error}</Help>
 				</View>
 			) : null}
-			{text.trim() ? null : (
+			{line && !understoodNothing ? null : (
 				<>
 					<View className="mt-3.5">
 						<Help>Monto, qué fue y, si quieres, el sobre. Prueba:</Help>
@@ -452,14 +452,21 @@ export function TypeSheet({
 					</View>
 				</>
 			)}
+			{reading ? (
+				<View className="mt-[18px]">
+					<Eyebrow>Entendiendo…</Eyebrow>
+				</View>
+			) : null}
 			{spend ? (
 				<View className="mt-[18px]">
 					<Eyebrow>Gasto</Eyebrow>
 					<View className="mt-2 mb-1">
-						<Amount cents={cents} size="m" />
+						<Amount cents={spend.amountCents ?? 0} size="m" />
 					</View>
-					<Text className="mt-1.5 mb-3.5 font-sans text-base text-foreground-soft">{concept}</Text>
-					<EnvelopePicker value={chosen} onChange={setEnvelope} />
+					<Text className="mt-1.5 mb-3.5 font-sans text-base text-foreground-soft">
+						{conceptOf(spend)}
+					</Text>
+					<EnvelopePicker value={envelope ?? spend.envelope} onChange={setEnvelope} />
 				</View>
 			) : null}
 			{spends.length > 1 ? (
@@ -467,14 +474,18 @@ export function TypeSheet({
 					<Eyebrow>{spends.length} gastos</Eyebrow>
 					{spends.map((s, index) => (
 						<View key={index} className="min-h-11 flex-row items-center justify-between gap-3">
-							<RowName>{s.note || "Gasto"}</RowName>
+							<RowName>{conceptOf(s)}</RowName>
 							<RowValue>{money(s.amountCents ?? 0)}</RowValue>
 						</View>
 					))}
 				</View>
 			) : null}
 			<SheetActions>
-				<Button label="Guardar" waiting={movements.length === 0} onPress={save} />
+				<Button
+					label="Guardar"
+					waiting={saving || (movements.length === 0 && !error)}
+					onPress={submit}
+				/>
 			</SheetActions>
 		</View>
 	);

@@ -19,7 +19,7 @@ export const amounts = v.object({
 	savingsCents: v.number(),
 });
 
-const spendableAmounts = v.object({
+export const spendableAmounts = v.object({
 	needsCents: v.number(),
 	wantsCents: v.number(),
 });
@@ -86,6 +86,21 @@ export default defineSchema({
 		.index("by_forNextCycle_cycleId", ["forNextCycle", "cycleId"])
 		.index("by_userId_kind", ["userId", "kind"])
 		.index("by_goalId", ["goalId"]),
+
+	// Apart from their movement: a vector weighs about 14 KB and only the vector search reads it.
+	transactionEmbeddings: defineTable({
+		transactionId: v.id("transactions"),
+		userId: v.string(),
+		embedding: v.array(v.float64()),
+	})
+		.index("by_transactionId", ["transactionId"])
+		.index("by_userId", ["userId"])
+		.vectorIndex("by_embedding", {
+			vectorField: "embedding",
+			dimensions: 1536,
+			filterFields: ["userId"],
+		}),
+
 	goals: defineTable({
 		userId: v.string(),
 		name: v.string(),

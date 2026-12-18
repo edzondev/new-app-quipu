@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { applyIncome, splitIncome, subtractAmounts, ZERO_AMOUNTS } from "../convex/cycles";
+import { applyIncome, subtractAmounts, ZERO_AMOUNTS } from "../convex/cycles";
+import { splitIncome } from "../shared/format";
 
 const SPLIT_50_30_20 = { needs: 50, wants: 30, savings: 20 };
 

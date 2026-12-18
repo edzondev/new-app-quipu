@@ -1,23 +1,13 @@
 import { test } from "@e2e-dev/mobile";
 import { look, setUp, top } from "./support";
 
-// Pantallas «02 · Configuración» del diseño: Ganas y tienes, Todo en una frase y Tu reparto.
+// Pantallas «02 · Configuración» del diseño: Ganas y tienes, Escríbelo y Tu reparto. «Todo en
+// una frase» needs a phrase played into the emulator's microphone.
 test.describe("Configuración", { tags: ["configuracion"] }, () => {
 	test("Ganas y tienes se ve como el diseño", async ({ app, agent, screen }) => {
 		await setUp({ app, screen });
 		await agent.assert(
 			`${top.none} Arriba, la etiqueta en mayúsculas «ÚLTIMO PASO», el título «¿Cuánto ganas y cuánto tienes hoy?» y el texto «Dilo en una frase, por ejemplo: «gano 2500 y hoy tengo 800».». Un grupo de dos filas: «Ganas por ciclo» y «Tienes hoy», cada una con «S/ —» en gris. Debajo, «Lo usamos para calcular cuánto puedes gastar cada día. Puedes cambiarlo luego.». Abajo, pegados al borde, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado. No hay pestañas.`,
-			look,
-		);
-	});
-
-	test("Todo en una frase se ve como el diseño", async ({ app, agent, screen }) => {
-		await setUp({ app, screen });
-		await screen.getByRole("button", "Hablar").tap();
-
-		await screen.getByText("Confirmar").waitFor();
-		await agent.assert(
-			`${top.sheet} Una cita entre comillas «Gano dos mil quinientos y hoy tengo ochocientos». Dos filas tocables con chevrón: «Ganas por ciclo» con «S/ 2,500.00» y «Tienes hoy» con «S/ 800.00». Abajo, el botón principal «Confirmar» y debajo el botón de texto «Repetir».`,
 			look,
 		);
 	});
@@ -28,7 +18,7 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 
 		await screen.getByText("Escríbelo").waitFor();
 		await agent.assert(
-			`${top.sheet} El título «Escríbelo», los campos «Ganas por ciclo» con 2500 y «Tienes hoy» con 800 ya escritos, y el botón principal «Confirmar».`,
+			`${top.sheet} El título «Escríbelo», los campos «Ganas por ciclo» y «Tienes hoy» vacíos, con «S/ 0.00» de ejemplo, y el botón principal «Confirmar».`,
 			look,
 		);
 	});

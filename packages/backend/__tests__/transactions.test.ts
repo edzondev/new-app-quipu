@@ -1,7 +1,6 @@
-import { getLimaDate } from "../shared/format";
+import { getLimaDate, splitIncome } from "../shared/format";
 import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { splitIncome } from "../convex/cycles";
 import { type Harness, harness, signIn } from "./harness";
 
 afterEach(() => {

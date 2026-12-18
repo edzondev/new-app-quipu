@@ -2,6 +2,9 @@ import { requireUser } from "./profiles";
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { limitWrites } from "./rateLimits";
+import { addAmounts, requireOpenCycle, requireWritableOpenCycle, ZERO_AMOUNTS } from "./cycles";
+import { deleteEmbedding, refreshEmbedding } from "./embeddings";
+import { amountSchema, insertSaving, savingOverAhorro } from "./transactions";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 
@@ -83,16 +86,75 @@ export const update = mutation({
 		return null;
 	},
 });
+/**
+ * Deletes a goal. Its money becomes savings without a goal or, with `to: "wants"`, goes back to this
+ * cycle's Gustos to be spent.
+ */
 export const remove = mutation({
-	args: { id: v.id("goals") },
+	args: { id: v.id("goals"), to: v.optional(v.union(v.literal("savings"), v.literal("wants"))) },
 	returns: v.null(),
-	handler: async (ctx, { id }) => {
+	handler: async (ctx, { id, to }) => {
 		await requireWriter(ctx, id);
+		let movedCents = 0;
 		for await (const row of ctx.db
 			.query("transactions")
-			.withIndex("by_goalId", (q) => q.eq("goalId", id)))
-			await ctx.db.patch("transactions", row._id, { goalId: undefined });
+			.withIndex("by_goalId", (q) => q.eq("goalId", id))) {
+			if (to !== "wants") {
+				await ctx.db.patch("transactions", row._id, { goalId: undefined });
+				continue;
+			}
+			movedCents += row.amountCents;
+			await ctx.db.delete("transactions", row._id);
+			await deleteEmbedding(ctx, row._id);
+		}
+		if (movedCents > 0) {
+			const { cycle } = await requireOpenCycle(ctx);
+			const moved = { ...ZERO_AMOUNTS, wantsCents: movedCents };
+			await ctx.db.patch("cycles", cycle._id, {
+				envelopes: addAmounts(cycle.envelopes, moved),
+				// Like what carries over from another cycle: part of what Gustos had to spend.
+				carryIn: { ...cycle.carryIn, wantsCents: cycle.carryIn.wantsCents + movedCents },
+			});
+		}
 		await ctx.db.delete("goals", id);
+		return null;
+	},
+});
+
+/**
+ * Tops up a goal from Ahorro general: this cycle's envelope first, and then what was saved without a
+ * goal, the oldest first.
+ */
+export const fund = mutation({
+	args: { id: v.id("goals"), amountCents: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { id, amountCents }) => {
+		const open = await requireWritableOpenCycle(ctx);
+		if ((await ctx.db.get("goals", id))?.userId !== open.userId) throw new ConvexError(NOT_FOUND);
+		if (!amountSchema.safeParse(amountCents).success)
+			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+		const fromCycle = Math.min(amountCents, open.cycle.envelopes.savingsCents);
+		let missingCents = amountCents - fromCycle;
+		for await (const row of ctx.db
+			.query("transactions")
+			.withIndex("by_userId_kind", (q) => q.eq("userId", open.userId).eq("kind", "saving"))) {
+			if (missingCents === 0) break;
+			if (row.kind !== "saving" || row.goalId) continue;
+			if (row.amountCents <= missingCents) {
+				await ctx.db.patch("transactions", row._id, { goalId: id });
+				missingCents -= row.amountCents;
+				continue;
+			}
+			// Only a part is needed: it becomes its own saving, on the same day.
+			const { _id, _creationTime, ...saving } = row;
+			await ctx.db.patch("transactions", _id, { amountCents: row.amountCents - missingCents });
+			const part = { ...saving, amountCents: missingCents, goalId: id };
+			await refreshEmbedding(ctx, await ctx.db.insert("transactions", part), part.note);
+			missingCents = 0;
+		}
+		// Throwing undoes what was already moved.
+		if (missingCents > 0) throw new ConvexError(savingOverAhorro(amountCents - missingCents));
+		if (fromCycle > 0) await insertSaving(ctx, open, { amountCents: fromCycle, goalId: id });
 		return null;
 	},
 });

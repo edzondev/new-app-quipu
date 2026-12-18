@@ -1,2 +1,3 @@
 export { MovementSheet } from "./movement-sheet";
-export { MovementLine, MovementsScreen } from "./movements-screen";
+export { MovementLine, MovementsErrorBoundary, MovementsScreen } from "./movements-screen";
+export { conceptOf, type ListRow } from "./row";

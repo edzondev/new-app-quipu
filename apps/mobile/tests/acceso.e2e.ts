@@ -1,10 +1,10 @@
 import { test } from "@e2e-dev/mobile";
-import { look, sendCode, top } from "./support";
+import { look, openFresh, sendCode, top } from "./support";
 
-// Pantallas «01 · Acceso» del diseño: Bienvenida, Crear cuenta, Código, Huella o rostro y Entrar.
+// Pantallas «01 · Acceso» del diseño: Bienvenida, Crear cuenta, Código y Entrar.
 test.describe("Acceso", { tags: ["acceso"] }, () => {
 	test("Bienvenida se ve como el diseño", async ({ app, agent, screen }) => {
-		await app.open();
+		await openFresh({ app });
 		await screen.getByText("Ya tengo cuenta").waitFor();
 
 		await agent.assert(
@@ -14,7 +14,7 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 	});
 
 	test("Crear cuenta se ve como el diseño", async ({ app, agent, screen }) => {
-		await app.open();
+		await openFresh({ app });
 		await screen.getByText("Empezar").tap();
 		await screen.getByText("Crea tu cuenta").waitFor();
 
@@ -25,7 +25,7 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 	});
 
 	test("Crear cuenta avisa en ámbar sin la casilla", async ({ app, agent, screen }) => {
-		await app.open();
+		await openFresh({ app });
 		await screen.getByText("Empezar").tap();
 
 		await screen.getByText("Continuar").tap();
@@ -45,25 +45,27 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 		);
 	});
 
-	test("Huella o rostro se ve como el diseño", async ({ app, agent, screen }) => {
+	test("Un código equivocado avisa en ámbar", async ({ app, agent, screen }) => {
 		const code = await sendCode({ app, screen });
 
-		await screen.getByRole("textbox", "Código de 6 dígitos").fill(code);
+		await screen
+			.getByRole("textbox", "Código de 6 dígitos")
+			.fill(code === "000000" ? "111111" : "000000");
 
-		await screen.getByText("Activar").waitFor();
+		await screen.getByText("Código incorrecto.").waitFor();
 		await agent.assert(
-			`${top.back} Un círculo grande con una huella. Debajo, centrados, el título «Entra con tu huella o rostro» y el texto «Una llave de acceso en este teléfono. Sin contraseñas que recordar.». Abajo del todo, pegados al borde inferior y no arriba, el botón principal «Activar» y el botón de texto «Ahora no».`,
+			"Debajo de las seis casillas aparece el aviso «Código incorrecto.» en color ámbar (naranja oscuro), nunca en rojo, y sin ningún aviso flotante ni diálogo.",
 			look,
 		);
 	});
 
 	test("Entrar se ve como el diseño", async ({ app, agent, screen }) => {
-		await app.open();
+		await openFresh({ app });
 		await screen.getByText("Ya tengo cuenta").tap();
 		await screen.getByText("Hola de nuevo").waitFor();
 
 		await agent.assert(
-			`${top.back} Título «Hola de nuevo» y el texto «Entra en un toque con tu huella o rostro.». El botón principal con icono de huella «Entrar con huella o rostro». Una línea divisoria con «o con tu correo», el campo «Correo» y el botón secundario «Enviarme un código».`,
+			`${top.back} Título «Hola de nuevo» y el texto «Sin contraseña: te enviamos un código a tu correo.». El campo «Correo» vacío y el botón principal «Enviarme un código».`,
 			look,
 		);
 	});

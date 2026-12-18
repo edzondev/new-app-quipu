@@ -16,8 +16,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useResolveClassNames, withUniwind } from "uniwind";
 import { ENVELOPE_DOT, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "./budget";
-import { hideToast, useDemo } from "./demo";
 import { Icon, type IconName } from "./icons";
+import { hideToast, undoToast, useToast } from "./toast";
 
 // Android is edge-to-edge, so the system does not resize the window for the keyboard: this does it.
 // Needs the KeyboardProvider of the root layout.
@@ -31,7 +31,7 @@ const EASE_IN_OUT = cubicBezier(0.77, 0, 0.175, 1);
 export const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 
 /** A new amount or row rises 10 px in 280 ms. */
-export const rise = FadeInDown.duration(280)
+const rise = FadeInDown.duration(280)
 	.easing(easeOut)
 	.withInitialValues({ transform: [{ translateY: 10 }] });
 
@@ -89,15 +89,9 @@ export function Tap({
 // ---------- text ----------
 
 /** q-h1: a screen's title. */
-export function Title({ children, center }: { children: ReactNode; center?: boolean }) {
+export function Title({ children }: { children: ReactNode }) {
 	return (
-		<Text
-			className={
-				center
-					? "mb-2 text-center font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
-					: "mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
-			}
-		>
+		<Text className="mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground">
 			{children}
 		</Text>
 	);
@@ -253,21 +247,13 @@ const BUTTON = {
 		box: "h-[54px] flex-row items-center justify-center gap-2.5 rounded-full bg-warning-foreground",
 		text: "font-sans-semibold text-base text-primary-foreground",
 	},
-	ghost: {
-		box: "h-[54px] flex-row items-center justify-center gap-2.5 rounded-full border border-outline",
-		text: "font-sans-semibold text-base text-foreground",
-	},
 	"ghost-small": {
 		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full border border-outline",
 		text: "font-sans-semibold text-[15px] text-foreground",
 	},
-	"ghost-inline": {
-		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full border border-outline px-5",
-		text: "font-sans-semibold text-[15px] text-foreground",
-	},
 };
 
-/** q-btn and its amb, ghost, sm and inline forms. `waiting` is q-btn.wait: still there, but faded. */
+/** q-btn, its amb form and the small ghost. `waiting` is q-btn.wait: still there, but faded. */
 export function Button({
 	label,
 	variant = "primary",
@@ -341,28 +327,19 @@ export function TextButton({
 	);
 }
 
-/** q-top: the 56 px bar of a pushed screen, with its back (or close) button. */
-export function TopBar({
-	onBack,
-	icon = "back",
-	children,
-}: {
-	onBack: () => void;
-	icon?: "back" | "close";
-	children?: ReactNode;
-}) {
+/** q-top: the 56 px bar of a pushed screen, with its back button. */
+export function TopBar({ onBack }: { onBack: () => void }) {
 	return (
-		<View className="h-14 flex-row items-center justify-between px-2 pt-1.5">
+		<View className="h-14 flex-row items-center px-2 pt-1.5">
 			<Tap
 				box="size-11 items-center justify-center rounded-full"
 				pressedBox="size-11 items-center justify-center rounded-full bg-muted"
 				scale={0.92}
-				label={icon === "back" ? "Atrás" : "Cerrar"}
+				label="Atrás"
 				onPress={onBack}
 			>
-				<Icon name={icon} colorClassName="accent-foreground" />
+				<Icon name="back" colorClassName="accent-foreground" />
 			</Tap>
-			{children}
 		</View>
 	);
 }
@@ -446,7 +423,6 @@ export function Group({ children }: { children: ReactNode }) {
 export function GroupRow({
 	icon,
 	name,
-	sub,
 	warning,
 	role,
 	selected,
@@ -455,7 +431,6 @@ export function GroupRow({
 }: {
 	icon?: IconName;
 	name: string;
-	sub?: string;
 	warning?: boolean;
 	role?: "switch" | "checkbox";
 	selected?: boolean;
@@ -481,19 +456,16 @@ export function GroupRow({
 						colorClassName={warning ? "accent-warning-foreground" : "accent-foreground-soft"}
 					/>
 				) : null}
-				<View className="min-w-0 flex-1 gap-1">
-					<Text
-						className={
-							warning
-								? "font-sans text-[15px] text-warning-foreground"
-								: "font-sans text-[15px] text-foreground"
-						}
-						numberOfLines={1}
-					>
-						{name}
-					</Text>
-					{sub ? <RowSub>{sub}</RowSub> : null}
-				</View>
+				<Text
+					className={
+						warning
+							? "min-w-0 flex-1 font-sans text-[15px] text-warning-foreground"
+							: "min-w-0 flex-1 font-sans text-[15px] text-foreground"
+					}
+					numberOfLines={1}
+				>
+					{name}
+				</Text>
 			</View>
 			{children}
 		</Tap>
@@ -509,34 +481,6 @@ export function Chevron() {
 
 export function Dot({ envelope }: { envelope: Envelope }) {
 	return <View className={ENVELOPE_DOT[envelope]} />;
-}
-
-const PILL = {
-	warning: {
-		box: "rounded-full bg-warning-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-warning-foreground",
-	},
-	info: {
-		box: "rounded-full bg-muted px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-foreground-soft",
-	},
-	ok: {
-		box: "rounded-full bg-success-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-success",
-	},
-	new: {
-		box: "rounded-full bg-primary-soft px-[9px] py-[3px]",
-		text: "font-sans-semibold text-xs text-primary-strong",
-	},
-};
-
-/** q-pill: «Pendiente» in amber, «Android» in grey, «Ahorra 42%» in green, «Plus» in peach. */
-export function Pill({ label, tone = "warning" }: { label: string; tone?: keyof typeof PILL }) {
-	return (
-		<View className={PILL[tone].box}>
-			<Text className={PILL[tone].text}>{label}</Text>
-		</View>
-	);
 }
 
 /** q-offline: the amber «Sin conexión» pill. */
@@ -576,10 +520,6 @@ const CHIP = {
 	plain: {
 		box: "h-10 flex-row items-center gap-2 rounded-full border border-hairline bg-popover px-4",
 		text: "font-sans-semibold text-sm text-foreground",
-	},
-	selected: {
-		box: "h-10 flex-row items-center gap-2 rounded-full border border-foreground bg-foreground px-4",
-		text: "font-sans-semibold text-sm text-background",
 	},
 	soft: {
 		box: "h-10 flex-row items-center gap-2 rounded-full border border-muted bg-muted px-4",
@@ -696,6 +636,16 @@ export function Empty({ children }: { children: ReactNode }) {
 	return (
 		<View className="mt-2.5 rounded-[20px] bg-muted p-[18px]">
 			<Text className="font-sans text-sm leading-[21px] text-foreground-soft">{children}</Text>
+		</View>
+	);
+}
+
+/** A screen that could not load: what failed, and a way to ask again. */
+export function LoadError({ message, retry }: { message: string; retry: () => void }) {
+	return (
+		<View className="flex-1 bg-background px-6 pt-safe-offset-6">
+			<Help warn>{message}</Help>
+			<TextButton label="Reintentar" onPress={retry} />
 		</View>
 	);
 }
@@ -895,15 +845,20 @@ export function AmountInput({
 export function ConceptInput({
 	value,
 	onChangeText,
+	placeholder,
 }: {
 	value: string;
 	onChangeText: (text: string) => void;
+	placeholder: string;
 }) {
 	return (
 		<TextInput
 			className="mt-1.5 mb-[18px] p-0 font-sans text-base text-foreground-soft"
 			cursorColorClassName="accent-primary"
+			placeholderTextColorClassName="accent-muted-foreground"
 			accessibilityLabel="Concepto"
+			placeholder={placeholder}
+			maxLength={40}
 			value={value}
 			onChangeText={onChangeText}
 		/>
@@ -939,7 +894,9 @@ export function Sheet({
 			modifiers={KEYBOARD_MODIFIERS}
 		>
 			<RNHostView matchContents={MATCH_HEIGHT}>
+				{/* Closing, it is still on screen for a moment: a second tap would save twice. */}
 				<View
+					pointerEvents={isPresented ? "auto" : "none"}
 					className={
 						tall ? "min-h-[470px] bg-popover px-6 pt-1 pb-8.5" : "bg-popover px-6 pt-1 pb-8.5"
 					}
@@ -969,8 +926,11 @@ export function useSheet<Content>() {
 	return {
 		...state,
 		show: (content: Content) => setState((s) => ({ open: true, content, key: s.key + 1 })),
-		/** Changes what the open sheet shows, as one step leads to the next. */
-		swap: (content: Content) => setState((s) => ({ ...s, content })),
+		/**
+		 * Changes what this sheet shows, as one step leads to the next. An answer that comes late does
+		 * not change another sheet opened in the meantime.
+		 */
+		swap: (content: Content) => setState((s) => (s.key === state.key ? { ...s, content } : s)),
 		close: () => setState((s) => ({ ...s, open: false })),
 	};
 }
@@ -993,9 +953,8 @@ const toastIn = FadeInDown.duration(400)
  * Ahorros, over the tabs on Ajustes and at the bottom elsewhere.
  */
 export function Toast({ place }: { place: keyof typeof TOAST }) {
-	const { toast } = useDemo();
+	const toast = useToast();
 	if (!toast) return null;
-	const { undo } = toast;
 	return (
 		<Animated.View
 			key={toast.id}
@@ -1004,16 +963,21 @@ export function Toast({ place }: { place: keyof typeof TOAST }) {
 			className={TOAST[place]}
 			accessibilityLiveRegion="polite"
 		>
-			<Text className="flex-1 font-sans text-[14.5px] text-background">{toast.text}</Text>
-			{undo ? (
+			<Text
+				className={
+					toast.warn
+						? "flex-1 font-sans text-[14.5px] text-warning-soft"
+						: "flex-1 font-sans text-[14.5px] text-background"
+				}
+			>
+				{toast.text}
+			</Text>
+			{toast.undo ? (
 				<Tap
 					box="h-[42px] justify-center rounded-xl px-3.5"
 					scale={0.95}
 					label="Deshacer"
-					onPress={() => {
-						undo();
-						hideToast();
-					}}
+					onPress={() => void undoToast()}
 				>
 					<Text className="font-sans-bold text-[14.5px] text-primary-soft">Deshacer</Text>
 				</Tap>

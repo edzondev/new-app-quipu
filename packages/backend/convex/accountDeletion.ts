@@ -5,22 +5,43 @@ import { internal } from "./_generated/api";
 import { authComponent, createAuth } from "./auth";
 import { deletePolarCustomer } from "./polar";
 const BATCH_SIZE = 1000;
+// A vector weighs about 14 KB, and a mutation reads at most 16 MiB.
+const VECTOR_BATCH_SIZE = 200;
 
 async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 	const userId = user._id;
 	const { adapter, internalAdapter } = await createAuth(ctx).$context;
-	for (const [table, query] of [
+	for (const [table, query, batchSize] of [
 		[
 			"transactions",
 			ctx.db.query("transactions").withIndex("by_userId_kind", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
 		],
-		["cycles", ctx.db.query("cycles").withIndex("by_user_start", (q) => q.eq("userId", userId))],
-		["goals", ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId))],
-		["profiles", ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId))],
+		// After the movements: without its movement, a vector still being made is not saved.
+		[
+			"transactionEmbeddings",
+			ctx.db.query("transactionEmbeddings").withIndex("by_userId", (q) => q.eq("userId", userId)),
+			VECTOR_BATCH_SIZE,
+		],
+		[
+			"cycles",
+			ctx.db.query("cycles").withIndex("by_user_start", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
+		],
+		[
+			"goals",
+			ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
+		],
+		[
+			"profiles",
+			ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
+		],
 	] as const) {
-		const rows = await query.take(BATCH_SIZE);
+		const rows = await query.take(batchSize);
 		for (const row of rows) await ctx.db.delete(table, row._id);
-		if (rows.length === BATCH_SIZE) {
+		if (rows.length === batchSize) {
 			await internalAdapter.deleteUserSessions(userId);
 			await ctx.scheduler.runAfter(0, internal.accountDeletion.continueDeletion, { userId });
 			return null;

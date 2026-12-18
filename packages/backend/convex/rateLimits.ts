@@ -1,4 +1,4 @@
-import { HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
+import { DAY, HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
 import { ConvexError, type Infer, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
@@ -11,6 +11,10 @@ const limiter = new RateLimiter(components.rateLimiter, {
 	codesPerHour: { kind: "fixed window", rate: 6, period: HOUR },
 
 	writes: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
+
+	aiPerMinute: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
+	// The day starts at midnight in Lima (UTC−5). Without `start`, it starts at a random hour.
+	aiPerDay: { kind: "fixed window", rate: 300, period: DAY, start: 5 * HOUR },
 });
 
 const resultValidator = v.object({
@@ -36,7 +40,19 @@ export const reserveCodeSend = internalMutation({
 	},
 });
 
-export async function limitWrites(ctx: MutationCtx, userId: string) {
-	const result = await limiter.limit(ctx, "writes", { key: userId });
+export async function limitWrites(ctx: MutationCtx, userId: string, count = 1) {
+	const result = await limiter.limit(ctx, "writes", { key: userId, count });
 	if (!result.ok) throw new ConvexError(TOO_FAST);
 }
+
+/** One for every call that OpenAI charges for. Rejecting undoes both counts: the mutation fails whole. */
+export const reserveAiCall = internalMutation({
+	args: { userId: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { userId }) => {
+		const day = await limiter.limit(ctx, "aiPerDay", { key: userId });
+		const minute = await limiter.limit(ctx, "aiPerMinute", { key: userId });
+		if (!day.ok || !minute.ok) throw new ConvexError(TOO_FAST);
+		return null;
+	},
+});

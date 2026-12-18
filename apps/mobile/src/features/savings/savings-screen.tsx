@@ -1,7 +1,9 @@
 // Ahorros: the general savings and the goals.
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useQuery } from "convex/react";
+import type { ErrorBoundaryProps } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 import { RegisterDock } from "@/features/register";
-import { useDemo } from "@/lib/demo";
 import {
 	Amount,
 	Bar,
@@ -9,6 +11,7 @@ import {
 	Chevron,
 	Empty,
 	Eyebrow,
+	LoadError,
 	money,
 	RowName,
 	RowSub,
@@ -19,16 +22,25 @@ import {
 	Title,
 	useSheet,
 } from "@/lib/ui";
-import { GoalDeleteSheet, GoalNewSheet, GoalSheet } from "./goal-sheet";
+import { useOpenCycle } from "@/lib/use-open-cycle";
+import { type Goal, GoalDeleteSheet, GoalNewSheet, GoalSheet } from "./goal-sheet";
 import { progressPercent } from "./progress";
 
-type Content = { k: "goal"; id: number } | { k: "delete"; id: number } | { k: "new" };
+type Content = { k: "goal" | "delete"; id: Goal["id"] } | { k: "new" };
 
 export function SavingsScreen() {
-	const { envelopes, goals } = useDemo();
+	const today = useOpenCycle();
+	const home = useQuery(api.balances.getHome, today ? { today } : "skip");
+	const savings = useQuery(api.goals.list);
 	const sheet = useSheet<Content>();
-	const total = goals.reduce((sum, goal) => sum + goal.savedCents, 0);
 	const content = sheet.content;
+	if (!home || !savings) return <View className="flex-1 bg-background" />;
+	const { goals } = savings;
+	// What is set aside this cycle and what was saved before without a goal.
+	const generalCents = home.savingsCents + savings.freeCents;
+	const total = goals.reduce((sum, goal) => sum + goal.savedCents, 0);
+	const goal =
+		content && content.k !== "new" ? goals.find((other) => other.id === content.id) : undefined;
 	return (
 		<View className="flex-1 bg-background pt-safe">
 			<ScrollView contentContainerClassName="px-6 pt-3.5 pb-[130px]">
@@ -36,7 +48,7 @@ export function SavingsScreen() {
 				<View className="mt-1.5 rounded-3xl bg-warm px-5 pt-5 pb-[18px]">
 					<Eyebrow>Ahorro general</Eyebrow>
 					<View className="my-2.5">
-						<Amount cents={envelopes.savings} size="l" />
+						<Amount cents={generalCents} size="l" />
 					</View>
 					<Text className="font-sans text-[13px] leading-[19px] text-muted-foreground">
 						Lo que apartas cada ciclo llega aquí. Pásalo a tus metas cuando quieras.
@@ -84,19 +96,24 @@ export function SavingsScreen() {
 			</ScrollView>
 			<RegisterDock />
 			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall>
-				{content?.k === "goal" ? (
+				{content?.k === "new" ? (
+					<GoalNewSheet key={sheet.key} name="" onClose={sheet.close} />
+				) : goal && content?.k === "delete" ? (
+					<GoalDeleteSheet key={sheet.key} goal={goal} onClose={sheet.close} />
+				) : goal ? (
 					<GoalSheet
 						key={sheet.key}
-						id={content.id}
+						goal={goal}
+						generalCents={generalCents}
 						onClose={sheet.close}
-						onDelete={() => sheet.swap({ k: "delete", id: content.id })}
+						onDelete={() => sheet.swap({ k: "delete", id: goal.id })}
 					/>
-				) : content?.k === "delete" ? (
-					<GoalDeleteSheet key={sheet.key} id={content.id} onClose={sheet.close} />
-				) : content?.k === "new" ? (
-					<GoalNewSheet key={sheet.key} name="" onClose={sheet.close} />
 				) : null}
 			</Sheet>
 		</View>
 	);
+}
+
+export function SavingsErrorBoundary({ retry }: ErrorBoundaryProps) {
+	return <LoadError message="No pudimos cargar tus ahorros." retry={retry} />;
 }
