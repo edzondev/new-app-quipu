@@ -18,6 +18,7 @@ import {
 	Eyebrow,
 	Help,
 	LoadError,
+	Loading,
 	money,
 	RowName,
 	RowSub,
@@ -118,7 +119,9 @@ export function MovementsScreen() {
 								? "Aún no hay movimientos en este ciclo."
 								: "Nada en este sobre todavía."}
 						</Empty>
-					) : undefined
+					) : (
+						<Loading />
+					)
 				}
 				ListFooterComponent={
 					<View className="mt-[18px]">

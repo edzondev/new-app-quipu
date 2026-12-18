@@ -25,6 +25,7 @@ import {
 	Help,
 	Lead,
 	LoadError,
+	Loading,
 	money,
 	RowSub,
 	RowValue,
@@ -362,9 +363,8 @@ export function EnvelopesScreen() {
 	const { save, saving, error } = useSave();
 	const [edited, setEdited] = useState<Record<Envelope, number> | null>(null);
 	const split = edited ?? saved;
-	if (!split) return <View className="flex-1 bg-background" />;
 	// Not everyone said how much they earn: without it there are only percentages.
-	const shares = incomeCents ? splitIncome(incomeCents, split) : null;
+	const shares = split && incomeCents ? splitIncome(incomeCents, split) : null;
 	return (
 		<View className="flex-1 bg-background pt-safe">
 			<TopBar onBack={backToSettings} />
@@ -375,63 +375,73 @@ export function EnvelopesScreen() {
 						? `Cómo se reparte cada sueldo de ${money(incomeCents)}.`
 						: "Cómo se reparte cada sueldo."}
 				</Lead>
-				<View className="mt-[18px] mb-2">
-					<Split parts={split} still />
-				</View>
-				{SLIDERS.map(({ envelope, other }) => (
-					<View key={envelope} className="mt-[22px]">
-						<View className="flex-row items-baseline justify-between gap-3">
-							<View className="flex-row items-center gap-3">
-								<Dot envelope={envelope} />
-								<Text className="font-sans text-[15px] text-foreground">
-									{ENVELOPE_LABELS[envelope]}
-								</Text>
+				{split ? (
+					<>
+						<View className="mt-[18px] mb-2">
+							<Split parts={split} still />
+						</View>
+						{SLIDERS.map(({ envelope, other }) => (
+							<View key={envelope} className="mt-[22px]">
+								<View className="flex-row items-baseline justify-between gap-3">
+									<View className="flex-row items-center gap-3">
+										<Dot envelope={envelope} />
+										<Text className="font-sans text-[15px] text-foreground">
+											{ENVELOPE_LABELS[envelope]}
+										</Text>
+									</View>
+									<RowValue>{split[envelope]}%</RowValue>
+								</View>
+								<Slider
+									envelope={envelope}
+									value={split[envelope]}
+									onChange={(value) => {
+										const next = { ...split, [envelope]: value };
+										if (next.needs + next.wants > 95) next[other] = 95 - value;
+										next.savings = 100 - next.needs - next.wants;
+										setEdited(next);
+									}}
+								/>
+								{shares ? (
+									<RowSub>{money(shares[ENVELOPE_CENTS[envelope]])} por ciclo</RowSub>
+								) : null}
 							</View>
-							<RowValue>{split[envelope]}%</RowValue>
+						))}
+						<View className="mt-[22px]">
+							<View className="flex-row items-baseline justify-between gap-3">
+								<View className="flex-row items-center gap-3">
+									<Dot envelope="savings" />
+									<Text className="font-sans text-[15px] text-foreground">Ahorro</Text>
+								</View>
+								<RowValue>{split.savings}%</RowValue>
+							</View>
+							{shares ? (
+								<View className="mt-1.5">
+									<RowSub>Lo que queda: {money(shares.savingsCents)} por ciclo</RowSub>
+								</View>
+							) : null}
 						</View>
-						<Slider
-							envelope={envelope}
-							value={split[envelope]}
-							onChange={(value) => {
-								const next = { ...split, [envelope]: value };
-								if (next.needs + next.wants > 95) next[other] = 95 - value;
-								next.savings = 100 - next.needs - next.wants;
-								setEdited(next);
-							}}
-						/>
-						{shares ? <RowSub>{money(shares[ENVELOPE_CENTS[envelope]])} por ciclo</RowSub> : null}
-					</View>
-				))}
-				<View className="mt-[22px]">
-					<View className="flex-row items-baseline justify-between gap-3">
-						<View className="flex-row items-center gap-3">
-							<Dot envelope="savings" />
-							<Text className="font-sans text-[15px] text-foreground">Ahorro</Text>
-						</View>
-						<RowValue>{split.savings}%</RowValue>
-					</View>
-					{shares ? (
-						<View className="mt-1.5">
-							<RowSub>Lo que queda: {money(shares.savingsCents)} por ciclo</RowSub>
-						</View>
-					) : null}
-				</View>
+					</>
+				) : (
+					<Loading />
+				)}
 			</ScrollView>
-			<View className="absolute inset-x-6 bottom-safe-or-[34px] gap-2">
-				{error ? <Help warn>{error}</Help> : null}
-				<Button
-					label="Guardar"
-					waiting={saving}
-					onPress={() =>
-						save(async () => {
-							const { needs, wants, savings } = split;
-							await setSplit({ split: { needs, wants, savings } });
-							backToSettings();
-							showToast("Sobres actualizados");
-						})
-					}
-				/>
-			</View>
+			{split ? (
+				<View className="absolute inset-x-6 bottom-safe-or-[34px] gap-2">
+					{error ? <Help warn>{error}</Help> : null}
+					<Button
+						label="Guardar"
+						waiting={saving}
+						onPress={() =>
+							save(async () => {
+								const { needs, wants, savings } = split;
+								await setSplit({ split: { needs, wants, savings } });
+								backToSettings();
+								showToast("Sobres actualizados");
+							})
+						}
+					/>
+				</View>
+			) : null}
 		</View>
 	);
 }

@@ -20,6 +20,7 @@ import {
 	Empty,
 	Eyebrow,
 	LoadError,
+	Loading,
 	money,
 	OfflinePill,
 	RowName,
@@ -103,7 +104,9 @@ export function HomeScreen() {
 							) : null
 						}
 					/>
-				) : null}
+				) : (
+					<Loading />
+				)}
 			</ScrollView>
 			<RegisterDock />
 			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall>
