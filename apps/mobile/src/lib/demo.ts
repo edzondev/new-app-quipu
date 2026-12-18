@@ -35,6 +35,9 @@ export type Bank = "bcp" | "yape" | "interbank" | "bbva" | "plin" | "scotiabank"
 
 type Toast = { id: number; text: string; undo?: () => void };
 
+/** Configuración once confirmed: what you earn each cycle and what you have today. */
+type Setup = { incomeCents: number; todayCents: number };
+
 /** `spent`: today's spending from Necesidades and Gustos. */
 type Money = { envelopes: Record<Envelope, number>; spent: number };
 
@@ -61,6 +64,8 @@ type Demo = Money & {
 	/** Set by «Listo» in Tus bancos: Ajustes shows a bank notice a moment later. */
 	bankNotice: boolean;
 	toast: Toast | null;
+	/** Null until Configuración is confirmed: Tu reparto sends you back to it. */
+	setup: Setup | null;
 };
 
 /** Day groups of Movimientos, as the prototype names them. */
@@ -103,6 +108,7 @@ function example(session: Session): Demo {
 		nextId: 100,
 		bankNotice: false,
 		toast: null,
+		setup: null,
 	};
 }
 
@@ -184,20 +190,22 @@ export function signIn() {
 	update(() => ({}));
 }
 
-/**
- * Configuración: what you earn each cycle, split from now on as each income comes, and what you have
- * today, split now into the envelopes of the first day.
- */
+/** «Confirmar» in Configuración. Tu reparto shows it and «Empezar» starts with it. */
 export function saveSetup(incomeCents: number, todayCents: number) {
-	update((current) => ({ incomeCents, envelopes: splitCents(todayCents, current.split) }));
+	update(() => ({ setup: { incomeCents, todayCents } }));
 }
 
-/** «Empezar» after Tu reparto: the first day of the cycle, with nothing noted yet. */
-export function startFirstDay() {
-	update(() => ({
+/**
+ * «Empezar» after Tu reparto: the first day of the cycle, with nothing noted yet. What you have today
+ * fills the envelopes; what you earn is split as each income comes.
+ */
+export function startFirstDay(setup: Setup) {
+	update((current) => ({
 		session: "in",
 		cycleDay: 1,
 		daysLeft: 30,
+		incomeCents: setup.incomeCents,
+		envelopes: splitCents(setup.todayCents, current.split),
 		spent: 0,
 		movements: [],
 		goals: [],

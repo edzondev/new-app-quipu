@@ -149,10 +149,14 @@ const wordIn = FadeIn.duration(240);
 export function VoiceListening({
 	words,
 	highlight,
+	listening,
 	onDone,
 }: {
 	words: string[];
 	highlight: number[];
+	/** False once the sheet closes: the sheet keeps it on screen as it leaves, but a listening you
+	 * cancel never ends in `onDone`. */
+	listening: boolean;
 	onDone: () => void;
 }) {
 	const [shown, setShown] = useState(0);
@@ -160,6 +164,7 @@ export function VoiceListening({
 
 	// The simulated recognizer: a word every 190 ms, 900 ms of silence, 1.1 s to understand.
 	useEffect(() => {
+		if (!listening) return;
 		if (thinking) {
 			const timer = setTimeout(onDone, 1100);
 			return () => clearTimeout(timer);
@@ -170,7 +175,7 @@ export function VoiceListening({
 		}
 		const timer = setTimeout(() => setThinking(true), 900);
 		return () => clearTimeout(timer);
-	}, [thinking, shown, words.length, onDone]);
+	}, [listening, thinking, shown, words.length, onDone]);
 
 	return (
 		<View className="flex-1">
@@ -340,6 +345,7 @@ export function RegisterDock() {
 							<VoiceListening
 								words={PHRASES[content.phrase]?.words ?? []}
 								highlight={PHRASES[content.phrase]?.highlight ?? []}
+								listening={sheet.open}
 								onDone={() => heard(content.phrase)}
 							/>
 						) : content.k === "saved" ? (

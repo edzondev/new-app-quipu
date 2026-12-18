@@ -1,6 +1,6 @@
 // Configuración: what you earn and what you have today, said or typed, then Tu reparto.
 // With test data: the voice always hears «gano dos mil quinientos y hoy tengo ochocientos».
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -35,22 +35,28 @@ import {
 } from "@/lib/ui";
 
 const SAID = "Gano dos mil quinientos y hoy tengo ochocientos".split(" ");
+/** The two amounts the simulated voice understands in `SAID`. */
+const HEARD = { income: "2500", today: "800" };
 
 type Content = "voice" | "heard" | "type";
 
-/** Configuración: one phrase with both amounts, or the two fields. */
+/**
+ * Configuración: one phrase with both amounts, or the two fields. The voice fills the same fields that
+ * Escríbelo edits, so what each sheet shows is what Confirmar saves.
+ */
 export function OnboardingScreen() {
 	const sheet = useSheet<Content>();
-	const [income, setIncomeText] = useState("2500");
-	const [today, setToday] = useState("800");
+	const [income, setIncomeText] = useState(HEARD.income);
+	const [today, setToday] = useState(HEARD.today);
 	const incomeCents = parseCents(income);
 	// You may have nothing today, but you need to earn something.
 	const todayCents = parseCents(today);
-	const typed = incomeCents !== null && incomeCents > 0 && todayCents !== null;
+	const valid = incomeCents !== null && incomeCents > 0 && todayCents !== null;
 
-	function confirm(earned: number, have: number) {
+	function confirm() {
+		if (!valid) return;
 		sheet.close();
-		saveSetup(earned, have);
+		saveSetup(incomeCents, todayCents);
 		router.push("/split");
 	}
 
@@ -85,7 +91,12 @@ export function OnboardingScreen() {
 						key={sheet.key}
 						words={SAID}
 						highlight={[1, 2, 3, 7]}
-						onDone={() => sheet.swap("heard")}
+						listening={sheet.open}
+						onDone={() => {
+							setIncomeText(HEARD.income);
+							setToday(HEARD.today);
+							sheet.swap("heard");
+						}}
 					/>
 				) : sheet.content === "heard" ? (
 					<View>
@@ -93,19 +104,19 @@ export function OnboardingScreen() {
 						<TapRow onPress={() => sheet.swap("type")}>
 							<RowName>Ganas por ciclo</RowName>
 							<View className="flex-row items-center gap-1">
-								<RowValue>{money(250000)}</RowValue>
+								<RowValue>{money(incomeCents ?? 0)}</RowValue>
 								<Chevron />
 							</View>
 						</TapRow>
 						<TapRow onPress={() => sheet.swap("type")}>
 							<RowName>Tienes hoy</RowName>
 							<View className="flex-row items-center gap-1">
-								<RowValue>{money(80000)}</RowValue>
+								<RowValue>{money(todayCents ?? 0)}</RowValue>
 								<Chevron />
 							</View>
 						</TapRow>
 						<SheetActions>
-							<Button label="Confirmar" onPress={() => confirm(250000, 80000)} />
+							<Button label="Confirmar" onPress={confirm} />
 							<TextButton label="Repetir" onPress={() => sheet.show("voice")} />
 						</SheetActions>
 					</View>
@@ -127,13 +138,7 @@ export function OnboardingScreen() {
 							placeholder="S/ 0.00"
 						/>
 						<SheetActions>
-							<Button
-								label="Confirmar"
-								waiting={!typed}
-								onPress={() => {
-									if (typed) confirm(incomeCents, todayCents);
-								}}
-							/>
+							<Button label="Confirmar" waiting={!valid} onPress={confirm} />
 						</SheetActions>
 					</View>
 				) : null}
@@ -156,9 +161,11 @@ function step(index: number) {
 		.withInitialValues({ transform: [{ translateY: 12 }] });
 }
 
-/** Tu reparto: the income split into the three envelopes. */
+/** Tu reparto: the income split into the three envelopes. Opened without Configuración, it goes there. */
 export function SplitScreen() {
-	const { incomeCents, split } = useDemo();
+	const { setup, split } = useDemo();
+	if (!setup) return <Redirect href="/onboarding" />;
+	const { incomeCents } = setup;
 	const parts: Record<Envelope, number> = {
 		needs: split.needs,
 		wants: split.wants,
@@ -200,7 +207,7 @@ export function SplitScreen() {
 				</View>
 			</ScrollView>
 			<View className="absolute inset-x-6 bottom-safe-or-[34px]">
-				<Button label="Empezar" onPress={startFirstDay} />
+				<Button label="Empezar" onPress={() => startFirstDay(setup)} />
 			</View>
 		</View>
 	);

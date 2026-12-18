@@ -77,9 +77,16 @@ describe("Puedes gastar hoy", () => {
 });
 
 describe("Configuración", () => {
+	/** Confirmar in Configuración, then Empezar in Tu reparto with what was confirmed. */
+	function start(incomeCents: number, todayCents: number) {
+		saveSetup(incomeCents, todayCents);
+		const { setup } = readDemo();
+		if (!setup) throw new Error("Configuración was not saved");
+		startFirstDay(setup);
+	}
+
 	test("what you have today fills the envelopes of the first day", () => {
-		saveSetup(250_000, 80_000);
-		startFirstDay();
+		start(250_000, 80_000);
 
 		const demo = readDemo();
 		expect(demo.envelopes).toEqual({ needs: 40_000, wants: 24_000, savings: 16_000 });
@@ -92,9 +99,26 @@ describe("Configuración", () => {
 		[80_000, 2_133],
 		[250_000, 6_667],
 	])("with %i cents today, you can spend %i cents a day", (todayCents, daily) => {
-		saveSetup(250_000, todayCents);
-		startFirstDay();
+		start(250_000, todayCents);
 
 		expect(spendableToday(readDemo())).toBe(daily);
+	});
+
+	test("there is none until Confirmar, and Confirmar alone changes no balance", () => {
+		expect(readDemo().setup).toBeNull();
+		const before = readDemo().envelopes;
+
+		saveSetup(250_000, 80_000);
+
+		expect(readDemo().setup).toEqual({ incomeCents: 250_000, todayCents: 80_000 });
+		expect(readDemo().envelopes).toEqual(before);
+	});
+
+	test("confirming again keeps only the last amounts", () => {
+		saveSetup(250_000, 0);
+		start(300_000, 90_000);
+
+		expect(readDemo().incomeCents).toBe(300_000);
+		expect(spendableToday(readDemo())).toBe(2_400);
 	});
 });
