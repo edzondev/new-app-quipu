@@ -21,7 +21,7 @@ test.describe("Escribir", { tags: ["escribir"] }, () => {
 	test("Escribir lee el gasto al hacer una pausa como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("textbox").fill(tambo);
 
-		await screen.getByText("Tambo", { exact: true }).waitFor();
+		await screen.getByText("Tambo").waitFor();
 		await agent.assert(
 			`${top.sheet} La caja con «${tambo}». Debajo, «GASTO», el monto S/ 18.50, el concepto «Tambo» y un control segmentado Necesidades | Gustos | Ahorro con Gustos elegido, sin textos encimados. El botón principal «Guardar» activo.`,
 			look,

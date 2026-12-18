@@ -344,6 +344,11 @@ function HoldToDelete({ deleting, onDone }: { deleting: boolean; onDone: () => v
 	);
 }
 
+/** Also when Sobres was opened from a link, with nothing behind it. */
+function backToSettings() {
+	router.dismissTo("/settings");
+}
+
 const SLIDERS: { envelope: "needs" | "wants"; other: "needs" | "wants" }[] = [
 	{ envelope: "needs", other: "wants" },
 	{ envelope: "wants", other: "needs" },
@@ -362,7 +367,7 @@ export function EnvelopesScreen() {
 	const shares = incomeCents ? splitIncome(incomeCents, split) : null;
 	return (
 		<View className="flex-1 bg-background pt-safe">
-			<TopBar onBack={router.back} />
+			<TopBar onBack={backToSettings} />
 			<ScrollView contentContainerClassName="px-6 pt-2 pb-[140px]">
 				<Title>Sobres</Title>
 				<Lead>
@@ -421,7 +426,7 @@ export function EnvelopesScreen() {
 						save(async () => {
 							const { needs, wants, savings } = split;
 							await setSplit({ split: { needs, wants, savings } });
-							router.back();
+							backToSettings();
 							showToast("Sobres actualizados");
 						})
 					}

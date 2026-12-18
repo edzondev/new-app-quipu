@@ -307,7 +307,7 @@ export const deleteMovements = mutation({
 		await requireUser(ctx);
 		if (ids.length < 1 || ids.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
 		// The last one first: a saving may have used the Ahorro of an income noted before it.
-		for (const id of ids.toReversed()) await deleteRow(ctx, await requireOwnOpenRow(ctx, id));
+		for (const id of [...ids].reverse()) await deleteRow(ctx, await requireOwnOpenRow(ctx, id));
 		return null;
 	},
 });

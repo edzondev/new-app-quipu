@@ -1,6 +1,6 @@
 // Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email.
 import { useStore } from "@tanstack/react-form";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -233,6 +233,8 @@ export function CodeScreen() {
 		setNow(start);
 	});
 
+	// Opened from a link, without asking for a code before.
+	if (!email) return <Redirect href="/welcome" />;
 	return (
 		<KeyboardAvoidingView behavior="padding" className="flex-1 bg-background pt-safe">
 			<TopBar onBack={router.back} />
