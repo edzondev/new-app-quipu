@@ -23,7 +23,8 @@ import {
 
 type Phrase = { words: string[]; highlight: number[] } & (
 	| { kind: "one"; item: Item }
-	| { kind: "multi"; items: Item[] }
+	/** `quote`: the phrase as Varios gastos shows it in the design, with the amounts in digits. */
+	| { kind: "multi"; items: Item[]; quote: string }
 	| { kind: "income"; item: { concept: string; cents: number } }
 	| { kind: "ask" }
 	| { kind: "error" }
@@ -40,6 +41,7 @@ const PHRASES: Phrase[] = [
 		kind: "multi",
 		words: "Taxi doce cincuenta, menú quince y ocho de pasaje".split(" "),
 		highlight: [1, 2, 4, 6],
+		quote: "Taxi 12.50, menú 15 y 8 de pasaje",
 		items: [
 			{ concept: "Taxi", cents: 1250, kind: "needs" },
 			{ concept: "Menú", cents: 1500, kind: "needs" },
@@ -59,7 +61,8 @@ const PHRASES: Phrase[] = [
 type Content =
 	| { k: "voice"; phrase: number }
 	| { k: "saved"; id: number }
-	| { k: "multi"; items: Item[]; quote?: string }
+	/** `from`: said or typed, so «Repetir» goes back to the same place. */
+	| { k: "multi"; items: Item[]; quote: string; from: "voice" | "type" }
 	| { k: "income"; item: { concept: string; cents: number } }
 	| { k: "error" }
 	| { k: "ask" }
@@ -146,10 +149,14 @@ const wordIn = FadeIn.duration(240);
 export function VoiceListening({
 	words,
 	highlight,
+	listening,
 	onDone,
 }: {
 	words: string[];
 	highlight: number[];
+	/** False once the sheet closes: the sheet keeps it on screen as it leaves, but a listening you
+	 * cancel never ends in `onDone`. */
+	listening: boolean;
 	onDone: () => void;
 }) {
 	const [shown, setShown] = useState(0);
@@ -157,6 +164,7 @@ export function VoiceListening({
 
 	// The simulated recognizer: a word every 190 ms, 900 ms of silence, 1.1 s to understand.
 	useEffect(() => {
+		if (!listening) return;
 		if (thinking) {
 			const timer = setTimeout(onDone, 1100);
 			return () => clearTimeout(timer);
@@ -167,7 +175,7 @@ export function VoiceListening({
 		}
 		const timer = setTimeout(() => setThinking(true), 900);
 		return () => clearTimeout(timer);
-	}, [thinking, shown, words.length, onDone]);
+	}, [listening, thinking, shown, words.length, onDone]);
 
 	return (
 		<View className="flex-1">
@@ -289,7 +297,7 @@ export function RegisterDock() {
 			void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			sheet.swap({ k: "saved", id });
 		} else if (phrase.kind === "multi") {
-			sheet.swap({ k: "multi", items: phrase.items });
+			sheet.swap({ k: "multi", items: phrase.items, quote: phrase.quote, from: "voice" });
 		} else if (phrase.kind === "income") {
 			sheet.swap({ k: "income", item: phrase.item });
 		} else if (phrase.kind === "ask") {
@@ -337,6 +345,7 @@ export function RegisterDock() {
 							<VoiceListening
 								words={PHRASES[content.phrase]?.words ?? []}
 								highlight={PHRASES[content.phrase]?.highlight ?? []}
+								listening={sheet.open}
 								onDone={() => heard(content.phrase)}
 							/>
 						) : content.k === "saved" ? (
@@ -346,7 +355,7 @@ export function RegisterDock() {
 								items={content.items}
 								quote={content.quote}
 								onClose={sheet.close}
-								onAgain={content.quote ? () => sheet.swap({ k: "type" }) : again}
+								onAgain={content.from === "type" ? () => sheet.swap({ k: "type" }) : again}
 							/>
 						) : content.k === "income" ? (
 							<IncomeSheet item={content.item} onClose={sheet.close} onAgain={again} />
@@ -361,7 +370,7 @@ export function RegisterDock() {
 						) : (
 							<TypeSheet
 								onSave={typed}
-								onMany={(items, quote) => sheet.swap({ k: "multi", items, quote })}
+								onMany={(items, quote) => sheet.swap({ k: "multi", items, quote, from: "type" })}
 							/>
 						)}
 					</Animated.View>

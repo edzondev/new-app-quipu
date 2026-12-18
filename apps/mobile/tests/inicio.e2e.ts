@@ -23,7 +23,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 	test("Primer día se ve como el diseño", async ({ app, agent, screen }) => {
 		await startFirstDay({ app, screen });
 		await agent.assert(
-			`${top.none} Arriba el avatar con «E» y «Hola, ${account.name}». «PUEDES GASTAR HOY» con S/ 66.67, «Día 1 de 30» y «Quedan 30 días». Una tarjeta «¿Para qué quieres ahorrar?» con los chips Viaje, Laptop y Emergencias y el botón de texto «Ahora no». «SOBRES» con Necesidades S/ 1,250.00 «Alcanza todo el ciclo» con la barra llena, Gustos S/ 750.00 y Ahorro S/ 500.00 «Apartado». No hay sección «Por pagar». «HOY» sin «Ver todo» y el texto «Aún no anotas nada hoy. Toca Hablar y di, por ejemplo: «20 soles en almuerzo».». ${dock}`,
+			`${top.none} Arriba el avatar con «E» y «Hola, ${account.name}». «PUEDES GASTAR HOY» con S/ 21.33, «Día 1 de 30» y «Quedan 30 días». Una tarjeta «¿Para qué quieres ahorrar?» con los chips Viaje, Laptop y Emergencias y el botón de texto «Ahora no». «SOBRES» con Necesidades S/ 400.00 «Alcanza 10 días», Gustos S/ 240.00 «Alcanza 6 días», ambas con la barra llena a un tercio, y Ahorro S/ 160.00 «Apartado». No hay sección «Por pagar». «HOY» sin «Ver todo» y el texto «Aún no anotas nada hoy. Toca Hablar y di, por ejemplo: «20 soles en almuerzo».». ${dock}`,
 			lookAll,
 		);
 	});

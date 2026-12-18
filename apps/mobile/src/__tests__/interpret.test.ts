@@ -130,6 +130,245 @@ describe("several movements", () => {
 		]);
 	});
 
+	test("«taxi 12 y café» keeps the taxi in its envelope and the café apart", () => {
+		expect(interpret("taxi 12 y café")).toEqual([
+			{ kind: "spend", pocket: "needs", amountCents: 1_200, note: "Taxi" },
+			{ kind: "spend", pocket: "wants", amountCents: null, note: "Café" },
+		]);
+	});
+
+	test("an income and a spend without an amount stay apart, in the order said", () => {
+		expect(interpret("me pagaron 2500 y gasté en taxi")).toEqual([
+			{ kind: "income", extra: null, amountCents: 250_000, note: "" },
+			{ kind: "spend", pocket: "needs", amountCents: null, note: "Taxi" },
+		]);
+		expect(interpret("gasté en taxi y me pagaron 2500")).toEqual([
+			{ kind: "spend", pocket: "needs", amountCents: null, note: "Taxi" },
+			{ kind: "income", extra: null, amountCents: 250_000, note: "" },
+		]);
+	});
+
+	/**
+	 * Where each movement goes, its amount and its concept. One without an amount shows «?»: Escribir
+	 * does not save it, so its envelope does not matter.
+	 */
+	const read = (text: string) =>
+		interpret(text).map((movement) => [
+			movement.amountCents === null ? "?" : movement.kind === "income" ? "income" : movement.pocket,
+			movement.amountCents,
+			movement.note,
+		]);
+
+	// In doubt a stretch without an amount is a movement of its own: Escribir then asks for its amount
+	// instead of saving it merged into another one, whether or not its words are known.
+	test.each([
+		[
+			"taxi 12 y pasaje",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Pasaje"],
+			],
+		],
+		[
+			"taxi 12 y cafés",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Cafés"],
+			],
+		],
+		[
+			"taxi 12 y gaseosa",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Gaseosa"],
+			],
+		],
+		[
+			"taxi 12 y una galleta",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Galleta"],
+			],
+		],
+		[
+			"taxi 12 hoy y café",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Café"],
+			],
+		],
+		[
+			"delivery 30, una pizza",
+			[
+				["wants", 3_000, "Delivery"],
+				["?", null, "Pizza"],
+			],
+		],
+		[
+			"taxi 12, café, menú 15",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Café"],
+				["needs", 1_500, "Menú"],
+			],
+		],
+		// A detail that would move the taxi to another envelope is another movement.
+		[
+			"taxi 12 al aeropuerto y café",
+			[
+				["needs", 1_200, "Taxi al aeropuerto"],
+				["?", null, "Café"],
+			],
+		],
+		[
+			"taxi 12 y en la tarde un café",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Tarde un café"],
+			],
+		],
+		[
+			"taxi 12 y de ahí un café",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Ahí un café"],
+			],
+		],
+		[
+			"taxi 12 y para la noche una pizza",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Noche una pizza"],
+			],
+		],
+		[
+			"taxi 12, en la tarde un café, menú 15",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Tarde un café"],
+				["needs", 1_500, "Menú"],
+			],
+		],
+		// A new verb after a whole movement starts another one.
+		[
+			"taxi 12 y gasté en café",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Café"],
+			],
+		],
+		[
+			"taxi 12, gasté en pan",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Pan"],
+			],
+		],
+		[
+			"12 de taxi y compré un café",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, "Café"],
+			],
+		],
+		[
+			"gasté en taxi y pagué 12 de luz",
+			[
+				["?", null, "Taxi"],
+				["needs", 1_200, "Luz"],
+			],
+		],
+		[
+			"gasté en taxi y ahorré 50",
+			[
+				["?", null, "Taxi"],
+				["savings", 5_000, ""],
+			],
+		],
+		// Another type, even with no concept: the income never turns into a spend of S/ 2,500.
+		[
+			"me pagaron 2500 y gasté todo",
+			[
+				["income", 250_000, ""],
+				["?", null, ""],
+			],
+		],
+		[
+			"cobré 2500 y gasté",
+			[
+				["income", 250_000, ""],
+				["?", null, ""],
+			],
+		],
+		[
+			"me yapearon 50 y pagué",
+			[
+				["income", 5_000, ""],
+				["?", null, ""],
+			],
+		],
+		[
+			"taxi 12 y ahorré",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, ""],
+			],
+		],
+		[
+			"taxi 12 y me pagaron",
+			[
+				["needs", 1_200, "Taxi"],
+				["?", null, ""],
+			],
+		],
+	])("«%s» gives a movement without an amount", (text, movements) => {
+		expect(read(text)).toEqual(movements);
+	});
+
+	// A filler, the pocket, how, where or what for, the list of a detail, or the concept of an amount
+	// that has none.
+	test.each([
+		["luz y agua 80", "needs", 8_000, "Luz y agua"],
+		["luz, agua y gas 120", "needs", 12_000, "Luz agua y gas"],
+		["12 de luz y agua", "needs", 1_200, "Luz y agua"],
+		["pagué luz y agua 80", "needs", 8_000, "Luz y agua"],
+		["pagué 50 de luz, agua y gas", "needs", 5_000, "Luz agua y gas"],
+		["menú y café 20", "wants", 2_000, "Menú y café"],
+		["20 de menú y café", "wants", 2_000, "Menú y café"],
+		["gasté 20 en menú y café", "wants", 2_000, "Menú y café"],
+		["compré pan y pagué 5", "needs", 500, "Pan"],
+		["compré en el tambo y gasté 18.50", "wants", 1_850, "Tambo"],
+		["me depositaron el sueldo, 2500", "income", 250_000, "Sueldo"],
+		["almuerzo 15, pagué con yape", "needs", 1_500, "Almuerzo con yape"],
+		["taxi 12 y pagué en efectivo", "needs", 1_200, "Taxi en efectivo"],
+		["taxi 12 y lo pagué con tarjeta BCP", "needs", 1_200, "Taxi con tarjeta BCP"],
+		["taxi 12 y yapeé", "needs", 1_200, "Taxi"],
+		["taxi 12 y le yapeé", "needs", 1_200, "Taxi"],
+		["taxi 12, de la casa al super", "needs", 1_200, "Taxi de la casa al super"],
+		["menú 15, en el mercado", "needs", 1_500, "Menú en el mercado"],
+		["taxi 12, para ir al colegio", "needs", 1_200, "Taxi para ir al colegio"],
+		["taxi 20 ida y vuelta", "needs", 2_000, "Taxi ida y vuelta"],
+		["taxi 12 de ida y vuelta", "needs", 1_200, "Taxi de ida y vuelta"],
+		["pasaje 3 ida y vuelta", "needs", 300, "Pasaje ida y vuelta"],
+		["menú 12 con entrada y segundo", "needs", 1_200, "Menú con entrada y segundo"],
+		["almuerzo 15 con sopa y segundo", "needs", 1_500, "Almuerzo con sopa y segundo"],
+		["ceviche 25 con chicha y canchita", "needs", 2_500, "Ceviche con chicha y canchita"],
+		["jugo 8 de papaya y fresa", "needs", 800, "Jugo de papaya y fresa"],
+		["mercado 80 de verduras y fruta", "needs", 8_000, "Mercado de verduras y fruta"],
+		["chifa 30 para mí y mi esposa", "wants", 3_000, "Chifa para mí y mi esposa"],
+		["ahorré 50, para el viaje", "savings", 5_000, "Viaje"],
+		["ahorré 50 y es para el viaje", "savings", 5_000, "Viaje"],
+		["guardé 100, para la universidad", "savings", 10_000, "Universidad"],
+		["tambo 18.50, gustos", "wants", 1_850, "Tambo"],
+		["taxi 12, gustos", "wants", 1_200, "Taxi"],
+		["taxi 12 y ya", "needs", 1_200, "Taxi"],
+		["taxi 12 y ya está", "needs", 1_200, "Taxi"],
+		["taxi 12, eso sería todo", "needs", 1_200, "Taxi"],
+		["taxi 12, gracias", "needs", 1_200, "Taxi"],
+	])("«%s» is still one movement", (text, where, amount, note) => {
+		expect(read(text)).toEqual([[where, amount, note]]);
+	});
+
 	test("a movement with no telling words takes the kind of the one before", () => {
 		expect(interpret("ahorré 50 y 20 más")).toMatchObject([
 			{ kind: "spend", pocket: "savings", amountCents: 5_000 },

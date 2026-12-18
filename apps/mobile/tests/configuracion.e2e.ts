@@ -28,7 +28,7 @@ test.describe("Configuración", { tags: ["configuracion"] }, () => {
 
 		await screen.getByText("Escríbelo").waitFor();
 		await agent.assert(
-			`${top.sheet} El título «Escríbelo», los campos «Ganas por ciclo» y «Tienes hoy» con «S/ 0.00» de ejemplo y el botón principal «Confirmar».`,
+			`${top.sheet} El título «Escríbelo», los campos «Ganas por ciclo» con 2500 y «Tienes hoy» con 800 ya escritos, y el botón principal «Confirmar».`,
 			look,
 		);
 	});
