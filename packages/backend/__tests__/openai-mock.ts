@@ -32,7 +32,19 @@ export function modelSays(text: string) {
 type Answer = { type: string; amount: number | null; note: string };
 
 export function modelFinds(...movements: Answer[]) {
-	modelSays(JSON.stringify({ movements }));
+	modelSays(JSON.stringify({ movements, question: null }));
+}
+
+type Question = {
+	answerable: boolean;
+	concepts: string[] | null;
+	singular: string;
+	plural: string;
+};
+
+/** The phrase asks instead of noting: «¿cuánto gasté en taxi?». */
+export function modelAsks(question: Question) {
+	modelSays(JSON.stringify({ movements: [], question }));
 }
 
 /** A plain Error is not retried by the AI SDK, so the failure is immediate under the fake clock. */

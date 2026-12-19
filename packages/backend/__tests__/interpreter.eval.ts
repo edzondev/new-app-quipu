@@ -18,8 +18,13 @@ type Expected = [
 	note?: RegExp,
 ];
 
-async function read(phrase: string, examples: Parameters<typeof interpretPhrase>[1] = []) {
-	return await runs(() => interpretPhrase(phrase, examples));
+type Examples = Parameters<typeof interpretPhrase>[1];
+
+/** The movements of a phrase that asks nothing. */
+async function read(phrase: string, examples: Examples = []) {
+	const answers = await runs(() => interpretPhrase(phrase, examples));
+	for (const { question } of answers) expect(question).toBeNull();
+	return answers.map(({ movements }) => movements);
 }
 
 function check(answers: Awaited<ReturnType<typeof read>>, expected: Expected[]) {
@@ -190,6 +195,52 @@ describe.concurrent("what the person noted before", () => {
 		);
 		if (!movilidad || !taxi || !cine) throw new Error("Missing vectors");
 		expect(cosineSimilarity(movilidad, taxi)).toBeGreaterThan(cosineSimilarity(movilidad, cine));
+	});
+});
+
+describe.concurrent("questions", () => {
+	const noted: Examples = [
+		{ concepto: "Taxi", tipo: "needs" },
+		{ concepto: "Uber", tipo: "needs" },
+		{ concepto: "Pasaje", tipo: "needs" },
+		{ concepto: "Menú", tipo: "needs" },
+	];
+
+	/** What a phrase asks, with no movement to save. */
+	async function ask(phrase: string) {
+		const answers = await runs(() => interpretPhrase(phrase, noted));
+		for (const { movements } of answers) expect(movements).toEqual([]);
+		return answers.map(({ question }) => question);
+	}
+
+	test.each<[string, RegExp[], RegExp[], string]>([
+		["cuánto gasté en taxi este mes", [/^taxi$/i, /^uber$/i], [/pasaje/i, /men[uú]/i], "viajes"],
+		["cuánto he gastado en menú", [/^men[uú]$/i], [/taxi/i, /uber/i, /pasaje/i], "menús"],
+	])("%s", async (phrase, inside, outside, plural) => {
+		for (const question of await ask(phrase)) {
+			expect(question).toMatchObject({ answerable: true, plural });
+			const concepts = question?.concepts ?? [];
+			for (const concept of inside) expect(concepts.some((c) => concept.test(c))).toBe(true);
+			for (const concept of outside) expect(concepts.some((c) => concept.test(c))).toBe(false);
+		}
+	});
+
+	test.each(["cuánto gasté este mes", "cuánto llevo gastado"])(
+		"%s is about everything",
+		async (phrase) => {
+			for (const question of await ask(phrase))
+				expect(question).toMatchObject({ answerable: true, concepts: null, plural: "gastos" });
+		},
+	);
+
+	test.each([
+		"cuánto gasté el mes pasado en taxi",
+		"cuánto gasté hoy",
+		"cuánto gasté en gustos",
+		"cuánto me queda",
+		"cuánto ahorré",
+	])("%s is not answered", async (phrase) => {
+		for (const question of await ask(phrase)) expect(question).toMatchObject({ answerable: false });
 	});
 });
 

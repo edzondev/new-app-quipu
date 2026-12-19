@@ -2,7 +2,7 @@ import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { type Harness, harness, onboardUser, TODAY } from "./harness";
-import { embeddingModel, languageModel, modelFinds, modelSays } from "./openai-mock";
+import { embeddingModel, languageModel, modelAsks, modelFinds, modelSays } from "./openai-mock";
 
 beforeEach(() => {
 	vi.spyOn(console, "error").mockImplementation(() => {});
@@ -17,8 +17,9 @@ type Person = Awaited<ReturnType<typeof onboardUser>>;
 async function ana() {
 	const t = harness();
 	const person = await onboardUser(t, "ana@correo.com", "Ana");
-	const read = (text: string) => person.as.action(api.interpreter.interpret, { text });
-	return { t, person, read };
+	const ask = (text: string) => person.as.action(api.interpreter.interpret, { text });
+	const read = async (text: string) => (await ask(text)).movements;
+	return { t, person, read, ask };
 }
 
 const prompts = () =>
@@ -187,6 +188,119 @@ describe("the limits", () => {
 	});
 });
 
+describe("a question", () => {
+	const spend = (person: Person, amountCents: number, note: string, date = TODAY) =>
+		person.as.mutation(api.transactions.addMovements, {
+			movements: [{ kind: "expense", envelope: "needs", amountCents, note, date }],
+		});
+	const taxi = {
+		answerable: true,
+		concepts: ["taxi", "Uber"],
+		singular: "viaje",
+		plural: "viajes",
+	};
+
+	test("adds up every spend of the open cycle in those concepts, week by week", async () => {
+		const { t, person, ask } = await ana();
+		const luis = await onboardUser(t, "luis@correo.com", "Luis");
+		// Day 22 of the cycle that began on 20 October: its fourth week.
+		vi.setSystemTime(new Date("2026-11-10T17:00:00Z"));
+		await spend(person, 1_000, "Taxi", "2026-10-20");
+		// The last day of the first week, and the first of the second.
+		await spend(person, 1_200, "TAXI", "2026-10-26");
+		await spend(person, 1_500, "Uber", "2026-10-27");
+		await spend(person, 2_000, "Taxi", "2026-11-10");
+		await spend(person, 900, "Pasaje", "2026-11-10");
+		await person.as.mutation(api.transactions.addMovements, {
+			movements: [
+				{ kind: "saving", amountCents: 500, note: "Taxi" },
+				{ kind: "income", amountCents: 5_000, note: "Taxi" },
+			],
+		});
+		await spend(luis, 9_999, "Taxi", "2026-11-10");
+		modelAsks(taxi);
+
+		expect(await ask("cuánto gasté en taxi este mes")).toEqual({
+			movements: [],
+			answer: {
+				totalCents: 5_700,
+				count: 4,
+				weeks: [2_200, 1_500, 0, 2_000],
+				singular: "viaje",
+				plural: "viajes",
+			},
+		});
+	});
+
+	test("about everything spent counts every spend, and no saving or income", async () => {
+		const { person, ask } = await ana();
+		await spend(person, 1_000, "Taxi");
+		await spend(person, 1_500, "Menú");
+		await person.as.mutation(api.transactions.addMovements, {
+			movements: [
+				{ kind: "saving", amountCents: 500, note: "Ahorro" },
+				{ kind: "income", amountCents: 5_000, note: "Venta" },
+			],
+		});
+		modelAsks({ answerable: true, concepts: null, singular: "gasto", plural: "gastos" });
+
+		expect((await ask("cuánto gasté")).answer).toMatchObject({
+			totalCents: 2_500,
+			count: 2,
+			weeks: [2_500],
+		});
+	});
+
+	test("does not mind capitals or accents in a concept", async () => {
+		const { person, ask } = await ana();
+		await spend(person, 1_500, "Menú");
+		modelAsks({ answerable: true, concepts: ["menu"], singular: "menú", plural: "menús" });
+		expect((await ask("cuánto gasté en menu")).answer).toMatchObject({ totalCents: 1_500 });
+	});
+
+	test("answers zero when nothing was spent in it in this cycle", async () => {
+		const { person, ask } = await ana();
+		await spend(person, 1_000, "Taxi");
+		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
+		await person.as.mutation(api.cycles.ensureOpen, {});
+		modelAsks(taxi);
+
+		expect((await ask("cuánto gasté en taxi")).answer).toMatchObject({
+			totalCents: 0,
+			count: 0,
+			weeks: [0],
+		});
+	});
+
+	test("about another time or another thing is not answered", async () => {
+		const { ask } = await ana();
+		modelAsks({ ...taxi, answerable: false });
+		await expect(ask("cuánto gasté el mes pasado")).rejects.toThrow(
+			"Por ahora solo respondo cuánto gastaste en este ciclo.",
+		);
+	});
+
+	test("never comes with movements to save", async () => {
+		const { ask } = await ana();
+		modelSays(
+			JSON.stringify({
+				movements: [{ type: "needs", amount: 12, note: "Taxi" }],
+				question: taxi,
+			}),
+		);
+		expect((await ask("cuánto gasté en taxi")).movements).toEqual([]);
+	});
+
+	test("without a word to count with, counts gastos", async () => {
+		const { ask } = await ana();
+		modelAsks({ ...taxi, singular: " ", plural: "" });
+		expect((await ask("cuánto gasté en taxi")).answer).toMatchObject({
+			singular: "gasto",
+			plural: "gastos",
+		});
+	});
+});
+
 describe("the examples", () => {
 	const spend = (person: Person, note: string, envelope: "needs" | "wants") =>
 		person.as.mutation(api.transactions.addExpense, { amountCents: 777, envelope, note });
@@ -205,6 +319,19 @@ describe("the examples", () => {
 		expect(prompt).toContain("needs");
 		expect(prompt).not.toContain("Secreto");
 		expect(prompt).not.toContain("777");
+	});
+
+	test("are each concept once, so one noted many times leaves room for the others", async () => {
+		const { t, person, read } = await ana();
+		for (let i = 0; i < 10; i++) await spend(person, "Taxi", "needs");
+		await spend(person, "Uber", "needs");
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		modelFinds();
+		await read("Taxi");
+
+		const [prompt = ""] = prompts();
+		expect(prompt.split("Taxi")).toHaveLength(3);
+		expect(prompt).toContain("Uber");
 	});
 
 	test("failing to find them does not stop the interpretation, nor logs the phrase", async () => {
