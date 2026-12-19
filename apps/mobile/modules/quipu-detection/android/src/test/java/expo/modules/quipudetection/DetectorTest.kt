@@ -65,6 +65,19 @@ class DetectorTest {
     assertEquals(Movement(100, "Tambo", Kind.EXPENSE), Detector.detect("Pagaste 1 sol en Tambo."))
   }
 
+  // El banco a veces oculta parte del nombre: se guarda tal cual y la persona lo corrige en la hoja.
+  @Test
+  fun maskedMerchantIsKeptAsItComes() {
+    assertEquals(
+      Movement(2000, "Cine**net", Kind.EXPENSE),
+      Detector.detect("Realizaste un consumo de 20 soles en Cine**net."),
+    )
+    assertEquals(
+      Movement(2000, "CINE**NET LIMA", Kind.EXPENSE),
+      Detector.detect("Realizaste un consumo de S/ 20.00 en CINE**NET LIMA con tu Tarjeta de Débito."),
+    )
+  }
+
   @Test
   fun solesInWordsAndSymbolAreTheSameAmount() {
     val movement = Detector.detect("Realizaste un consumo de S/ 20.00 (20 soles) en Cineplanet.")
