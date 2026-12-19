@@ -128,7 +128,7 @@ class DetectorTest {
   // que un aviso real. No se guarda nada sin que la persona toque Guardar.
   @Test
   fun promoWithoutPromoWordIsDetectedAsAKnownLimit() {
-    val movement = Detector.detect("Tu consumo desde S/ 500 en Wong te da puntos dobles.")
+    val movement = Detector.detect("Duplica tus puntos: consumo desde S/ 500 en Wong.")
     assertEquals(Movement(50_000, "Wong", Kind.EXPENSE), movement)
   }
 

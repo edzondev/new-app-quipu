@@ -2,7 +2,7 @@
   <!-- To post «Detectamos un posible gasto». Android 13+ asks the person for it. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-  <!-- Only the catalog's apps, never QUERY_ALL_PACKAGES: «Tus bancos» shows the installed ones. -->
+  <!-- Only the catalog's apps, never every installed app: «Tus bancos» shows the installed ones. -->
   <queries>
     <package android:name="com.bcp.bank.bcp" />
     <package android:name="com.bcp.innovacxion.yapeapp" />
