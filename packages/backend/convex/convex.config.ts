@@ -18,6 +18,8 @@ const app = defineApp({
 		POLAR_ORGANIZATION_TOKEN: v.string(),
 		POLAR_WEBHOOK_SECRET: v.string(),
 		POLAR_SERVER: v.union(v.literal("sandbox"), v.literal("production")),
+		// The Authorization header of the RevenueCat webhook, without «Bearer ».
+		REVENUECAT_WEBHOOK_SECRET: v.string(),
 		// Declared so deploy requires it; the AI SDK reads it on its own.
 		OPENAI_API_KEY: v.string(),
 	},

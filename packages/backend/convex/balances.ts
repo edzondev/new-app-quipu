@@ -39,7 +39,8 @@ export const spending = internalQuery({
 	returns: v.object({ totalCents: v.number(), count: v.number(), weeks: v.array(v.number()) }),
 	handler: async (ctx, { today, concepts }) => {
 		const { cycle } = await requireOpenCycle(ctx, today);
-		const wanted = concepts && new Set(concepts.map(conceptKey));
+		// No concepts, like null, is everything spent: an empty list would answer S/ 0.
+		const wanted = concepts?.length ? new Set(concepts.map(conceptKey)) : null;
 		const weekOf = (date: string) => Math.floor(daysBetween(cycle.startDate, date) / 7);
 		const weeks = Array.from({ length: weekOf(today) + 1 }, () => 0);
 		let totalCents = 0;

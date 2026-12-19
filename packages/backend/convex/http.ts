@@ -4,6 +4,7 @@ import { env, httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { isOlderThanStored, parseEvent } from "./model/polarEvents";
 import { verifyWebhook } from "./model/polarWebhook";
+import { parseRevenueCatEvent, verifyAuthorization } from "./model/revenueCat";
 
 const http = httpRouter();
 authComponent.registerRoutes(http, createAuth);
@@ -55,6 +56,26 @@ http.route({
 			console.error(`Polar ${webhookId}: unreadable event, ${event.reason}`);
 		}
 		return new Response("Accepted", { status: 202 });
+	}),
+});
+
+// RevenueCat webhook: Quipu Plus bought in Google Play. Only a 200 counts as delivered, so
+// anything that cannot be used is logged and still answered 200, or RevenueCat retries it.
+http.route({
+	path: "/revenuecat/events",
+	method: "POST",
+	handler: httpAction(async (ctx, request) => {
+		const authorization = request.headers.get("authorization");
+		if (!(await verifyAuthorization(env.REVENUECAT_WEBHOOK_SECRET, authorization))) {
+			return new Response("Unauthorized", { status: 401 });
+		}
+		const event = parseRevenueCatEvent(await request.text());
+		if (event.kind === "row") await ctx.runMutation(internal.plus.recordPlay, event.row);
+		else if (event.kind === "transfer") {
+			const { from, to, eventAt } = event;
+			await ctx.runMutation(internal.plus.transferPlay, { from, to, eventAt });
+		} else console.warn(`RevenueCat: ${event.reason}`);
+		return new Response("OK", { status: 200 });
 	}),
 });
 

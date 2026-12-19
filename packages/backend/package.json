@@ -12,7 +12,8 @@
 			"default": "./convex/_generated/api.js"
 		},
 		"./convex/*": "./convex/*",
-		"./shared/format": "./shared/format.ts"
+		"./shared/format": "./shared/format.ts",
+		"./shared/messages": "./shared/messages.ts"
 	},
 	"scripts": {
 		"dev": "convex dev",

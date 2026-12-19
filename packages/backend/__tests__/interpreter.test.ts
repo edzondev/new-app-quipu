@@ -1,7 +1,8 @@
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { type Harness, harness, onboardUser, TODAY } from "./harness";
+import { DAILY_LIMIT, NEED_PLUS, TOO_MANY_MOVEMENTS } from "../shared/messages";
+import { type Harness, harness, onboardUser, subscribe, TODAY } from "./harness";
 import { embeddingModel, languageModel, modelAsks, modelFinds, modelSays } from "./openai-mock";
 
 beforeEach(() => {
@@ -181,14 +182,38 @@ describe("the limits", () => {
 		}
 		// onboardUser leaves the clock at noon in Lima: the limit lasts until midnight, not a day.
 		vi.setSystemTime(new Date("2026-10-21T04:59:59Z"));
-		await expect(read("taxi 12")).rejects.toThrow(/Vas muy rápido/);
+		await expect(read("taxi 12")).rejects.toThrow(DAILY_LIMIT);
 		vi.setSystemTime(new Date("2026-10-21T05:00:01Z"));
 		await read("taxi 12");
 		expect(languageModel.doGenerateCalls).toHaveLength(301);
 	});
+
+	test("the minute and the day say different things", async () => {
+		const { read } = await ana();
+		modelFinds();
+		for (let i = 0; i < 20; i++) await read("taxi 12");
+		const minute = read("taxi 12");
+		await expect(minute).rejects.toThrow(/Vas muy rápido/);
+		await expect(minute).rejects.not.toThrow(DAILY_LIMIT);
+	});
+
+	test("a phrase with more than 20 movements asks for it in parts", async () => {
+		const { read } = await ana();
+		const taxi = { type: "needs" as const, amount: 12, note: "Taxi" };
+		modelFinds(...Array.from({ length: 20 }, () => taxi));
+		expect(await read("veinte taxis")).toHaveLength(20);
+		modelFinds(...Array.from({ length: 21 }, () => taxi));
+		await expect(read("veintiún taxis")).rejects.toThrow(TOO_MANY_MOVEMENTS);
+	});
 });
 
 describe("a question", () => {
+	/** Ana with Quipu Plus: asking is Plus. */
+	async function asker() {
+		const found = await ana();
+		await subscribe(found.t, found.person.userId);
+		return found;
+	}
 	const spend = (person: Person, amountCents: number, note: string, date = TODAY) =>
 		person.as.mutation(api.transactions.addMovements, {
 			movements: [{ kind: "expense", envelope: "needs", amountCents, note, date }],
@@ -201,7 +226,7 @@ describe("a question", () => {
 	};
 
 	test("adds up every spend of the open cycle in those concepts, week by week", async () => {
-		const { t, person, ask } = await ana();
+		const { t, person, ask } = await asker();
 		const luis = await onboardUser(t, "luis@correo.com", "Luis");
 		// Day 22 of the cycle that began on 20 October: its fourth week.
 		vi.setSystemTime(new Date("2026-11-10T17:00:00Z"));
@@ -233,7 +258,7 @@ describe("a question", () => {
 	});
 
 	test("about everything spent counts every spend, and no saving or income", async () => {
-		const { person, ask } = await ana();
+		const { person, ask } = await asker();
 		await spend(person, 1_000, "Taxi");
 		await spend(person, 1_500, "Menú");
 		await person.as.mutation(api.transactions.addMovements, {
@@ -252,14 +277,14 @@ describe("a question", () => {
 	});
 
 	test("does not mind capitals or accents in a concept", async () => {
-		const { person, ask } = await ana();
+		const { person, ask } = await asker();
 		await spend(person, 1_500, "Menú");
 		modelAsks({ answerable: true, concepts: ["menu"], singular: "menú", plural: "menús" });
 		expect((await ask("cuánto gasté en menu")).answer).toMatchObject({ totalCents: 1_500 });
 	});
 
 	test("answers zero when nothing was spent in it in this cycle", async () => {
-		const { person, ask } = await ana();
+		const { person, ask } = await asker();
 		await spend(person, 1_000, "Taxi");
 		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
 		await person.as.mutation(api.cycles.ensureOpen, {});
@@ -273,7 +298,7 @@ describe("a question", () => {
 	});
 
 	test("about another time or another thing is not answered", async () => {
-		const { ask } = await ana();
+		const { ask } = await asker();
 		modelAsks({ ...taxi, answerable: false });
 		await expect(ask("cuánto gasté el mes pasado")).rejects.toThrow(
 			"Por ahora solo respondo cuánto gastaste en este ciclo.",
@@ -281,7 +306,7 @@ describe("a question", () => {
 	});
 
 	test("never comes with movements to save", async () => {
-		const { ask } = await ana();
+		const { ask } = await asker();
 		modelSays(
 			JSON.stringify({
 				movements: [{ type: "needs", amount: 12, note: "Taxi" }],
@@ -291,8 +316,35 @@ describe("a question", () => {
 		expect((await ask("cuánto gasté en taxi")).movements).toEqual([]);
 	});
 
+	test("with an empty list of concepts counts every spend, like none", async () => {
+		const { person, ask } = await asker();
+		await spend(person, 1_000, "Taxi");
+		await spend(person, 1_500, "Menú");
+		modelAsks({ answerable: true, concepts: [], singular: "gasto", plural: "gastos" });
+		expect((await ask("cuánto gasté")).answer).toMatchObject({ totalCents: 2_500, count: 2 });
+	});
+
+	test("without Plus is not answered, and says so before anything else", async () => {
+		const { person, ask } = await ana();
+		await spend(person, 1_000, "Taxi");
+		modelAsks(taxi);
+		await expect(ask("cuánto gasté en taxi")).rejects.toThrow(NEED_PLUS);
+		modelAsks({ ...taxi, answerable: false });
+		await expect(ask("cuánto gasté el mes pasado")).rejects.toThrow(NEED_PLUS);
+		// Noting stays free.
+		modelFinds({ type: "needs", amount: 12, note: "Taxi" });
+		expect((await ask("taxi 12")).movements).toHaveLength(1);
+	});
+
+	test("with Plus that ended is not answered either", async () => {
+		const { t, person, ask } = await ana();
+		await subscribe(t, person.userId, { status: "canceled" });
+		modelAsks(taxi);
+		await expect(ask("cuánto gasté en taxi")).rejects.toThrow(NEED_PLUS);
+	});
+
 	test("without a word to count with, counts gastos", async () => {
-		const { ask } = await ana();
+		const { ask } = await asker();
 		modelAsks({ ...taxi, singular: " ", plural: "" });
 		expect((await ask("cuánto gasté en taxi")).answer).toMatchObject({
 			singular: "gasto",

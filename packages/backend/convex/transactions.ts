@@ -184,7 +184,7 @@ export const addExpense = mutation({
 	},
 });
 
-const MAX_AT_ONCE = 20;
+export const MAX_AT_ONCE = 20;
 const cents = z.int().check(z.nonnegative());
 const allocationSchema = z.object({ needsCents: cents, wantsCents: cents, savingsCents: cents });
 const common = {
@@ -522,5 +522,56 @@ export const list = query({
 				startsOn: row.kind === "income" && row.forNextCycle ? addDays(cycle.endDate, 1) : null,
 			})),
 		};
+	},
+});
+
+const CSV_KIND = { expense: "Gasto", income: "Ingreso", saving: "Ahorro" } as const;
+const CSV_ENVELOPE = { needs: "Necesidades", wants: "Gustos" } as const;
+// A spreadsheet runs a cell that starts with one of these as a formula, full-width forms included.
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
+
+/** One CSV cell: quoted, its quotes doubled, and a formula kept as text with an apostrophe (OWASP). */
+function csvCell(text: string) {
+	const safe = FORMULA_START.test(text) ? `'${text}` : text;
+	return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/**
+ * The signed-in person's whole history as CSV, newest first, for Exportar mis datos. Null when
+ * there is nothing yet. Only their own: the server reads the session, never an id from the app.
+ * With a BOM, so Excel shows the accents; amounts without sign, with a dot.
+ */
+export const exportCsv = query({
+	args: {},
+	returns: v.union(v.string(), v.null()),
+	handler: async (ctx) => {
+		const { _id: userId } = await requireUser(ctx);
+		// The whole history, never cut: a query reads up to 32 000 rows, years of movements.
+		const rows: Doc<"transactions">[] = [];
+		for await (const row of ctx.db
+			.query("transactions")
+			.withIndex("by_userId_kind", (q) => q.eq("userId", userId)))
+			rows.push(row);
+		if (rows.length === 0) return null;
+		const goalNames = new Map<Id<"goals">, string>();
+		for await (const goal of ctx.db
+			.query("goals")
+			.withIndex("by_userId", (q) => q.eq("userId", userId)))
+			goalNames.set(goal._id, goal.name);
+		const lines = rows.sort(newestFirst).map((row) => {
+			// A saving put into a goal has no concept of its own: its goal says what it is for.
+			const goal = row.kind === "saving" && row.goalId ? goalNames.get(row.goalId) : undefined;
+			return [
+				row.date,
+				CSV_KIND[row.kind],
+				row.kind === "expense" ? CSV_ENVELOPE[row.envelope] : "",
+				row.note ?? goal ?? "",
+				(row.amountCents / 100).toFixed(2),
+			]
+				.map(csvCell)
+				.join(",");
+		});
+		const header = ["Fecha", "Tipo", "Sobre", "Concepto", "Monto"].map(csvCell).join(",");
+		return `\uFEFF${[header, ...lines].join("\r\n")}\r\n`;
 	},
 });

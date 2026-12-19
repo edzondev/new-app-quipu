@@ -1,5 +1,6 @@
 import { DAY, HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
 import { ConvexError, type Infer, v } from "convex/values";
+import { DAILY_LIMIT } from "../shared/messages";
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./_generated/server";
@@ -51,8 +52,9 @@ export const reserveAiCall = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { userId }) => {
 		const day = await limiter.limit(ctx, "aiPerDay", { key: userId });
+		if (!day.ok) throw new ConvexError(DAILY_LIMIT);
 		const minute = await limiter.limit(ctx, "aiPerMinute", { key: userId });
-		if (!day.ok || !minute.ok) throw new ConvexError(TOO_FAST);
+		if (!minute.ok) throw new ConvexError(TOO_FAST);
 		return null;
 	},
 });
