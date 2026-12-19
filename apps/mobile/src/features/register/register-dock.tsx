@@ -1,8 +1,13 @@
 // Hablar and the keyboard over the tabs, and the sheets they open.
 import { api } from "@quipu/backend/convex/_generated/api";
+import { DAILY_LIMIT, NEED_PLUS } from "@quipu/backend/shared/messages";
 import { useAction } from "convex/react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { type Detection, getDetection } from "@/features/detection";
+import { PlusGateSheet } from "@/features/plus";
 import { errorText } from "@/lib/errors";
 import { isOffline, requireConnection } from "@/lib/form";
 import { Icon } from "@/lib/icons";
@@ -12,11 +17,13 @@ import type { Answer } from "./answer-rules";
 import {
 	ErrorSheet,
 	IncomeSheet,
+	LimitSheet,
 	MultiSheet,
 	OfflineSheet,
 	SpendSheet,
 	TypeSheet,
 } from "./confirm";
+import { DetectedSheet } from "./detected";
 import type { Movement } from "./movement-rules";
 import { useVoice } from "./use-voice";
 
@@ -28,8 +35,14 @@ type Content =
 	| { k: "answer"; answer: Answer; quote: string }
 	/** Without `message`, nothing was understood. */
 	| { k: "error"; message?: string }
+	/** A question without Quipu Plus. */
+	| { k: "plus"; quote: string }
+	/** The phrases of the day are used up. */
+	| { k: "limit" }
 	| { k: "offline" }
-	| { k: "type" };
+	| { k: "type" }
+	/** What a bank's notice read, opened from Quipu's notification. */
+	| { k: "detected"; id: string; detection: Detection };
 
 /** q-dock: Hablar and the keyboard. `solo` is the one of Configuración, without tabs below. */
 export function DockButtons({
@@ -205,6 +218,19 @@ export function RegisterDock() {
 	const interpret = useAction(api.interpreter.interpret);
 	const sheet = useSheet<Content>();
 	const voice = useVoice((text) => void heard(text));
+	const { detectado } = useLocalSearchParams<{ detectado?: string }>();
+	const opened = useRef<string | null>(null);
+
+	// quipu://?detectado=<id>: the id of a movement the Android module read. Each id opens once, and
+	// the link is cleared so coming back to Inicio does not open it again.
+	useEffect(() => {
+		if (!detectado || opened.current === detectado) return;
+		opened.current = detectado;
+		router.setParams({ detectado: undefined });
+		void getDetection(detectado).then((detection) => {
+			if (detection) sheet.show({ k: "detected", id: detectado, detection });
+		});
+	}, [detectado, sheet]);
 
 	async function speak() {
 		if (await isOffline()) {
@@ -227,7 +253,14 @@ export function RegisterDock() {
 						: { k: "error" },
 			);
 		} catch (caught) {
-			sheet.swap({ k: "error", message: errorText(caught) });
+			const message = errorText(caught);
+			sheet.swap(
+				message === NEED_PLUS
+					? { k: "plus", quote }
+					: message === DAILY_LIMIT
+						? { k: "limit" }
+						: { k: "error", message },
+			);
 		}
 	}
 
@@ -273,8 +306,14 @@ export function RegisterDock() {
 							/>
 						) : content.k === "answer" ? (
 							<AnswerSheet answer={content.answer} quote={content.quote} onClose={close} />
+						) : content.k === "plus" ? (
+							<PlusGateSheet quote={content.quote} onClose={close} />
+						) : content.k === "limit" ? (
+							<LimitSheet onClose={close} />
 						) : content.k === "offline" ? (
 							<OfflineSheet onClose={close} />
+						) : content.k === "detected" ? (
+							<DetectedSheet id={content.id} detection={content.detection} onClose={close} />
 						) : (
 							<TypeSheet
 								onClose={close}

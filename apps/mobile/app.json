@@ -36,7 +36,9 @@
 				}
 			],
 			"expo-speech-recognition",
-			"./with-fonts.js"
+			"./with-fonts.js",
+			"./with-single-top.js",
+			"expo-sharing"
 		],
 		"experiments": {
 			"typedRoutes": true,

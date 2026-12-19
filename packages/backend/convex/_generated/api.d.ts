@@ -20,6 +20,8 @@ import type * as interpreter from "../interpreter.js";
 import type * as model_plus from "../model/plus.js";
 import type * as model_polarEvents from "../model/polarEvents.js";
 import type * as model_polarWebhook from "../model/polarWebhook.js";
+import type * as model_revenueCat from "../model/revenueCat.js";
+import type * as plus from "../plus.js";
 import type * as polar from "../polar.js";
 import type * as profiles from "../profiles.js";
 import type * as rateLimits from "../rateLimits.js";
@@ -44,6 +46,8 @@ declare const fullApi: ApiFromModules<{
   "model/plus": typeof model_plus;
   "model/polarEvents": typeof model_polarEvents;
   "model/polarWebhook": typeof model_polarWebhook;
+  "model/revenueCat": typeof model_revenueCat;
+  plus: typeof plus;
   polar: typeof polar;
   profiles: typeof profiles;
   rateLimits: typeof rateLimits;

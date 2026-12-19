@@ -107,4 +107,15 @@ export default defineSchema({
 		targetCents: v.number(),
 		targetMonth: v.optional(v.string()),
 	}).index("by_userId", ["userId"]),
+
+	// Quipu Plus bought in Google Play, as RevenueCat's webhook last told it. Only that webhook writes it.
+	playSubscriptions: defineTable({
+		userId: v.string(),
+		productId: v.string(),
+		/** Plus lasts until here: a cancelled plan keeps it to the end of what was paid. */
+		expiresAt: v.number(),
+		renews: v.boolean(),
+		/** When RevenueCat made the event written here: an older one that arrives later is skipped. */
+		eventAt: v.number(),
+	}).index("by_userId", ["userId"]),
 });

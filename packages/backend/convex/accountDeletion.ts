@@ -33,6 +33,12 @@ async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 			ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId)),
 			BATCH_SIZE,
 		],
+		// Plus from Google Play keeps billing until the person cancels it there: Quipu cannot.
+		[
+			"playSubscriptions",
+			ctx.db.query("playSubscriptions").withIndex("by_userId", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
+		],
 		[
 			"profiles",
 			ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId)),

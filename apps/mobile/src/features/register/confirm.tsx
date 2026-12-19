@@ -2,6 +2,7 @@
 // Nothing is saved before «Guardar».
 import { api } from "@quipu/backend/convex/_generated/api";
 import { getLimaDate, splitIncome } from "@quipu/backend/shared/format";
+import { TOO_MANY_MOVEMENTS } from "@quipu/backend/shared/messages";
 import { useStore } from "@tanstack/react-form";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -40,14 +41,19 @@ import { type Movement, problemOf, readyToSave, type Spend } from "./movement-ru
 
 type Income = Extract<Movement, { kind: "income" }>;
 
-/** Saves the movements, all or none, and leaves a notice with «Deshacer». */
-function useNote() {
+/**
+ * Saves the movements, all or none, and leaves a notice with «Deshacer». `date`: their day when it is
+ * not today, as a bank's notice.
+ */
+export function useNote() {
 	const add = useMutation(api.transactions.addMovements);
 	const remove = useMutation(api.transactions.deleteMovements);
-	return async (movements: Movement[], notice: string) => {
+	return async (movements: Movement[], notice: string, date?: string) => {
 		const ready = readyToSave(movements);
 		if ("error" in ready) throw new ConvexError(ready.error);
-		const ids = await add(ready);
+		const ids = await add({
+			movements: ready.movements.map((movement) => ({ ...movement, date })),
+		});
 		void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 		showToast(notice, async () => {
 			await requireConnection();
@@ -56,7 +62,7 @@ function useNote() {
 	};
 }
 
-function spendNotice(cents: number, envelope: Envelope) {
+export function spendNotice(cents: number, envelope: Envelope) {
 	return `Anotado: ${money(cents)} en ${ENVELOPE_LABELS[envelope]}`;
 }
 
@@ -120,7 +126,10 @@ function conceptOf(movement: Movement) {
 	return movement.note || (movement.kind === "income" ? "Ingreso" : "Gasto");
 }
 
-/** Several movements in one phrase. Touching a spend moves it to the next envelope. */
+/**
+ * Several movements in one phrase. Touching a spend moves it to the next envelope. An amount the
+ * phrase did not say is written in its row.
+ */
 export function MultiSheet({
 	movements: heard,
 	quote,
@@ -134,20 +143,46 @@ export function MultiSheet({
 }) {
 	const note = useNote();
 	const { save, saving, error } = useSave();
-	const [movements, setMovements] = useState(heard);
+	const [chosen, setChosen] = useState(heard);
+	const [typed, setTyped] = useState<Record<number, string>>({});
+	// What would be saved now: the envelopes chosen and the amounts written.
+	const movements = chosen.map((movement, index) =>
+		heard[index]?.amountCents === null
+			? { ...movement, amountCents: parseCents(typed[index] ?? "") }
+			: movement,
+	);
 	const spends = movements.filter((movement) => movement.kind === "spend");
+	const missing = movements.find((movement) => movement.amountCents === null);
 
 	function moveOn(index: number, spend: Spend) {
 		void Haptics.selectionAsync();
 		const moved = { ...spend, envelope: NEXT_ENVELOPE[spend.envelope] };
-		setMovements(movements.map((other, at) => (at === index ? moved : other)));
+		setChosen(chosen.map((other, at) => (at === index ? moved : other)));
 	}
 
 	return (
 		<View className="flex-1">
 			<Quote>{quote}</Quote>
 			{movements.map((movement, index) => {
+				const concept = conceptOf(movement);
 				const amount = movement.amountCents === null ? "S/ —" : money(movement.amountCents);
+				const written =
+					heard[index]?.amountCents === null ? (
+						<TextInput
+							className={
+								error && movement.amountCents === null
+									? "h-11 w-[124px] rounded-[14px] border-[1.5px] border-warning-foreground bg-muted px-3.5 text-right font-sans text-base text-foreground tabular-nums"
+									: "h-11 w-[124px] rounded-[14px] border-[1.5px] border-muted bg-muted px-3.5 text-right font-sans text-base text-foreground tabular-nums focus:border-foreground"
+							}
+							placeholder="S/ 0.00"
+							placeholderTextColorClassName="accent-muted-foreground"
+							cursorColorClassName="accent-primary"
+							keyboardType="decimal-pad"
+							accessibilityLabel={`Monto de ${concept}`}
+							value={typed[index] ?? ""}
+							onChangeText={(text) => setTyped({ ...typed, [index]: text })}
+						/>
+					) : null;
 				if (movement.kind === "income") {
 					return (
 						<View
@@ -155,31 +190,45 @@ export function MultiSheet({
 							className="min-h-[60px] flex-row items-center justify-between gap-3 py-2.5"
 						>
 							<View className="min-w-0 flex-1 gap-1">
-								<RowName>{conceptOf(movement)}</RowName>
+								<RowName>{concept}</RowName>
 								<RowSub>{movement.extra ? "Ingreso extra" : "Ingreso"}</RowSub>
 							</View>
-							<RowValue tone={movement.amountCents === null ? "muted" : "income"}>
-								{movement.amountCents === null ? amount : `+${amount}`}
-							</RowValue>
+							{written ?? <RowValue tone="income">+{amount}</RowValue>}
 						</View>
 					);
 				}
 				const label = ENVELOPE_LABELS[movement.envelope];
-				return (
+				const envelope = (
+					<View className="min-w-0 flex-1 gap-1">
+						<RowName>{concept}</RowName>
+						<View className="flex-row items-center gap-1.5">
+							<Dot envelope={movement.envelope} />
+							<RowSub>{label}</RowSub>
+							<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
+						</View>
+					</View>
+				);
+				// With an input in the row, only its left part changes the envelope.
+				return written ? (
+					<View key={index} className="flex-row items-center gap-3">
+						<View className="min-w-0 flex-1">
+							<TapRow
+								label={`${concept}, sin monto, sobre ${label}. Tocar para cambiar de sobre`}
+								onPress={() => moveOn(index, movement)}
+							>
+								{envelope}
+							</TapRow>
+						</View>
+						{written}
+					</View>
+				) : (
 					<TapRow
 						key={index}
-						label={`${conceptOf(movement)}, ${amount}, sobre ${label}. Tocar para cambiar de sobre`}
+						label={`${concept}, ${amount}, sobre ${label}. Tocar para cambiar de sobre`}
 						onPress={() => moveOn(index, movement)}
 					>
-						<View className="min-w-0 flex-1 gap-1">
-							<RowName>{conceptOf(movement)}</RowName>
-							<View className="flex-row items-center gap-1.5">
-								<Dot envelope={movement.envelope} />
-								<RowSub>{label}</RowSub>
-								<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
-							</View>
-						</View>
-						<RowValue tone={movement.amountCents === null ? "muted" : "plain"}>{amount}</RowValue>
+						{envelope}
+						<RowValue>{amount}</RowValue>
 					</TapRow>
 				);
 			})}
@@ -189,12 +238,16 @@ export function MultiSheet({
 					{money(spends.reduce((total, spend) => total + (spend.amountCents ?? 0), 0))}
 				</Text>
 			</View>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : missing ? (
+				<View className="mt-2">
+					<Help>Escribe el monto de {conceptOf(missing)} para guardarlo.</Help>
+				</View>
+			) : null}
 			<SheetActions>
-				{error ? (
-					<View className="mb-2">
-						<Help warn>{error}</Help>
-					</View>
-				) : null}
 				<Button
 					label="Guardar todo"
 					waiting={saving}
@@ -228,8 +281,6 @@ export function IncomeSheet({
 	onAgain: () => void;
 }) {
 	const note = useNote();
-	const [today] = useState(() => getLimaDate());
-	const split = useQuery(api.balances.getHome, { today })?.split;
 	const [type, setType] = useState<"cycle" | "extra">(movement.extra ? "extra" : "cycle");
 	const form = useAppForm({
 		defaultValues: { amount: amountText(movement.amountCents) },
@@ -264,8 +315,33 @@ export function IncomeSheet({
 			<Text className="mt-1.5 mb-[18px] font-sans text-base text-foreground-soft">
 				{conceptOf(movement)}
 			</Text>
-			<Segmented options={INCOME_TYPES} value={type} onChange={setType} label="Tipo de ingreso" />
-			{type === "extra" ? (
+			<IncomeType value={type} onChange={setType} cents={cents} />
+			<SheetActions>
+				<form.AppForm>
+					<form.SubmitButton label="Guardar" />
+				</form.AppForm>
+				<TextButton label="Repetir" onPress={onAgain} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** «Para este ciclo» shows what each envelope gets; «Extra» says it goes whole to Ahorro. */
+export function IncomeType({
+	value,
+	onChange,
+	cents,
+}: {
+	value: "cycle" | "extra";
+	onChange: (type: "cycle" | "extra") => void;
+	cents: number;
+}) {
+	const [today] = useState(() => getLimaDate());
+	const split = useQuery(api.balances.getHome, { today })?.split;
+	return (
+		<>
+			<Segmented options={INCOME_TYPES} value={value} onChange={onChange} label="Tipo de ingreso" />
+			{value === "extra" ? (
 				<View className="mt-3">
 					<Help>Va completo a tu Ahorro general. No cambia lo que puedes gastar hoy.</Help>
 				</View>
@@ -286,13 +362,7 @@ export function IncomeSheet({
 					))}
 				</View>
 			) : null}
-			<SheetActions>
-				<form.AppForm>
-					<form.SubmitButton label="Guardar" />
-				</form.AppForm>
-				<TextButton label="Repetir" onPress={onAgain} />
-			</SheetActions>
-		</View>
+		</>
 	);
 }
 
@@ -306,17 +376,42 @@ export function ErrorSheet({
 	onAgain: () => void;
 	onType: () => void;
 }) {
+	const tooMany = message === TOO_MANY_MOVEMENTS;
 	return (
 		<View className="flex-1">
 			<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
-				<Icon name="mic" size={30} colorClassName="accent-warning-foreground" />
-				<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
+				{tooMany ? (
+					<Icon name="list" size={30} colorClassName="accent-warning-foreground" />
+				) : (
+					<>
+						<Icon name="mic" size={30} colorClassName="accent-warning-foreground" />
+						<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
+					</>
+				)}
 			</View>
-			<Heading center>{message ? "No pudimos leerlo" : "No te escuché bien"}</Heading>
+			<Heading center>
+				{tooMany ? "Son demasiados a la vez" : message ? "No pudimos leerlo" : "No te escuché bien"}
+			</Heading>
 			<Lead center>{message ?? "Habla cerca del teléfono o escríbelo."}</Lead>
 			<SheetActions>
 				<Button label="Intentar de nuevo" onPress={onAgain} />
 				<TextButton label="Escribir" onPress={onType} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** The phrases of the day are used up: tomorrow they are back. */
+export function LimitSheet({ onClose }: { onClose: () => void }) {
+	return (
+		<View className="flex-1">
+			<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
+				<Icon name="clock" size={30} colorClassName="accent-warning-foreground" />
+			</View>
+			<Heading center>Por hoy llegaste al límite</Heading>
+			<Lead center>Mañana puedes seguir anotando por voz o escribiendo.</Lead>
+			<SheetActions>
+				<Button label="Entendido" onPress={onClose} />
 			</SheetActions>
 		</View>
 	);

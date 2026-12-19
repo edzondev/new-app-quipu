@@ -3,12 +3,13 @@ import { APICallError, generateText, Output } from "ai";
 import { ConvexError, type Infer, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
+import { NEED_PLUS, TOO_MANY_MOVEMENTS } from "../shared/messages";
 import { internal } from "./_generated/api";
 import { action, type ActionCtx } from "./_generated/server";
 import { findSimilar, startAiCall } from "./embeddings";
 import { requireUser } from "./profiles";
 import { envelope, extraType } from "./schema";
-import { amountSchema, NOTE_MAX } from "./transactions";
+import { amountSchema, MAX_AT_ONCE, NOTE_MAX } from "./transactions";
 
 const EXAMPLES = 8;
 /** Movements looked at to find the examples: the same concept is often many of them. */
@@ -218,7 +219,13 @@ export const interpret = action({
 			phrase,
 			await findExamples(ctx, userId, phrase),
 		);
-		if (!question) return { movements, answer: null };
+		if (!question) {
+			// Said here, not when saving: what cannot be saved in one go is never shown to confirm.
+			if (movements.length > MAX_AT_ONCE) throw new ConvexError(TOO_MANY_MOVEMENTS);
+			return { movements, answer: null };
+		}
+		// Asking is Quipu Plus, checked here: the apps only show the sheet.
+		if (!(await ctx.runQuery(internal.plus.has, { userId }))) throw new ConvexError(NEED_PLUS);
 		if (!question.answerable) throw new ConvexError(ONLY_THIS_CYCLE);
 		// The total is a sum of every movement, never of what the search found.
 		const spent = await ctx.runQuery(internal.balances.spending, {

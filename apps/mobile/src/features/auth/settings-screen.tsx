@@ -1,13 +1,18 @@
 // Ajustes: your money, your account and the legal links. And Sobres, the page it opens.
 import { api } from "@quipu/backend/convex/_generated/api";
-import { splitIncome } from "@quipu/backend/shared/format";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { getLimaDate, splitIncome } from "@quipu/backend/shared/format";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { File, Paths } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { type ErrorBoundaryProps, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
+import * as Sharing from "expo-sharing";
 import { Uniwind, useUniwind } from "uniwind";
+import { BankNoticesSection } from "@/features/detection";
+import { SELLS_PLUS } from "@/features/plus";
 import { authClient } from "@/lib/auth-client";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, type Envelope } from "@/lib/budget";
 import { useSave } from "@/lib/form";
@@ -56,6 +61,32 @@ async function signOut() {
 	}
 }
 
+/** Writes the history as a CSV file and opens Android's sheet to share it. */
+async function shareCsv(csv: string) {
+	const file = new File(Paths.cache, `quipu-movimientos-${getLimaDate()}.csv`);
+	file.create({ overwrite: true });
+	file.write(csv);
+	await Sharing.shareAsync(file.uri, { mimeType: "text/csv", dialogTitle: "Exportar mis datos" });
+}
+
+/** Exportar mis datos: the server builds the file from the session, never from an id sent from here. */
+function useExport() {
+	const convex = useConvex();
+	const { save, saving, error } = useSave();
+	return {
+		saving,
+		error,
+		run: () =>
+			save(async () => {
+				const csv = await convex.query(api.transactions.exportCsv, {});
+				if (!csv) throw new ConvexError("Aún no tienes movimientos para exportar.");
+				await shareCsv(csv).catch(() => {
+					throw new ConvexError("No pudimos armar el archivo. Inténtalo otra vez.");
+				});
+			}),
+	};
+}
+
 /** The reparto of the open cycle, or undefined while it loads. */
 function useSplit() {
 	const today = useOpenCycle();
@@ -68,6 +99,8 @@ function useSplit() {
  */
 export function SettingsScreen() {
 	const profile = useQuery(api.profiles.myProfile);
+	const plus = useQuery(api.plus.status);
+	const exporting = useExport();
 	const split = useSplit();
 	const dark = useUniwind().theme === "dark";
 	const sheet = useSheet<"cycle" | "delete">();
@@ -116,10 +149,21 @@ export function SettingsScreen() {
 					</GroupRow>
 				</Group>
 
+				<BankNoticesSection />
+
 				<View className="mt-6">
 					<Eyebrow>Cuenta</Eyebrow>
 				</View>
 				<Group>
+					{/* Only the Android app sells Plus; a Plus paid elsewhere shows everywhere. */}
+					{SELLS_PLUS || plus ? (
+						<GroupRow icon="spark" name="Quipu Plus" onPress={() => router.push("/plus")}>
+							<View className="flex-row items-center gap-1">
+								{plus ? <RowValue tone="muted">Activo</RowValue> : null}
+								<Chevron />
+							</View>
+						</GroupRow>
+					) : null}
 					<GroupRow
 						icon="moon"
 						name="Tema oscuro"
@@ -129,7 +173,19 @@ export function SettingsScreen() {
 					>
 						<Toggle on={dark} />
 					</GroupRow>
+					<GroupRow
+						icon="export"
+						name="Exportar mis datos"
+						onPress={exporting.saving ? undefined : exporting.run}
+					>
+						<RowValue tone="muted">{exporting.saving ? "Preparando…" : "CSV"}</RowValue>
+					</GroupRow>
 				</Group>
+				{exporting.error ? (
+					<View className="mt-2">
+						<Help warn>{exporting.error}</Help>
+					</View>
+				) : null}
 
 				<View className="mt-3.5">
 					<Group>

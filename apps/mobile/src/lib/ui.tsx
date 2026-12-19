@@ -97,9 +97,15 @@ export function Tap({
 // ---------- text ----------
 
 /** q-h1: a screen's title. */
-export function Title({ children }: { children: ReactNode }) {
+export function Title({ children, center }: { children: ReactNode; center?: boolean }) {
 	return (
-		<Text className="mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground">
+		<Text
+			className={
+				center
+					? "mb-2 text-center font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
+					: "mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
+			}
+		>
 			{children}
 		</Text>
 	);
@@ -307,11 +313,14 @@ export function TextButton({
 	label,
 	tone = "plain",
 	start,
+	icon,
 	onPress,
 }: {
 	label: string;
 	tone?: keyof typeof TEXT_BUTTON;
 	start?: boolean;
+	/** After the label, as the arrow of a link that leaves the app. */
+	icon?: IconName;
 	onPress?: () => void;
 }) {
 	return (
@@ -330,24 +339,39 @@ export function TextButton({
 			label={label}
 			onPress={onPress}
 		>
-			<Text className={TEXT_BUTTON[tone]}>{label}</Text>
+			<View className="flex-row items-center gap-1">
+				<Text className={TEXT_BUTTON[tone]}>{label}</Text>
+				{icon ? <Icon name={icon} size={18} colorClassName="accent-foreground" /> : null}
+			</View>
 		</Tap>
 	);
 }
 
-/** q-top: the 56 px bar of a pushed screen, with its back button. */
-export function TopBar({ onBack }: { onBack: () => void }) {
+/**
+ * q-top: the 56 px bar of a pushed screen, with its back button (an X on a modal). `children` go at
+ * the right.
+ */
+export function TopBar({
+	onBack,
+	close,
+	children,
+}: {
+	onBack: () => void;
+	close?: boolean;
+	children?: ReactNode;
+}) {
 	return (
-		<View className="h-14 flex-row items-center px-2 pt-1.5">
+		<View className="h-14 flex-row items-center justify-between px-2 pt-1.5">
 			<Tap
 				box="size-11 items-center justify-center rounded-full"
 				pressedBox="size-11 items-center justify-center rounded-full bg-muted"
 				scale={0.92}
-				label="Atrás"
+				label={close ? "Cerrar" : "Atrás"}
 				onPress={onBack}
 			>
-				<Icon name="back" colorClassName="accent-foreground" />
+				<Icon name={close ? "close" : "back"} colorClassName="accent-foreground" />
 			</Tap>
+			{children}
 		</View>
 	);
 }
@@ -497,6 +521,30 @@ export function OfflinePill() {
 		<View className="h-[30px] flex-row items-center gap-1.5 rounded-full bg-warning-soft px-3">
 			<Icon name="wifiOff" size={15} colorClassName="accent-warning-foreground" />
 			<Text className="font-sans-semibold text-[12.5px] text-warning-foreground">Sin conexión</Text>
+		</View>
+	);
+}
+
+const PILL = {
+	warn: {
+		box: "rounded-full bg-warning-soft px-[9px] py-[3px]",
+		text: "font-sans-semibold text-xs text-warning-foreground",
+	},
+	info: {
+		box: "rounded-full bg-muted px-[9px] py-[3px]",
+		text: "font-sans-semibold text-xs text-foreground-soft",
+	},
+	ok: {
+		box: "rounded-full bg-success-soft px-[9px] py-[3px]",
+		text: "font-sans-semibold text-xs text-success",
+	},
+};
+
+/** q-pill: a short state, as «Activo» or «Ahorra 42%». */
+export function Pill({ children, tone = "ok" }: { children: ReactNode; tone?: keyof typeof PILL }) {
+	return (
+		<View className={PILL[tone].box}>
+			<Text className={PILL[tone].text}>{children}</Text>
 		</View>
 	);
 }
