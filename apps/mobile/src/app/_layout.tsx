@@ -97,6 +97,7 @@ function RootStack() {
 					<Stack.Screen name="plus" options={{ presentation: "modal" }} />
 					<Stack.Screen name="bank-access" />
 					<Stack.Screen name="banks" />
+					<Stack.Screen name="rules" />
 				</Stack.Protected>
 			</Stack>
 		</>

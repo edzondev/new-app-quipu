@@ -22,15 +22,17 @@ import { planLine, yearlySaving } from "./plus-rules";
 import { buy, loadPlans, type Plans, restore, SELLS_PLUS } from "./purchases";
 
 const FEATURES: { icon: IconName; label: string }[] = [
-	{ icon: "chat", label: "Pregúntale a tu plata con tu voz" },
+	{ icon: "chat", label: "Pregúntale a tu plata sin límite" },
 	{ icon: "bell", label: "Avisos antes de quedarte corto" },
 	{ icon: "tag", label: "Reglas propias por comercio" },
+	{ icon: "bank", label: "Anota los avisos de tu banco" },
 ];
 
 const NOT_FOUND = "No encontramos una compra de Quipu Plus en tu cuenta de Google Play.";
 const FAILED = "No pudimos completar la compra. Inténtalo otra vez.";
 const PENDING = "Google Play aún procesa tu pago. Plus se activa cuando lo confirme.";
 const NO_PLANS = "No pudimos cargar los planes. Inténtalo otra vez.";
+const OWNED = "Tu cuenta de Google ya tiene Quipu Plus. Toca «Restaurar compra».";
 
 /** Plus comes from the server: the purchase only waits until RevenueCat's webhook gives it. */
 export function PlusScreen() {
@@ -49,13 +51,13 @@ export function PlusScreen() {
 					/>
 					<Foot>
 						<Button label="Listo" onPress={close} />
-						<TextButton
-							label={
-								status.source === "play" ? "Administrar en Google Play" : "Administrar en Quipu web"
-							}
-							icon={status.source === "polar" ? "external" : undefined}
-							onPress={() => void Linking.openURL(status.manageUrl)}
-						/>
+						{/* Google Play's own page for subscriptions. A Plus paid on the web has no link here. */}
+						{status.source === "play" ? (
+							<TextButton
+								label="Administrar en Google Play"
+								onPress={() => void Linking.openURL(status.manageUrl)}
+							/>
+						) : null}
 					</Foot>
 				</>
 			) : (
@@ -101,6 +103,7 @@ function Paywall({ userId }: { userId: string }) {
 		try {
 			const bought = await buy(userId, plan);
 			if (bought === "pending") setError(PENDING);
+			if (bought === "owned") setError(OWNED);
 			setStep(bought === "bought" ? "waiting" : "choose");
 		} catch {
 			setError(FAILED);

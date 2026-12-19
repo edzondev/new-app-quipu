@@ -34,9 +34,13 @@ export async function loadPlans(userId: string): Promise<Plans> {
 	return { yearly: offering?.annual ?? null, monthly: offering?.monthly ?? null };
 }
 
-export type Bought = "bought" | "cancelled" | "pending";
+/** `owned`: this Google account already pays Plus, maybe from another Quipu account. */
+export type Bought = "bought" | "cancelled" | "pending" | "owned";
 
-/** Opens Google Play's payment. Any error other than closing it or a pending payment throws. */
+/**
+ * Opens Google Play's payment. Any error other than closing it, a pending payment or a Plus the
+ * Google account already has throws.
+ */
 export async function buy(userId: string, plan: PurchasesPackage): Promise<Bought> {
 	await as(userId);
 	try {
@@ -46,6 +50,7 @@ export async function buy(userId: string, plan: PurchasesPackage): Promise<Bough
 		if (!isPurchasesError(error)) throw error;
 		if (error.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return "cancelled";
 		if (error.code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return "pending";
+		if (error.code === PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR) return "owned";
 		throw error;
 	}
 }

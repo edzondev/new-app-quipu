@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { reach } from "@/features/home/reach";
+import { reach } from "@/lib/reach";
 
 const half = { day: 10, daysLeft: 21 };
 

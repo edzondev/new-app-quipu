@@ -536,6 +536,8 @@ describe("what it asks about", () => {
 			kind: "left",
 			needsCents: home.needsCents,
 			wantsCents: home.wantsCents,
+			spent: home.spent,
+			day: 6,
 			daysLeft: 25,
 		});
 	});

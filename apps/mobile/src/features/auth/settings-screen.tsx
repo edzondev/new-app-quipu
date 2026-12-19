@@ -100,6 +100,7 @@ function useSplit() {
 export function SettingsScreen() {
 	const profile = useQuery(api.profiles.myProfile);
 	const plus = useQuery(api.plus.status);
+	const rules = useQuery(api.rules.list);
 	const exporting = useExport();
 	const split = useSplit();
 	const dark = useUniwind().theme === "dark";
@@ -144,6 +145,12 @@ export function SettingsScreen() {
 							<RowValue tone="muted">
 								{split ? `${split.needs} · ${split.wants} · ${split.savings}` : ""}
 							</RowValue>
+							<Chevron />
+						</View>
+					</GroupRow>
+					<GroupRow icon="tag" name="Reglas" onPress={() => router.push("/rules")}>
+						<View className="flex-row items-center gap-1">
+							<RowValue tone="muted">{rules ? String(rules.length) : ""}</RowValue>
 							<Chevron />
 						</View>
 					</GroupRow>

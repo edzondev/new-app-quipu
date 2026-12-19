@@ -3,6 +3,7 @@
 import type { api } from "@quipu/backend/convex/_generated/api";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { ENVELOPE_LABELS } from "@/lib/budget";
+import { monthOf } from "@/lib/months";
 
 export type ListRow = FunctionReturnType<typeof api.transactions.list>["rows"][number];
 type NewMovement = FunctionArgs<typeof api.transactions.addMovements>["movements"][number];
@@ -13,11 +14,6 @@ const KIND_NAMES: Record<ListRow["kind"], string> = {
 	income: "Ingreso",
 };
 
-const MONTH_NAMES =
-	"enero febrero marzo abril mayo junio julio agosto setiembre octubre noviembre diciembre".split(
-		" ",
-	);
-
 /** Its concept or, without one, what kind of movement it is. */
 export function conceptOf(row: ListRow): string {
 	return row.note ?? KIND_NAMES[row.kind];
@@ -27,7 +23,7 @@ export function conceptOf(row: ListRow): string {
 export function labelOf(row: ListRow): string {
 	if (row.envelope) return ENVELOPE_LABELS[row.envelope];
 	if (row.extra) return "Ingreso extra";
-	if (row.startsOn) return `Ingreso · Para ${MONTH_NAMES[Number(row.startsOn.split("-")[1]) - 1]}`;
+	if (row.startsOn) return `Ingreso · Para ${monthOf(row.startsOn)}`;
 	return "Ingreso";
 }
 

@@ -1,29 +1,31 @@
 // Hablar and the keyboard over the tabs, and the sheets they open.
 import { api } from "@quipu/backend/convex/_generated/api";
-import { DAILY_LIMIT, NEED_PLUS } from "@quipu/backend/shared/messages";
+import { CANNOT_ANSWER, DAILY_LIMIT, MONTHLY_QUESTIONS } from "@quipu/backend/shared/messages";
 import { useAction } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { type Detection, getDetection } from "@/features/detection";
-import { PlusGateSheet } from "@/features/plus";
+import { type Gate, PlusGateSheet } from "@/features/plus";
+import { RuleSheet } from "@/features/rules";
 import { errorText } from "@/lib/errors";
 import { isOffline, requireConnection } from "@/lib/form";
 import { Icon } from "@/lib/icons";
-import { EASE_OUT, Eyebrow, Sheet, Tap, Toast, useSheet } from "@/lib/ui";
+import { EASE_OUT, Eyebrow, Quote, Sheet, Tap, Toast, useSheet } from "@/lib/ui";
 import { AnswerSheet } from "./answer";
-import type { Answer } from "./answer-rules";
+import type { Answer, Reading, SaidRule } from "./answer-rules";
 import {
 	ErrorSheet,
 	IncomeSheet,
 	LimitSheet,
 	MultiSheet,
+	NoAnswerSheet,
 	OfflineSheet,
 	SpendSheet,
 	TypeSheet,
 } from "./confirm";
-import { DetectedSheet } from "./detected";
+import { DetectedSheet, DetectedSource } from "./detected";
 import type { Movement } from "./movement-rules";
 import { useVoice } from "./use-voice";
 
@@ -33,10 +35,14 @@ type Content =
 	| { k: "read"; movements: Movement[]; quote: string; from: "voice" | "type" }
 	/** A question, and what it was answered. */
 	| { k: "answer"; answer: Answer; quote: string }
+	/** A rule said or typed, to confirm. */
+	| { k: "rule"; rule: SaidRule; quote: string }
 	/** Without `message`, nothing was understood. */
 	| { k: "error"; message?: string }
-	/** A question without Quipu Plus. */
-	| { k: "plus"; quote: string }
+	/** A question Quipu does not answer yet. */
+	| { k: "noAnswer" }
+	/** What Quipu Gratis does not do, under what was said or the bank's notice. */
+	| { k: "plus"; gate: Gate; head: ReactNode }
 	/** The phrases of the day are used up. */
 	| { k: "limit" }
 	| { k: "offline" }
@@ -244,24 +250,42 @@ export function RegisterDock() {
 	async function heard(quote: string) {
 		try {
 			await requireConnection();
-			const { movements, answer } = await interpret({ text: quote });
-			sheet.swap(
-				answer
-					? { k: "answer", answer, quote }
-					: movements.length
-						? { k: "read", movements, quote, from: "voice" }
-						: { k: "error" },
-			);
+			open(await interpret({ text: quote }), quote, "voice");
 		} catch (caught) {
 			const message = errorText(caught);
-			sheet.swap(
-				message === NEED_PLUS
-					? { k: "plus", quote }
-					: message === DAILY_LIMIT
-						? { k: "limit" }
-						: { k: "error", message },
-			);
+			if (gated(message, quote)) return;
+			sheet.swap(message === DAILY_LIMIT ? { k: "limit" } : { k: "error", message });
 		}
+	}
+
+	/** A question typed in Escribir. Its other errors stay in Escribir, under the line. */
+	async function ask(quote: string) {
+		try {
+			open(await interpret({ text: quote }), quote, "type");
+		} catch (caught) {
+			if (!gated(errorText(caught), quote)) throw caught;
+		}
+	}
+
+	/** What a phrase was read as, in its sheet. */
+	function open(reading: Reading, quote: string, from: "voice" | "type") {
+		if (reading.kind === "answer") sheet.swap({ k: "answer", answer: reading.answer, quote });
+		else if (reading.kind === "rule") sheet.swap({ k: "rule", rule: reading.rule, quote });
+		else if (reading.kind === "movements" && reading.movements.length)
+			sheet.swap({ k: "read", movements: reading.movements, quote, from });
+		else sheet.swap({ k: "error" });
+	}
+
+	/** The errors of a question that have a sheet of their own. */
+	function gated(message: string, quote: string) {
+		if (message === MONTHLY_QUESTIONS) plus("questions", quote);
+		else if (message === CANNOT_ANSWER) sheet.swap({ k: "noAnswer" });
+		else return false;
+		return true;
+	}
+
+	function plus(gate: Gate, quote: string) {
+		sheet.swap({ k: "plus", gate, head: <Quote>{quote}</Quote> });
 	}
 
 	function close() {
@@ -306,20 +330,42 @@ export function RegisterDock() {
 							/>
 						) : content.k === "answer" ? (
 							<AnswerSheet answer={content.answer} quote={content.quote} onClose={close} />
+						) : content.k === "rule" ? (
+							<RuleSheet
+								rule={content.rule}
+								quote={content.quote}
+								onClose={close}
+								onLimit={() => plus("rules", content.quote)}
+							/>
+						) : content.k === "noAnswer" ? (
+							<NoAnswerSheet onClose={close} />
 						) : content.k === "plus" ? (
-							<PlusGateSheet quote={content.quote} onClose={close} />
+							<PlusGateSheet gate={content.gate} head={content.head} onClose={close} />
 						) : content.k === "limit" ? (
 							<LimitSheet onClose={close} />
 						) : content.k === "offline" ? (
 							<OfflineSheet onClose={close} />
 						) : content.k === "detected" ? (
-							<DetectedSheet id={content.id} detection={content.detection} onClose={close} />
+							<DetectedSheet
+								id={content.id}
+								detection={content.detection}
+								onClose={close}
+								onPlus={() =>
+									sheet.swap({
+										k: "plus",
+										gate: "bank",
+										head: <DetectedSource detection={content.detection} />,
+									})
+								}
+							/>
 						) : (
 							<TypeSheet
 								onClose={close}
 								onMany={(movements, quote) =>
 									sheet.swap({ k: "read", movements, quote, from: "type" })
 								}
+								onAsk={ask}
+								onRule={(rule, quote) => sheet.swap({ k: "rule", rule, quote })}
 							/>
 						)}
 					</Animated.View>

@@ -1,7 +1,10 @@
-// Ajustes › Automático: «Avisos del banco», only where the phone can read them (Android).
+// Ajustes › Automático: «Avisos del banco», only where the phone can read them (Android). Noting
+// them is Quipu Plus: without it, the row opens Plus.
+import { api } from "@quipu/backend/convex/_generated/api";
+import { useQuery } from "convex/react";
 import { router } from "expo-router";
 import { View } from "react-native";
-import { Chevron, Eyebrow, Group, GroupRow, RowValue } from "@/lib/ui";
+import { Chevron, Eyebrow, Group, GroupRow, Pill, RowValue } from "@/lib/ui";
 import { DETECTS } from "../../../modules/quipu-detection";
 import { useAccess } from "./use-access";
 
@@ -12,6 +15,8 @@ export function BankNoticesSection() {
 
 function BankNotices() {
 	const { enabled } = useAccess();
+	const plus = useQuery(api.plus.status);
+	const free = plus === null;
 	return (
 		<>
 			<View className="mt-6">
@@ -21,10 +26,14 @@ function BankNotices() {
 				<GroupRow
 					icon="bank"
 					name="Avisos del banco"
-					onPress={() => router.push(enabled ? "/banks" : "/bank-access")}
+					onPress={() => router.push(free ? "/plus" : enabled ? "/banks" : "/bank-access")}
 				>
 					<View className="flex-row items-center gap-1">
-						{enabled ? <RowValue tone="muted">Activo</RowValue> : null}
+						{free ? (
+							<Pill tone="new">Plus</Pill>
+						) : enabled ? (
+							<RowValue tone="muted">Activo</RowValue>
+						) : null}
 						<Chevron />
 					</View>
 				</GroupRow>

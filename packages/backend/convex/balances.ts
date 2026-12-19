@@ -164,10 +164,14 @@ export const answerResult = v.union(
 		singular: v.string(),
 		plural: v.string(),
 	}),
+	/** As Inicio shows it: each envelope, what it spent, and how far into the cycle. */
 	v.object({
 		kind: v.literal("left"),
 		needsCents: v.number(),
 		wantsCents: v.number(),
+		spent: spendableAmounts,
+		/** The day of the cycle, from 1. */
+		day: v.number(),
 		daysLeft: v.number(),
 	}),
 );
@@ -264,6 +268,8 @@ export const answer = internalMutation({
 				kind: "left",
 				needsCents: budget.needsCents,
 				wantsCents: budget.wantsCents,
+				spent: budget.spent,
+				day: daysBetween(cycle.startDate, today) + 1,
 				daysLeft: budget.daysLeft,
 			};
 		}

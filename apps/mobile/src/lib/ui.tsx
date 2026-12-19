@@ -265,9 +265,13 @@ const BUTTON = {
 		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full border border-outline",
 		text: "font-sans-semibold text-[15px] text-foreground",
 	},
+	small: {
+		box: "h-11 flex-row items-center justify-center gap-2.5 rounded-full bg-primary",
+		text: "font-sans-semibold text-[15px] text-primary-foreground",
+	},
 };
 
-/** q-btn, its amb form and the small ghost. `waiting` is q-btn.wait: still there, but faded. */
+/** q-btn, its amb and small forms and the small ghost. `waiting` is q-btn.wait: still there, but faded. */
 export function Button({
 	label,
 	variant = "primary",
@@ -293,7 +297,11 @@ export function Button({
 				<Icon
 					name={icon}
 					size={variant === "primary" ? 22 : 20}
-					colorClassName={variant === "primary" ? "accent-primary-foreground" : "accent-foreground"}
+					colorClassName={
+						variant === "primary" || variant === "small"
+							? "accent-primary-foreground"
+							: "accent-foreground"
+					}
 				/>
 			) : null}
 			<Text className={classes.text}>{label}</Text>
@@ -527,23 +535,40 @@ export function OfflinePill() {
 
 const PILL = {
 	warn: {
-		box: "rounded-full bg-warning-soft px-[9px] py-[3px]",
+		box: "flex-row items-center gap-[5px] rounded-full bg-warning-soft px-[9px] py-[3px]",
 		text: "font-sans-semibold text-xs text-warning-foreground",
+		icon: "accent-warning-foreground",
 	},
 	info: {
-		box: "rounded-full bg-muted px-[9px] py-[3px]",
+		box: "flex-row items-center gap-[5px] rounded-full bg-muted px-[9px] py-[3px]",
 		text: "font-sans-semibold text-xs text-foreground-soft",
+		icon: "accent-foreground-soft",
 	},
 	ok: {
-		box: "rounded-full bg-success-soft px-[9px] py-[3px]",
+		box: "flex-row items-center gap-[5px] rounded-full bg-success-soft px-[9px] py-[3px]",
 		text: "font-sans-semibold text-xs text-success",
+		icon: "accent-success",
+	},
+	new: {
+		box: "flex-row items-center gap-[5px] rounded-full bg-primary-soft px-[9px] py-[3px]",
+		text: "font-sans-semibold text-xs text-primary-strong",
+		icon: "accent-primary-strong",
 	},
 };
 
-/** q-pill: a short state, as «Activo» or «Ahorra 42%». */
-export function Pill({ children, tone = "ok" }: { children: ReactNode; tone?: keyof typeof PILL }) {
+/** q-pill: a short state, as «Activo» or «Ahorra 42%», with an icon before it if any. */
+export function Pill({
+	children,
+	tone = "ok",
+	icon,
+}: {
+	children: ReactNode;
+	tone?: keyof typeof PILL;
+	icon?: IconName;
+}) {
 	return (
 		<View className={PILL[tone].box}>
+			{icon ? <Icon name={icon} size={14} colorClassName={PILL[tone].icon} /> : null}
 			<Text className={PILL[tone].text}>{children}</Text>
 		</View>
 	);
