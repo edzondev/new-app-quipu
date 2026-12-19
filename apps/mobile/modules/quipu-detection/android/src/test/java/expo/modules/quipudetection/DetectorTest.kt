@@ -53,6 +53,35 @@ class DetectorTest {
     assertEquals(Movement(19_840, "BOTEJON TABERNA LIMEA", Kind.EXPENSE), movement)
   }
 
+  // Compras en línea: el monto viene en palabras, «20 soles».
+  @Test
+  fun onlinePurchaseWithSolesInWords() {
+    val movement = Detector.detect("Realizaste un consumo de 20 soles en Cineplanet.")
+    assertEquals(Movement(2000, "Cineplanet", Kind.EXPENSE), movement)
+    assertEquals(
+      Movement(2050, "Cineplanet", Kind.EXPENSE),
+      Detector.detect("Realizaste un consumo de 20.50 soles en Cineplanet."),
+    )
+    assertEquals(Movement(100, "Tambo", Kind.EXPENSE), Detector.detect("Pagaste 1 sol en Tambo."))
+  }
+
+  @Test
+  fun solesInWordsAndSymbolAreTheSameAmount() {
+    val movement = Detector.detect("Realizaste un consumo de S/ 20.00 (20 soles) en Cineplanet.")
+    assertEquals(2000, movement?.cents)
+  }
+
+  @Test
+  fun doubtfulCommaInWordsIsNotRead() {
+    assertNull(Detector.detect("Realizaste un consumo de 20,50 soles en Cineplanet."))
+  }
+
+  // «soles» dentro de otra palabra no es un monto.
+  @Test
+  fun wordStartingWithSolIsNotAnAmount() {
+    assertNull(Detector.detect("Realizaste un consumo de 3 solicitudes en Cineplanet."))
+  }
+
   // Quipu anota en soles: un consumo en dólares no se lee.
   @Test
   fun dollarPurchaseIsNotRead() {

@@ -25,8 +25,10 @@ internal object Detector {
   )
 
   // Primero los miles (5,000). Si no, "40,50" se leería como 40 y sobraría la coma.
+  private const val NUMBER = "(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)"
+  // «S/ 20.00», «PEN20.00» o, en compras en línea, «20 soles».
   private val AMOUNT = Regex(
-    "(?i)(?<![A-Za-z])(?:S/\\.?|PEN)[\\s\\u00A0]*(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)",
+    "(?i)(?<![A-Za-z])(?:S/\\.?|PEN)[\\s\\u00A0]*$NUMBER|(?<![\\d.,])$NUMBER[\\s\\u00A0]*sol(?:es)?(?![A-Za-z])",
   )
   private val THOUSANDS = Regex("^\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?\$")
   private val PLAIN = Regex("^\\d+(?:\\.\\d{1,2})?\$")
@@ -58,7 +60,7 @@ internal object Detector {
     var found: Int? = null
     for (match in AMOUNT.findAll(text)) {
       if (BALANCE.containsMatchIn(text.substring(0, match.range.first))) continue
-      val token = match.groupValues[1]
+      val token = match.groupValues[1].ifEmpty { match.groupValues[2] }
       // "S/ 40,50" no es miles. "S/ 40.00, en Wong" sí: la coma no va seguida de un dígito.
       val after = text.substring(match.range.last + 1)
       if (',' !in token && DOUBTFUL_COMMA.containsMatchIn(after)) return null
