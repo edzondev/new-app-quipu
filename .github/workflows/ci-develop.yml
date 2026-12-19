@@ -26,6 +26,23 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm test
 
+  # The detection module's JUnit tests (Detector, notices, manifest). The runner already has the JDK
+  # and the Android SDK; prebuild only writes android/ for Gradle.
+  android-module:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Prebuild Android
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: JUnit of quipu-detection
+        working-directory: apps/mobile/android
+        run: ./gradlew :quipu-detection:testDebugUnitTest --no-daemon
+
   deploy-develop:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

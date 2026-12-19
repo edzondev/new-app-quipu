@@ -39,6 +39,7 @@ test("an existing auth user without a profile can finish onboarding exactly once
 		await ctx.db.delete("profiles", profile._id);
 	});
 	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
+		id: expect.any(String),
 		name: "Ana",
 		email: "ana@correo.com",
 		plan: null,
@@ -46,6 +47,7 @@ test("an existing auth user without a profile can finish onboarding exactly once
 	await ana.mutation(api.profiles.completeOnboarding, good);
 	await ana.mutation(api.profiles.completeOnboarding, good);
 	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
+		id: expect.any(String),
 		name: "Ana",
 		email: "ana@correo.com",
 		plan: planOnly,

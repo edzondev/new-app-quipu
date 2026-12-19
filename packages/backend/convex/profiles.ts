@@ -32,6 +32,8 @@ export const myProfile = query({
 	returns: v.union(
 		v.null(),
 		v.object({
+			/** The id RevenueCat knows the person by, so a Google Play purchase is theirs. */
+			id: v.string(),
 			name: v.string(),
 			email: v.string(),
 			plan: v.union(plan, v.null()),
@@ -42,6 +44,7 @@ export const myProfile = query({
 		if (!user) return null;
 		const profile = await getProfile(ctx, user._id);
 		return {
+			id: user._id,
 			name: user.name,
 			email: user.email,
 			plan: profile?.plan ?? null,

@@ -1,21 +1,30 @@
 // The design's icons, taken from reicon. Color with colorClassName="accent-…".
 import Svg, { Path } from "react-native-svg";
 import type { IconComponent } from "reicon-react-native/createIcon";
+import { ArrowUpRight } from "reicon-react-native/icons/ArrowUpRight";
+import { Bank } from "reicon-react-native/icons/Bank";
+import { Bell } from "reicon-react-native/icons/Bell";
+import { Chat } from "reicon-react-native/icons/Chat";
 import { Check } from "reicon-react-native/icons/Check";
 import { ChevronExpandY } from "reicon-react-native/icons/ChevronExpandY";
 import { ChevronLeft } from "reicon-react-native/icons/ChevronLeft";
 import { ChevronRight } from "reicon-react-native/icons/ChevronRight";
+import { Clock } from "reicon-react-native/icons/Clock";
 import { Envelope } from "reicon-react-native/icons/Envelope";
+import { Export } from "reicon-react-native/icons/Export";
 import { Gear } from "reicon-react-native/icons/Gear";
 import { Home } from "reicon-react-native/icons/Home";
 import { Keyboard } from "reicon-react-native/icons/Keyboard";
 import { List3 } from "reicon-react-native/icons/List3";
+import { Lock } from "reicon-react-native/icons/Lock";
 import { Logout } from "reicon-react-native/icons/Logout";
 import { Microphone } from "reicon-react-native/icons/Microphone";
 import { MoneyBag } from "reicon-react-native/icons/MoneyBag";
 import { Moon } from "reicon-react-native/icons/Moon";
 import { Plus } from "reicon-react-native/icons/Plus";
 import { Refresh } from "reicon-react-native/icons/Refresh";
+import { Sparkle } from "reicon-react-native/icons/Sparkle";
+import { Tag } from "reicon-react-native/icons/Tag";
 import { Trash2 } from "reicon-react-native/icons/Trash2";
 import { WifiOff } from "reicon-react-native/icons/WifiOff";
 import { X } from "reicon-react-native/icons/X";
@@ -41,6 +50,15 @@ const ICONS = {
 	envelope: Envelope,
 	moon: Moon,
 	upDown: ChevronExpandY,
+	spark: Sparkle,
+	clock: Clock,
+	bell: Bell,
+	export: Export,
+	external: ArrowUpRight,
+	chat: Chat,
+	tag: Tag,
+	bank: Bank,
+	lock: Lock,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

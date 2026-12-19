@@ -94,6 +94,9 @@ function RootStack() {
 				<Stack.Protected guard={session === "in"} redirectTo={START[session]}>
 					<Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
 					<Stack.Screen name="envelopes" />
+					<Stack.Screen name="plus" options={{ presentation: "modal" }} />
+					<Stack.Screen name="bank-access" />
+					<Stack.Screen name="banks" />
 				</Stack.Protected>
 			</Stack>
 		</>

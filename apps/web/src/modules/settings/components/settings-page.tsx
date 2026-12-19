@@ -1,3 +1,5 @@
+import { convexQuery } from "@convex-dev/react-query";
+import { api } from "@quipu/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
 import { ACTION } from "#/lib/typography";
 import { passkeysQuery } from "../auth-queries";
@@ -16,6 +18,7 @@ function describePasskeys(count: number | undefined) {
 
 export function SettingsPage() {
 	const passkeys = useQuery(passkeysQuery);
+	const plus = useQuery(convexQuery(api.plus.status, {})).data;
 	const signOut = useSignOut("current");
 	return (
 		<div className="max-w-2xl">
@@ -30,6 +33,26 @@ export function SettingsPage() {
 				<SettingsRow title="Llaves y sesiones" action={<SecurityDialog />}>
 					<p>{describePasskeys(passkeys.data?.length)}</p>
 				</SettingsRow>
+				{/* Plus bought in the Android app is managed where it is billed: Google Play. */}
+				{plus ? (
+					<SettingsRow
+						title="Quipu Plus"
+						action={
+							plus.source === "play" ? (
+								<a
+									href={plus.manageUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									className={ACTION}
+								>
+									Administrar en Google Play ↗
+								</a>
+							) : null
+						}
+					>
+						<p>Activo</p>
+					</SettingsRow>
+				) : null}
 			</SettingsGroup>
 
 			<SettingsGroup title="Legal">
