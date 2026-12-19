@@ -14,7 +14,7 @@ async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 	for (const [table, query, batchSize] of [
 		[
 			"transactions",
-			ctx.db.query("transactions").withIndex("by_userId_kind", (q) => q.eq("userId", userId)),
+			ctx.db.query("transactions").withIndex("by_userId_kind_date", (q) => q.eq("userId", userId)),
 			BATCH_SIZE,
 		],
 		// After the movements: without its movement, a vector still being made is not saved.
@@ -31,6 +31,11 @@ async function erase(ctx: MutationCtx, user: { _id: string; email: string }) {
 		[
 			"goals",
 			ctx.db.query("goals").withIndex("by_userId", (q) => q.eq("userId", userId)),
+			BATCH_SIZE,
+		],
+		[
+			"rules",
+			ctx.db.query("rules").withIndex("by_userId_key", (q) => q.eq("userId", userId)),
 			BATCH_SIZE,
 		],
 		// Plus from Google Play keeps billing until the person cancels it there: Quipu cannot.

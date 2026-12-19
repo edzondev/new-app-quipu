@@ -1,6 +1,6 @@
 import { DAY, HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
 import { ConvexError, type Infer, v } from "convex/values";
-import { DAILY_LIMIT } from "../shared/messages";
+import { DAILY_LIMIT, MONTHLY_QUESTIONS } from "../shared/messages";
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./_generated/server";
@@ -58,3 +58,24 @@ export const reserveAiCall = internalMutation({
 		return null;
 	},
 });
+
+const FREE_QUESTIONS = 3;
+
+/**
+ * Quipu Gratis answers 3 questions a month. The month starts on the 1st at midnight in Lima, and
+ * every month has its own count, as their lengths differ.
+ */
+export async function reserveFreeQuestion(ctx: MutationCtx, userId: string, today: string) {
+	const [year, month] = today.split("-").map(Number);
+	const start = Date.UTC(year, month - 1, 1, 5);
+	const result = await limiter.limit(ctx, "freeQuestions", {
+		key: `${userId}:${today.slice(0, 7)}`,
+		config: {
+			kind: "fixed window",
+			rate: FREE_QUESTIONS,
+			period: Date.UTC(year, month, 1, 5) - start,
+			start,
+		},
+	});
+	if (!result.ok) throw new ConvexError(MONTHLY_QUESTIONS);
+}

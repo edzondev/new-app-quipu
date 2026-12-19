@@ -48,3 +48,12 @@ export function splitIncome(incomeCents: number, split: Split) {
 	const savingsCents = share(split.savings);
 	return { needsCents: incomeCents - wantsCents - savingsCents, wantsCents, savingsCents };
 }
+
+/**
+ * Whole days a balance lasts, from today, at what was spent a day in this cycle. `day` is the day of
+ * the cycle, from 1. Inicio's envelopes and the cycle's warnings both count with it.
+ */
+export function coveredDays(balanceCents: number, spentCents: number, day: number): number {
+	if (spentCents <= 0) return Infinity;
+	return Math.floor((Math.max(0, balanceCents) * day) / spentCents);
+}

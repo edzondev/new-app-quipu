@@ -25,6 +25,7 @@ import type * as plus from "../plus.js";
 import type * as polar from "../polar.js";
 import type * as profiles from "../profiles.js";
 import type * as rateLimits from "../rateLimits.js";
+import type * as rules from "../rules.js";
 import type * as transactions from "../transactions.js";
 
 import type {
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   polar: typeof polar;
   profiles: typeof profiles;
   rateLimits: typeof rateLimits;
+  rules: typeof rules;
   transactions: typeof transactions;
 }>;
 

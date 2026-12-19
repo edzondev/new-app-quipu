@@ -2,7 +2,8 @@
 // changing the reparto or the payday.
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { DAY, type Harness, harness, onboardUser, TODAY } from "./harness";
+import { NEED_PLUS } from "../shared/messages";
+import { DAY, type Harness, harness, onboardUser, subscribe, TODAY } from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -155,6 +156,36 @@ describe("addMovements", () => {
 		await expect(
 			t.mutation(api.transactions.addMovements, { movements: [taxi] }),
 		).rejects.toThrow();
+	});
+});
+
+describe("a notice of the bank", () => {
+	const fromBank = (as: Awaited<ReturnType<typeof ana>>["as"]) =>
+		as.mutation(api.transactions.addMovements, { movements: [taxi], source: "bank" });
+
+	test("is Quipu Plus: on Gratis the server saves nothing", async () => {
+		const { as, home, rows } = await ana();
+		const before = { home: await home(), rows: await rows() };
+		await expect(fromBank(as)).rejects.toThrow(NEED_PLUS);
+		expect({ home: await home(), rows: await rows() }).toEqual(before);
+		// Noting it by hand stays free.
+		await as.mutation(api.transactions.addMovements, { movements: [taxi] });
+	});
+
+	test("with Plus is saved, and when Plus ends it is closed again", async () => {
+		const { t, as, userId, rows } = await ana();
+		await subscribe(t, userId);
+		await fromBank(as);
+		expect((await rows())[0]).toMatchObject({ note: "Taxi", amountCents: 1_200 });
+		await subscribe(t, userId, { status: "canceled" });
+		await expect(fromBank(as)).rejects.toThrow(NEED_PLUS);
+	});
+
+	test("another person's Plus does not open it", async () => {
+		const { t, as } = await ana();
+		const luis = await onboardUser(t, "luis@correo.com", "Luis");
+		await subscribe(t, luis.userId);
+		await expect(fromBank(as)).rejects.toThrow(NEED_PLUS);
 	});
 });
 

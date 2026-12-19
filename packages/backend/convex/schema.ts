@@ -57,6 +57,8 @@ export default defineSchema({
 		split,
 		envelopes: amounts,
 		carryIn: spendableAmounts,
+		/** Cents moved from Necesidades to Gustos in this cycle; below zero, the other way. */
+		movedCents: v.optional(v.number()),
 	}).index("by_user_start", ["userId", "startDate"]),
 
 	transactions: defineTable(
@@ -84,7 +86,7 @@ export default defineSchema({
 	)
 		.index("by_cycleId", ["cycleId"])
 		.index("by_forNextCycle_cycleId", ["forNextCycle", "cycleId"])
-		.index("by_userId_kind", ["userId", "kind"])
+		.index("by_userId_kind_date", ["userId", "kind", "date"])
 		.index("by_goalId", ["goalId"]),
 
 	// Apart from their movement: a vector weighs about 14 KB and only the vector search reads it.
@@ -100,6 +102,17 @@ export default defineSchema({
 			dimensions: 1536,
 			filterFields: ["userId"],
 		}),
+
+	// What the person said once: «Yape a doña Rosa es Mercado». Spends whose concept says `match`
+	// are saved with `note`, if it has one, and in `envelope`.
+	rules: defineTable({
+		userId: v.string(),
+		match: v.string(),
+		/** `match` as `ruleKey` leaves it: one rule for each. */
+		key: v.string(),
+		note: v.optional(v.string()),
+		envelope: spendable,
+	}).index("by_userId_key", ["userId", "key"]),
 
 	goals: defineTable({
 		userId: v.string(),

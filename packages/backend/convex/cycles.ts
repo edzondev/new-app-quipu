@@ -1,5 +1,5 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import { amounts, type plan, split } from "./schema";
+import { amounts, type plan, spendable, split } from "./schema";
 import { mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
 import { addDays, daysBetween, fromUtc, getLimaDate, splitIncome, toUtc } from "../shared/format";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -235,9 +235,11 @@ export async function requireWritableOpenCycle(ctx: MutationCtx, writes = 1) {
 	return open;
 }
 export async function getDayBudget(ctx: QueryCtx, cycle: Doc<"cycles">, today: string) {
+	// What was moved between them is given to one and taken from the other.
+	const moved = cycle.movedCents ?? 0;
 	let assigned = {
-		needsCents: Math.max(0, cycle.carryIn.needsCents),
-		wantsCents: Math.max(0, cycle.carryIn.wantsCents),
+		needsCents: Math.max(0, cycle.carryIn.needsCents) - moved,
+		wantsCents: Math.max(0, cycle.carryIn.wantsCents) + moved,
 		savingsCents: 0,
 	};
 	let spentTodayCents = 0;
@@ -298,6 +300,32 @@ export const setSplit = mutation({
 		const { cycle } = await requireWritableOpenCycle(ctx);
 		if (!isSplit(value)) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 		await ctx.db.patch("cycles", cycle._id, { split: value });
+		return null;
+	},
+});
+
+/**
+ * Moves money between Necesidades and Gustos in the open cycle: the same cents leave one and reach
+ * the other. «Deshacer» moves them back.
+ */
+export const move = mutation({
+	args: { to: spendable, amountCents: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { to, amountCents }) => {
+		const { cycle } = await requireWritableOpenCycle(ctx);
+		const { envelopes } = cycle;
+		const fromCents = to === "wants" ? envelopes.needsCents : envelopes.wantsCents;
+		if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > fromCents)
+			throw new ConvexError("No alcanza para mover ese monto.");
+		const toWants = to === "wants" ? amountCents : -amountCents;
+		await ctx.db.patch("cycles", cycle._id, {
+			envelopes: {
+				...envelopes,
+				needsCents: envelopes.needsCents - toWants,
+				wantsCents: envelopes.wantsCents + toWants,
+			},
+			movedCents: (cycle.movedCents ?? 0) + toWants,
+		});
 		return null;
 	},
 });

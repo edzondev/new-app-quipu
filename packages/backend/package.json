@@ -13,7 +13,8 @@
 		},
 		"./convex/*": "./convex/*",
 		"./shared/format": "./shared/format.ts",
-		"./shared/messages": "./shared/messages.ts"
+		"./shared/messages": "./shared/messages.ts",
+		"./shared/rules": "./shared/rules.ts"
 	},
 	"scripts": {
 		"dev": "convex dev",

@@ -29,22 +29,59 @@ export function modelSays(text: string) {
 	};
 }
 
-type Answer = { type: string; amount: number | null; note: string };
+type Found = { type: string; amount: number | null; note: string; envelopeSaid?: boolean };
 
-export function modelFinds(...movements: Answer[]) {
-	modelSays(JSON.stringify({ movements, question: null }));
+/** What the model reads in a phrase that notes movements. The envelope is not said unless told. */
+export function modelFinds(...movements: Found[]) {
+	modelSays(
+		JSON.stringify({
+			movements: movements.map((movement) => ({ envelopeSaid: false, ...movement })),
+			question: null,
+			rule: null,
+		}),
+	);
 }
 
+type DayRef = { day: number | null; month: number | null; year: number | null } | null;
 type Question = {
-	answerable: boolean;
+	metric: "spent" | "income" | "saved" | "left" | "unsupported";
+	envelope: "needs" | "wants" | null;
 	concepts: string[] | null;
+	period: string;
+	from: DayRef;
+	to: DayRef;
 	singular: string;
 	plural: string;
 };
 
-/** The phrase asks instead of noting: «¿cuánto gasté en taxi?». */
-export function modelAsks(question: Question) {
-	modelSays(JSON.stringify({ movements: [], question }));
+/** The phrase asks instead of noting. Unless told, «¿cuánto gasté?» in all, without a time. */
+export function modelAsks(question: Partial<Question> = {}) {
+	modelSays(
+		JSON.stringify({
+			movements: [],
+			question: {
+				metric: "spent",
+				envelope: null,
+				concepts: null,
+				period: "unsaid",
+				from: null,
+				to: null,
+				singular: "gasto",
+				plural: "gastos",
+				...question,
+			},
+			rule: null,
+		}),
+	);
+}
+
+/** The phrase says a rule: «Yape a doña Rosa siempre es mercado». */
+export function modelSaysRule(rule: {
+	match: string;
+	note: string | null;
+	envelope: "needs" | "wants";
+}) {
+	modelSays(JSON.stringify({ movements: [], question: null, rule }));
 }
 
 /** A plain Error is not retried by the AI SDK, so the failure is immediate under the fake clock. */

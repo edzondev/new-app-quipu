@@ -14,6 +14,8 @@ import {
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 import { deleteEmbedding, refreshEmbedding } from "./embeddings";
+import { hasPlus } from "./model/plus";
+import { NEED_PLUS } from "../shared/messages";
 import { amounts, envelope, extraType, movementKind, spendable } from "./schema";
 
 const AMOUNT_KEYS = {
@@ -214,12 +216,15 @@ export const addMovements = mutation({
 				}),
 			),
 		),
+		/** A notice of the bank, read on the phone: noting it is Quipu Plus. */
+		source: v.optional(v.literal("bank")),
 	},
 	returns: v.array(v.id("transactions")),
-	handler: async (ctx, { movements }) => {
-		await requireUser(ctx);
+	handler: async (ctx, { movements, source }) => {
+		const { _id: userId } = await requireUser(ctx);
 		if (movements.length < 1 || movements.length > MAX_AT_ONCE) throw new ConvexError(BAD_INPUT);
-		const { userId, cycle: first, today } = await requireWritableOpenCycle(ctx, movements.length);
+		if (source === "bank" && !(await hasPlus(ctx, userId))) throw new ConvexError(NEED_PLUS);
+		const { cycle: first, today } = await requireWritableOpenCycle(ctx, movements.length);
 		const ids = [];
 		// The incomes first: «ahorré 200 y me pagaron 2500» saves out of what was just paid.
 		const ordered = [
@@ -550,7 +555,7 @@ export const exportCsv = query({
 		const rows: Doc<"transactions">[] = [];
 		for await (const row of ctx.db
 			.query("transactions")
-			.withIndex("by_userId_kind", (q) => q.eq("userId", userId)))
+			.withIndex("by_userId_kind_date", (q) => q.eq("userId", userId)))
 			rows.push(row);
 		if (rows.length === 0) return null;
 		const goalNames = new Map<Id<"goals">, string>();
