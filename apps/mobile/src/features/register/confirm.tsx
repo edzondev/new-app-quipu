@@ -376,8 +376,9 @@ export function TypeSheet({
 		setAsked(phrase);
 		try {
 			await requireConnection();
-			const answer = await interpret({ text: phrase });
-			if (latest.current === phrase) setRead({ line: phrase, movements: answer });
+			// Escribir only notes: a question asked here reads as nothing understood.
+			const { movements } = await interpret({ text: phrase });
+			if (latest.current === phrase) setRead({ line: phrase, movements });
 		} catch (caught) {
 			if (latest.current === phrase) setError(errorText(caught));
 		}

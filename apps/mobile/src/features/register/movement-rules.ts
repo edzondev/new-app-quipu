@@ -3,7 +3,7 @@ import type { api } from "@quipu/backend/convex/_generated/api";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 
 /** A movement read from a phrase. `amountCents: null` is an amount the phrase does not say. */
-export type Movement = FunctionReturnType<typeof api.interpreter.interpret>[number];
+export type Movement = FunctionReturnType<typeof api.interpreter.interpret>["movements"][number];
 export type Spend = Extract<Movement, { kind: "spend" }>;
 export type NewMovement = FunctionArgs<typeof api.transactions.addMovements>["movements"][number];
 

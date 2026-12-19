@@ -7,6 +7,8 @@ import { errorText } from "@/lib/errors";
 import { isOffline, requireConnection } from "@/lib/form";
 import { Icon } from "@/lib/icons";
 import { EASE_OUT, Eyebrow, Sheet, Tap, Toast, useSheet } from "@/lib/ui";
+import { AnswerSheet } from "./answer";
+import type { Answer } from "./answer-rules";
 import {
 	ErrorSheet,
 	IncomeSheet,
@@ -22,6 +24,8 @@ type Content =
 	| { k: "voice" }
 	/** `from`: said or typed, so «Repetir» goes back to the same place. */
 	| { k: "read"; movements: Movement[]; quote: string; from: "voice" | "type" }
+	/** A question, and what it was answered. */
+	| { k: "answer"; answer: Answer; quote: string }
 	/** Without `message`, nothing was understood. */
 	| { k: "error"; message?: string }
 	| { k: "offline" }
@@ -214,9 +218,13 @@ export function RegisterDock() {
 	async function heard(quote: string) {
 		try {
 			await requireConnection();
-			const movements = await interpret({ text: quote });
+			const { movements, answer } = await interpret({ text: quote });
 			sheet.swap(
-				movements.length ? { k: "read", movements, quote, from: "voice" } : { k: "error" },
+				answer
+					? { k: "answer", answer, quote }
+					: movements.length
+						? { k: "read", movements, quote, from: "voice" }
+						: { k: "error" },
 			);
 		} catch (caught) {
 			sheet.swap({ k: "error", message: errorText(caught) });
@@ -263,6 +271,8 @@ export function RegisterDock() {
 								onClose={close}
 								onAgain={content.from === "type" ? () => sheet.swap({ k: "type" }) : speak}
 							/>
+						) : content.k === "answer" ? (
+							<AnswerSheet answer={content.answer} quote={content.quote} onClose={close} />
 						) : content.k === "offline" ? (
 							<OfflineSheet onClose={close} />
 						) : (
