@@ -32,6 +32,40 @@ class DetectorTest {
     assertEquals(Movement(100, "Juan Pérez", Kind.INCOME), movement)
   }
 
+  // Textos reales de Interbank y Yape, con otro nombre.
+  @Test
+  fun plinReceivedInInterbank() {
+    val movement = Detector.detect("Juan Pérez te plineó S/1.00")
+    assertEquals(Movement(100, "Juan Pérez", Kind.INCOME), movement)
+  }
+
+  @Test
+  fun yapeReceivedWithSecurityCode() {
+    val movement = Detector.detect("Confirmación de Pago\nIris Sal* te envió un pago por S/ 2. El cód. de seguridad es: 284")
+    assertEquals(Movement(200, "Iris Sal*", Kind.INCOME), movement)
+  }
+
+  @Test
+  fun interbankDebitPurchaseAtABar() {
+    val movement = Detector.detect(
+      "Realizaste un consumo de S/.198.40 en BOTEJON TABERNA LIMEA con tu Tarjeta de Débito.",
+    )
+    assertEquals(Movement(19_840, "BOTEJON TABERNA LIMEA", Kind.EXPENSE), movement)
+  }
+
+  // Quipu anota en soles: un consumo en dólares no se lee.
+  @Test
+  fun dollarPurchaseIsNotRead() {
+    assertNull(Detector.detect("Realizaste un consumo de \$11.80 en OPENAI con tu Tarjeta de Débito."))
+  }
+
+  @Test
+  fun realPromosAreNotMovements() {
+    assertNull(Detector.detect("Compra desde S/500 con Interbank en Jockey Plaza del 18 al 20 de dic. y participa por TV's, viajes y más. Aplican TyC."))
+    assertNull(Detector.detect("Disfruta de una hamburguesa + papas en Bembos a S/4.90 solo con Samsung Wallet. Aplican TyC."))
+    assertNull(Detector.detect("Juan, tienes hasta S/600 preaprobado para pagar en cuotas. ¡Pide tu crédito aquí al toque!"))
+  }
+
   @Test
   fun incomeWithoutPayerStillCounts() {
     val movement = Detector.detect("Te envió un pago por S/ 15")

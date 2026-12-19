@@ -17,6 +17,8 @@ internal object Detector {
   // Yape y Plin le avisan a quien recibe: en este teléfono son ingresos.
   private val WORDS = listOf(
     "te ha plineado" to Kind.INCOME,
+    // Interbank: «Juan Pérez te plineó S/1.00».
+    "te plineo" to Kind.INCOME,
     "te envio" to Kind.INCOME,
     "consumo" to Kind.EXPENSE,
     "pagaste" to Kind.EXPENSE,
@@ -33,7 +35,7 @@ internal object Detector {
   private val BALANCE = Regex("(?i)saldo\\D{0,20}\$")
   private val MERCHANT = Regex("(?i)\\ben\\s+(.+?)(?=\\s+con\\s|\\s+por\\s|[\\n;]|[.!?](?:\\s|\$)|\$)")
   // Quien te yapeó o te plineó, al inicio de su línea: «Yape! Juan Pérez te envió un pago…».
-  private val PAYER = Regex("(?im)^(?:yape!\\s*)?(.+?)\\s+te\\s+(?:envi[oó]|ha\\s+plineado)")
+  private val PAYER = Regex("(?im)^(?:yape!\\s*)?(.+?)\\s+te\\s+(?:envi[oó]|ha\\s+plineado|pline[oó])")
   // Una promo puede decir «consumo» y traer un monto. Un aviso de un movimiento no dice esto.
   private val PROMO = listOf("acumula", "participa", "sorteo", "promocion")
 
