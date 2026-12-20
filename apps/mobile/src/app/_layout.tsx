@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
+import { AppLock } from "@/features/lock";
 import { convexAuthClient } from "@/lib/auth-client";
 import { Loading, OfflinePill } from "@/lib/ui";
 import "../global.css";
@@ -32,6 +33,7 @@ export default function RootLayout() {
 				<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
 					<ConvexBetterAuthProvider client={convex} authClient={convexAuthClient}>
 						<RootStack />
+						<AppLock />
 					</ConvexBetterAuthProvider>
 				</SafeAreaListener>
 			</KeyboardProvider>
@@ -97,6 +99,7 @@ function RootStack() {
 					<Stack.Screen name="plus" options={{ presentation: "modal" }} />
 					<Stack.Screen name="bank-access" />
 					<Stack.Screen name="banks" />
+					<Stack.Screen name="rules" />
 				</Stack.Protected>
 			</Stack>
 		</>

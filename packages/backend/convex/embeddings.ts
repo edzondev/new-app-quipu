@@ -1,5 +1,5 @@
 import { openai } from "@ai-sdk/openai";
-import { embed } from "ai";
+import { embed, embedMany } from "ai";
 import { ConvexError, type Infer, v } from "convex/values";
 import * as z from "zod/mini";
 import { internal } from "./_generated/api";
@@ -11,12 +11,17 @@ import {
 	internalMutation,
 	internalQuery,
 	type MutationCtx,
+	type QueryCtx,
 } from "./_generated/server";
 import { requireUser } from "./profiles";
 import { envelope, movementKind } from "./schema";
 
 const TIMEOUT_MS = 5_000;
 const SEARCH_LIMIT = 20;
+/** Movements a backfill run reads, and the most it sends to OpenAI at once. */
+const BACKFILL_PAGE = 100;
+const BACKFILL_TIMEOUT_MS = 30_000;
+const embeddingModel = () => openai.embedding("text-embedding-3-small");
 
 /** What a person writes or says to the AI: something, and not a whole page. */
 const phraseSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(300));
@@ -31,14 +36,14 @@ export async function startAiCall(ctx: ActionCtx, userId: string, text: string) 
 
 export async function embedText(value: string) {
 	const { embedding } = await embed({
-		model: openai.embedding("text-embedding-3-small"),
+		model: embeddingModel(),
 		value,
 		abortSignal: AbortSignal.timeout(TIMEOUT_MS),
 	});
 	return embedding;
 }
 
-async function findEmbedding(ctx: MutationCtx, transactionId: Id<"transactions">) {
+async function findEmbedding(ctx: QueryCtx, transactionId: Id<"transactions">) {
 	return await ctx.db
 		.query("transactionEmbeddings")
 		.withIndex("by_transactionId", (q) => q.eq("transactionId", transactionId))
@@ -85,23 +90,88 @@ export const generate = internalAction({
 	},
 });
 
-/** The movement may have been edited or deleted meanwhile: its vector is only for the concept it has now. */
+const vector = v.object({
+	transactionId: v.id("transactions"),
+	note: v.string(),
+	embedding: v.array(v.float64()),
+});
+type Vector = Infer<typeof vector>;
+
+/**
+ * The movement may have been edited or deleted meanwhile: its vector is only for the concept it has
+ * now. It replaces the one it had, so a movement never has two. Its owner is the movement's.
+ */
+async function saveVector(ctx: MutationCtx, { transactionId, note, embedding }: Vector) {
+	const transaction = await ctx.db.get("transactions", transactionId);
+	if (transaction?.note !== note) return;
+	await deleteEmbedding(ctx, transactionId);
+	await ctx.db.insert("transactionEmbeddings", {
+		transactionId,
+		userId: transaction.userId,
+		embedding,
+	});
+}
+
 export const save = internalMutation({
-	args: {
-		transactionId: v.id("transactions"),
-		note: v.string(),
-		embedding: v.array(v.float64()),
-	},
+	args: vector,
 	returns: v.null(),
-	handler: async (ctx, { transactionId, note, embedding }) => {
-		const transaction = await ctx.db.get("transactions", transactionId);
-		if (transaction?.note !== note) return null;
-		await deleteEmbedding(ctx, transactionId);
-		await ctx.db.insert("transactionEmbeddings", {
-			transactionId,
-			userId: transaction.userId,
-			embedding,
-		});
+	handler: async (ctx, args) => {
+		await saveVector(ctx, args);
+		return null;
+	},
+});
+
+export const saveMany = internalMutation({
+	args: { vectors: v.array(vector) },
+	returns: v.null(),
+	handler: async (ctx, { vectors }) => {
+		for (const row of vectors) await saveVector(ctx, row);
+		return null;
+	},
+});
+
+/** A page of movements, of every person, with the concepts of those that have no vector. */
+export const pendingVectors = internalQuery({
+	args: { cursor: v.union(v.string(), v.null()) },
+	returns: v.object({
+		pending: v.array(v.object({ transactionId: v.id("transactions"), note: v.string() })),
+		cursor: v.string(),
+		isDone: v.boolean(),
+	}),
+	handler: async (ctx, { cursor }) => {
+		const page = await ctx.db.query("transactions").paginate({ numItems: BACKFILL_PAGE, cursor });
+		const pending = [];
+		for (const { _id: transactionId, note } of page.page) {
+			if (note && !(await findEmbedding(ctx, transactionId))) pending.push({ transactionId, note });
+		}
+		return { pending, cursor: page.continueCursor, isDone: page.isDone };
+	},
+});
+
+/**
+ * Makes the vectors of the movements that have none, such as those noted before search existed: a
+ * page per run, until the last. Running it again only makes what is still missing. Once per
+ * deployment: `npx convex run embeddings:backfill '{}'`.
+ */
+export const backfill = internalAction({
+	args: { cursor: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { cursor }): Promise<null> => {
+		const page = await ctx.runQuery(internal.embeddings.pendingVectors, { cursor: cursor ?? null });
+		if (page.pending.length > 0) {
+			const { embeddings } = await embedMany({
+				model: embeddingModel(),
+				values: page.pending.map(({ note }) => note),
+				maxParallelCalls: 1,
+				abortSignal: AbortSignal.timeout(BACKFILL_TIMEOUT_MS),
+			});
+			await ctx.runMutation(internal.embeddings.saveMany, {
+				vectors: page.pending.map((row, index) => ({ ...row, embedding: embeddings[index] })),
+			});
+		}
+		// Only the cursor: Convex keeps a scheduled run's arguments for days.
+		if (!page.isDone)
+			await ctx.scheduler.runAfter(0, internal.embeddings.backfill, { cursor: page.cursor });
 		return null;
 	},
 });

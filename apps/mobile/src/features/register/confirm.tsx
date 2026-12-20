@@ -13,7 +13,7 @@ import { amountSchema, amountText, parseCents } from "@/lib/amount";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
 import { errorText } from "@/lib/errors";
 import { requireConnection, saveForm, useAppForm, useSave } from "@/lib/form";
-import { Icon } from "@/lib/icons";
+import { Icon, type IconName } from "@/lib/icons";
 import { showToast } from "@/lib/toast";
 import {
 	Amount,
@@ -37,22 +37,24 @@ import {
 	TextButton,
 } from "@/lib/ui";
 import { useDebounce } from "@/lib/use-debounce";
+import type { Reading, SaidRule } from "./answer-rules";
 import { type Movement, problemOf, readyToSave, type Spend } from "./movement-rules";
 
 type Income = Extract<Movement, { kind: "income" }>;
 
 /**
- * Saves the movements, all or none, and leaves a notice with «Deshacer». `date`: their day when it is
- * not today, as a bank's notice.
+ * Saves the movements, all or none, and leaves a notice with «Deshacer». `bank`: they come from a
+ * bank's notice, with its day. That is Quipu Plus, and the server says so.
  */
 export function useNote() {
 	const add = useMutation(api.transactions.addMovements);
 	const remove = useMutation(api.transactions.deleteMovements);
-	return async (movements: Movement[], notice: string, date?: string) => {
+	return async (movements: Movement[], notice: string, bank?: { date: string }) => {
 		const ready = readyToSave(movements);
 		if ("error" in ready) throw new ConvexError(ready.error);
 		const ids = await add({
-			movements: ready.movements.map((movement) => ({ ...movement, date })),
+			movements: ready.movements.map((movement) => ({ ...movement, date: bank?.date })),
+			source: bank ? "bank" : undefined,
 		});
 		void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 		showToast(notice, async () => {
@@ -379,16 +381,7 @@ export function ErrorSheet({
 	const tooMany = message === TOO_MANY_MOVEMENTS;
 	return (
 		<View className="flex-1">
-			<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
-				{tooMany ? (
-					<Icon name="list" size={30} colorClassName="accent-warning-foreground" />
-				) : (
-					<>
-						<Icon name="mic" size={30} colorClassName="accent-warning-foreground" />
-						<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
-					</>
-				)}
-			</View>
+			<ErrorMark icon={tooMany ? "list" : "mic"} crossed={!tooMany} />
 			<Heading center>
 				{tooMany ? "Son demasiados a la vez" : message ? "No pudimos leerlo" : "No te escuché bien"}
 			</Heading>
@@ -396,6 +389,32 @@ export function ErrorSheet({
 			<SheetActions>
 				<Button label="Intentar de nuevo" onPress={onAgain} />
 				<TextButton label="Escribir" onPress={onType} />
+			</SheetActions>
+		</View>
+	);
+}
+
+/** q-err: the amber circle of what could not be done, its icon crossed out when `crossed`. */
+function ErrorMark({ icon, crossed }: { icon: IconName; crossed?: boolean }) {
+	return (
+		<View className="mt-2 mb-4 size-[76px] items-center justify-center self-center rounded-full bg-warning-soft">
+			<Icon name={icon} size={30} colorClassName="accent-warning-foreground" />
+			{crossed ? (
+				<View className="absolute h-0.5 w-11 -rotate-45 rounded-full bg-warning-foreground" />
+			) : null}
+		</View>
+	);
+}
+
+/** A question Quipu does not answer yet: what it does answer. */
+export function NoAnswerSheet({ onClose }: { onClose: () => void }) {
+	return (
+		<View className="flex-1">
+			<ErrorMark icon="chat" crossed />
+			<Heading center>Eso aún no lo respondo</Heading>
+			<Lead center>Pregúntame cuánto gastaste, te entró, ahorraste o te queda.</Lead>
+			<SheetActions>
+				<Button label="Listo" onPress={onClose} />
 			</SheetActions>
 		</View>
 	);
@@ -438,30 +457,39 @@ const PAUSE_MS = 500;
 
 /**
  * Escribir: one line that the AI reads at each pause. With more than one spend in it («taxi 12 y café
- * 9.50») «Guardar» takes them all to the review of several spends.
+ * 9.50») «Guardar» takes them all to the review of several spends. A question is answered only at
+ * «Preguntar», so reading it while typing does not use one of the month's; a rule goes to confirm.
  */
 export function TypeSheet({
 	onClose,
 	onMany,
+	onAsk,
+	onRule,
 }: {
 	onClose: () => void;
 	onMany: (movements: Movement[], quote: string) => void;
+	/** Answers the question, or says why not. What has no sheet of its own is thrown. */
+	onAsk: (quote: string) => Promise<void>;
+	onRule: (rule: SaidRule, quote: string) => void;
 }) {
 	const interpret = useAction(api.interpreter.interpret);
 	const note = useNote();
 	const { save, saving, error, setError } = useSave();
 	const [text, setText] = useState("");
 	const [envelope, setEnvelope] = useState<Envelope | null>(null);
-	const [read, setRead] = useState<{ line: string; movements: Movement[] } | null>(null);
+	const [read, setRead] = useState<{ line: string; reading: Reading } | null>(null);
 	const [asked, setAsked] = useState("");
 	// The line on screen, for the answers that come late.
 	const latest = useRef("");
 	const pause = useDebounce(PAUSE_MS);
 	const line = text.trim();
 	// What was read of another line says nothing about this one: it is neither shown nor saved.
-	const movements = read?.line === line ? read.movements : [];
-	const reading = line !== "" && asked === line && read?.line !== line && !error;
-	const understoodNothing = read?.line === line && movements.length === 0;
+	const reading = read?.line === line ? read.reading : undefined;
+	const movements = reading?.kind === "movements" ? reading.movements : [];
+	const question = reading?.kind === "question";
+	const rule = reading?.kind === "rule" ? reading.rule : undefined;
+	const waiting = line !== "" && asked === line && read?.line !== line && !error;
+	const understoodNothing = reading?.kind === "movements" && movements.length === 0;
 	const problem = problemOf(movements);
 	const spends = problem ? [] : movements.filter((movement) => movement.kind === "spend");
 	const spend = spends.length === 1 ? spends[0] : undefined;
@@ -471,9 +499,8 @@ export function TypeSheet({
 		setAsked(phrase);
 		try {
 			await requireConnection();
-			// Escribir only notes: a question asked here reads as nothing understood.
-			const { movements } = await interpret({ text: phrase });
-			if (latest.current === phrase) setRead({ line: phrase, movements });
+			const reading = await interpret({ text: phrase, preview: true });
+			if (latest.current === phrase) setRead({ line: phrase, reading });
 		} catch (caught) {
 			if (latest.current === phrase) setError(errorText(caught));
 		}
@@ -499,6 +526,16 @@ export function TypeSheet({
 			else pause.flush();
 			return;
 		}
+		// The keyboard's key does not wait like the button: nothing is saved or asked twice.
+		if (saving) return;
+		if (question) {
+			void save(() => onAsk(line));
+			return;
+		}
+		if (rule) {
+			onRule(rule, line);
+			return;
+		}
 		if (problem) {
 			setError(problem);
 			return;
@@ -507,8 +544,6 @@ export function TypeSheet({
 			if (spends.length > 1) onMany(spends, line);
 			return;
 		}
-		// The keyboard's key does not wait like the button: the same spend is not saved twice.
-		if (saving) return;
 		const chosen = { ...spend, envelope: envelope ?? spend.envelope };
 		void save(async () => {
 			await note([chosen], spendNotice(chosen.amountCents ?? 0, chosen.envelope));
@@ -559,9 +594,15 @@ export function TypeSheet({
 					</View>
 				</>
 			)}
-			{reading ? (
+			{waiting ? (
 				<View className="mt-[18px]">
 					<Eyebrow>Entendiendo…</Eyebrow>
+				</View>
+			) : null}
+			{question ? (
+				<View className="mt-[18px] gap-2">
+					<Eyebrow>Pregunta</Eyebrow>
+					<Help>Toca «Preguntar» para ver la respuesta.</Help>
 				</View>
 			) : null}
 			{spend ? (
@@ -589,8 +630,8 @@ export function TypeSheet({
 			) : null}
 			<SheetActions>
 				<Button
-					label="Guardar"
-					waiting={saving || (movements.length === 0 && !error)}
+					label={question ? "Preguntar" : "Guardar"}
+					waiting={saving || (movements.length === 0 && !question && !rule && !error)}
 					onPress={submit}
 				/>
 			</SheetActions>

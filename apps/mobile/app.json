@@ -38,7 +38,13 @@
 			"expo-speech-recognition",
 			"./with-fonts.js",
 			"./with-single-top.js",
-			"expo-sharing"
+			"expo-sharing",
+			[
+				"expo-local-authentication",
+				{
+					"faceIDPermission": "Quipu usa Face ID para desbloquearse."
+				}
+			]
 		],
 		"experiments": {
 			"typedRoutes": true,

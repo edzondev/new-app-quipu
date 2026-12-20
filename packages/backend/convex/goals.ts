@@ -41,7 +41,7 @@ export const list = query({
 		const totals = new Map<Id<"goals"> | undefined, number>();
 		for await (const row of ctx.db
 			.query("transactions")
-			.withIndex("by_userId_kind", (q) => q.eq("userId", userId).eq("kind", "saving"))) {
+			.withIndex("by_userId_kind_date", (q) => q.eq("userId", userId).eq("kind", "saving"))) {
 			if (row.kind === "saving")
 				totals.set(row.goalId, (totals.get(row.goalId) ?? 0) + row.amountCents);
 		}
@@ -137,7 +137,7 @@ export const fund = mutation({
 		let missingCents = amountCents - fromCycle;
 		for await (const row of ctx.db
 			.query("transactions")
-			.withIndex("by_userId_kind", (q) => q.eq("userId", open.userId).eq("kind", "saving"))) {
+			.withIndex("by_userId_kind_date", (q) => q.eq("userId", open.userId).eq("kind", "saving"))) {
 			if (missingCents === 0) break;
 			if (row.kind !== "saving" || row.goalId) continue;
 			if (row.amountCents <= missingCents) {

@@ -12,6 +12,7 @@ import Animated from "react-native-reanimated";
 import * as Sharing from "expo-sharing";
 import { Uniwind, useUniwind } from "uniwind";
 import { BankNoticesSection } from "@/features/detection";
+import { useLockSetting } from "@/features/lock";
 import { SELLS_PLUS } from "@/features/plus";
 import { authClient } from "@/lib/auth-client";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, type Envelope } from "@/lib/budget";
@@ -100,6 +101,8 @@ function useSplit() {
 export function SettingsScreen() {
 	const profile = useQuery(api.profiles.myProfile);
 	const plus = useQuery(api.plus.status);
+	const rules = useQuery(api.rules.list);
+	const lock = useLockSetting();
 	const exporting = useExport();
 	const split = useSplit();
 	const dark = useUniwind().theme === "dark";
@@ -147,6 +150,12 @@ export function SettingsScreen() {
 							<Chevron />
 						</View>
 					</GroupRow>
+					<GroupRow icon="tag" name="Reglas" onPress={() => router.push("/rules")}>
+						<View className="flex-row items-center gap-1">
+							<RowValue tone="muted">{rules ? String(rules.length) : ""}</RowValue>
+							<Chevron />
+						</View>
+					</GroupRow>
 				</Group>
 
 				<BankNoticesSection />
@@ -164,6 +173,18 @@ export function SettingsScreen() {
 							</View>
 						</GroupRow>
 					) : null}
+					{/* Without a fingerprint, a face or a screen lock there is nothing to ask for. */}
+					<View className={lock.usable === false ? "opacity-50" : undefined}>
+						<GroupRow
+							icon="finger"
+							name="Huella o rostro"
+							role="switch"
+							selected={lock.on}
+							onPress={lock.usable === false ? undefined : () => void lock.toggle()}
+						>
+							<Toggle on={lock.on} />
+						</GroupRow>
+					</View>
 					<GroupRow
 						icon="moon"
 						name="Tema oscuro"
@@ -181,6 +202,13 @@ export function SettingsScreen() {
 						<RowValue tone="muted">{exporting.saving ? "Preparando…" : "CSV"}</RowValue>
 					</GroupRow>
 				</Group>
+				{lock.usable === false ? (
+					<View className="mt-2.5">
+						<Help>
+							Para usar tu huella o rostro, configura uno o un bloqueo de pantalla en tu teléfono.
+						</Help>
+					</View>
+				) : null}
 				{exporting.error ? (
 					<View className="mt-2">
 						<Help warn>{exporting.error}</Help>

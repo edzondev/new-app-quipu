@@ -12,6 +12,7 @@ import { ChevronRight } from "reicon-react-native/icons/ChevronRight";
 import { Clock } from "reicon-react-native/icons/Clock";
 import { Envelope } from "reicon-react-native/icons/Envelope";
 import { Export } from "reicon-react-native/icons/Export";
+import { Fingerprint } from "reicon-react-native/icons/Fingerprint";
 import { Gear } from "reicon-react-native/icons/Gear";
 import { Home } from "reicon-react-native/icons/Home";
 import { Keyboard } from "reicon-react-native/icons/Keyboard";
@@ -59,6 +60,7 @@ const ICONS = {
 	tag: Tag,
 	bank: Bank,
 	lock: Lock,
+	finger: Fingerprint,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof ICONS;

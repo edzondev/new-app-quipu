@@ -284,3 +284,137 @@ describe("search", () => {
 		expect(embeddingModel.doEmbedCalls).toHaveLength(0);
 	});
 });
+
+describe("the backfill", () => {
+	const backfill = async (t: Harness) => {
+		await t.action(internal.embeddings.backfill, {});
+		await finish(t);
+	};
+	const embedded = () => embeddingModel.doEmbedCalls.flatMap((call) => call.values);
+
+	/** Every movement with a concept has one vector, of that concept, of its owner; the rest none. */
+	async function expectOneVectorEach(t: Harness) {
+		const rows = await t.run((ctx) => ctx.db.query("transactions").take(1_000));
+		const all = await t.run((ctx) => ctx.db.query("transactionEmbeddings").take(1_000));
+		for (const row of rows) {
+			const mine = all.filter((vector) => vector.transactionId === row._id);
+			if (!row.note) expect(mine).toEqual([]);
+			else expect(mine).toMatchObject([{ userId: row.userId, embedding: vectorOf(row.note) }]);
+		}
+		expect(all.every((vector) => rows.some((row) => row._id === vector.transactionId))).toBe(true);
+		return all.length;
+	}
+
+	/** Ana's and Luis's movements of before search existed: none has a vector. */
+	async function oldMovements() {
+		const t = harness();
+		const ana = await onboardUser(t, "ana@correo.com", "Ana");
+		const luis = await onboardUser(t, "luis@correo.com", "Luis");
+		embeddingsFail();
+		await spend(ana, "Taxi");
+		await spend(luis, "Cine", "wants");
+		await spend(ana, undefined);
+		await finish(t);
+		resetOpenAI();
+		await spend(ana, "Menú");
+		await finish(t);
+		embeddingModel.doEmbedCalls.length = 0;
+		return { t, ana, luis };
+	}
+
+	test("makes only the vectors that are missing, each for the movement's owner", async () => {
+		const { t } = await oldMovements();
+		await backfill(t);
+		expect(embedded()).toContain("Taxi");
+		expect(embedded()).toContain("Cine");
+		expect(embedded()).not.toContain("Menú");
+		await expectOneVectorEach(t);
+	});
+
+	test("run again, it makes nothing and leaves the same vectors", async () => {
+		const { t } = await oldMovements();
+		await backfill(t);
+		const before = await vectors(t);
+		embeddingModel.doEmbedCalls.length = 0;
+		await backfill(t);
+		expect(embeddingModel.doEmbedCalls).toHaveLength(0);
+		expect(await vectors(t)).toEqual(before);
+	});
+
+	test("goes page by page, at most 100 to OpenAI at once, and keeps no concept in what it schedules", async () => {
+		const { t, ana } = await oldMovements();
+		await t.run(async (ctx) => {
+			const [row] = await ctx.db.query("transactions").take(1);
+			if (!row) throw new Error("No movement to copy");
+			const { _id, _creationTime, ...fields } = row;
+			for (let i = 0; i < 230; i++)
+				await ctx.db.insert("transactions", { ...fields, userId: ana.userId, note: `Pan ${i}` });
+		});
+		await t.action(internal.embeddings.backfill, {});
+		const scheduled = (
+			await t.run((ctx) => ctx.db.system.query("_scheduled_functions").take(100))
+		).filter((run) => run.state.kind === "pending");
+		expect(scheduled).toMatchObject([{ name: expect.stringContaining("backfill") }]);
+		expect(JSON.stringify(scheduled)).not.toContain("Pan");
+		await finish(t);
+
+		expect(embeddingModel.doEmbedCalls.length).toBeGreaterThanOrEqual(3);
+		for (const call of embeddingModel.doEmbedCalls)
+			expect(call.values.length).toBeLessThanOrEqual(100);
+		expect(await expectOneVectorEach(t)).toBeGreaterThan(230);
+	});
+
+	test("a movement deleted or edited while its vector is made gets none, and the rest are saved", async () => {
+		const { t, ana } = await oldMovements();
+		const gone = await spend(ana, "Pasaje");
+		const edited = await spend(ana, "Cine");
+		const kept = await spend(ana, "Café");
+		await finish(t);
+		await t.run(async (ctx) => {
+			for (const id of [gone, edited, kept]) {
+				const vector = await ctx.db
+					.query("transactionEmbeddings")
+					.withIndex("by_transactionId", (q) => q.eq("transactionId", id))
+					.unique();
+				if (vector) await ctx.db.delete("transactionEmbeddings", vector._id);
+			}
+		});
+		await ana.as.mutation(api.transactions.deleteExpense, { id: gone });
+		await ana.as.mutation(api.transactions.updateExpense, {
+			id: edited,
+			amountCents: 1_200,
+			envelope: "wants",
+			note: "Teatro",
+		});
+		await finish(t);
+		const before = await vectors(t);
+
+		await t.mutation(internal.embeddings.saveMany, {
+			vectors: [
+				{ transactionId: gone, note: "Pasaje", embedding: vectorOf("Pasaje") },
+				{ transactionId: edited, note: "Cine", embedding: vectorOf("Cine") },
+				{ transactionId: kept, note: "Café", embedding: vectorOf("Café") },
+			],
+		});
+		const after = await vectors(t);
+		expect(after.filter((row) => row.transactionId === gone)).toEqual([]);
+		expect(after.filter((row) => row.transactionId === edited)).toMatchObject([
+			{ embedding: vectorOf("Teatro") },
+		]);
+		expect(after.filter((row) => row.transactionId === kept)).toMatchObject([
+			{ userId: ana.userId, embedding: vectorOf("Café") },
+		]);
+		expect(after).toHaveLength(before.length + 1);
+	});
+
+	test("when OpenAI fails it saves nothing half, and the next run does it all", async () => {
+		const { t } = await oldMovements();
+		const before = await vectors(t);
+		embeddingsFail();
+		await expect(t.action(internal.embeddings.backfill, {})).rejects.toThrow();
+		expect(await vectors(t)).toEqual(before);
+		resetOpenAI();
+		await backfill(t);
+		await expectOneVectorEach(t);
+	});
+});
