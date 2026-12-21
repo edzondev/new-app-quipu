@@ -18,6 +18,7 @@ internal object Prefs {
   private const val FILE = "quipu-detection"
   private const val BANKS = "banks"
   private const val DETECTIONS = "detections"
+  private const val LAST_READ = "lastRead"
   // Older ones drop out: a notice nobody opened is not kept forever.
   private const val KEEP = 20
 
@@ -30,6 +31,14 @@ internal object Prefs {
   fun readBanks(context: Context): Set<String> {
     val stored = prefs(context).getStringSet(BANKS, emptySet()) ?: emptySet()
     return Banks.keep(stored)
+  }
+
+  /** When the last bank notice the service read was posted, in ms. Null until it first connects. */
+  fun lastRead(context: Context): Long? =
+    prefs(context).getLong(LAST_READ, 0).takeIf { it > 0 }
+
+  fun saveLastRead(context: Context, at: Long) {
+    if (at > (lastRead(context) ?: 0)) prefs(context).edit().putLong(LAST_READ, at).apply()
   }
 
   // The service adds while the app reads or forgets: one at a time.

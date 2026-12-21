@@ -18,9 +18,21 @@ class BankListenerService : NotificationListenerService() {
     }
   }
 
+  // Android puede cortar el servicio y lo reconecta solo, pero no repite lo que llegó en medio: se lee
+  // de la bandeja. La primera vez no hay nada perdido, solo avisos de antes de dar el acceso.
+  override fun onListenerConnected() {
+    try {
+      val since = Prefs.lastRead(this) ?: return Prefs.saveLastRead(this, System.currentTimeMillis())
+      activeNotifications.filter { it.postTime > since }.sortedBy { it.postTime }.forEach(::onNotificationPosted)
+    } catch (e: Exception) {
+      logFail("connected", e)
+    }
+  }
+
   private fun posted(sbn: StatusBarNotification) {
     val pkg = sbn.packageName ?: return
     if (pkg == packageName || !Banks.contains(pkg) || pkg !in Prefs.readBanks(this)) return
+    Prefs.saveLastRead(this, sbn.postTime)
     val notification = sbn.notification ?: return
     if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
     val text = readText(notification.extras) ?: return

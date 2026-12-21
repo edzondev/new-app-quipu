@@ -27,6 +27,12 @@ class DetectorTest {
   }
 
   @Test
+  fun yapeReceivedWithCents() {
+    val movement = Detector.detect("Confirmación de Pago\nYape! Juan Pérez te envió un pago por S/ 7.46")
+    assertEquals(Movement(746, "Juan Pérez", Kind.INCOME), movement)
+  }
+
+  @Test
   fun plinReceived() {
     val movement = Detector.detect("Juan Pérez te ha plineado S/ 1.00")
     assertEquals(Movement(100, "Juan Pérez", Kind.INCOME), movement)
