@@ -26,9 +26,11 @@ internal object Detector {
 
   // Primero los miles (5,000). Si no, "40,50" se leería como 40 y sobraría la coma.
   private const val NUMBER = "(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)"
-  // «S/ 20.00», «PEN20.00» o, en compras en línea, «20 soles».
-  private val AMOUNT = Regex(
-    "(?i)(?<![A-Za-z])(?:S/\\.?|PEN)[\\s\\u00A0]*$NUMBER|(?<![\\d.,])$NUMBER[\\s\\u00A0]*sol(?:es)?(?![A-Za-z])",
+  // «S/ 20.00» o «PEN20.00».
+  private val AMOUNT = Regex("(?i)(?<![A-Za-z])(?:S/\\.?|PEN)[\\s\\u00A0]*$NUMBER")
+  // «20 soles», en compras en línea. Con céntimos aparte no se lee: saldría un monto incompleto.
+  private val AMOUNT_IN_WORDS = Regex(
+    "(?i)(?<![\\d.,])$NUMBER[\\s\\u00A0]*sol(?:es)?(?![A-Za-z])(?!\\s+(?:y|con)\\s+\\d+\\s+c[eé]ntimo)",
   )
   private val THOUSANDS = Regex("^\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?\$")
   private val PLAIN = Regex("^\\d+(?:\\.\\d{1,2})?\$")
@@ -56,11 +58,18 @@ internal object Detector {
     return if (kinds.size == 1) kinds.first() else null
   }
 
+  // Si el aviso trae «S/», manda ese monto: «S/ 20.00 en Tambo 2 Sol de Oro» no son dos.
+  private fun amountsIn(text: String): List<MatchResult> {
+    fun find(amount: Regex) = amount.findAll(text)
+      .filterNot { BALANCE.containsMatchIn(text.substring(0, it.range.first)) }
+      .toList()
+    return find(AMOUNT).ifEmpty { find(AMOUNT_IN_WORDS) }
+  }
+
   private fun centsOf(text: String): Int? {
     var found: Int? = null
-    for (match in AMOUNT.findAll(text)) {
-      if (BALANCE.containsMatchIn(text.substring(0, match.range.first))) continue
-      val token = match.groupValues[1].ifEmpty { match.groupValues[2] }
+    for (match in amountsIn(text)) {
+      val token = match.groupValues[1]
       // "S/ 40,50" no es miles. "S/ 40.00, en Wong" sí: la coma no va seguida de un dígito.
       val after = text.substring(match.range.last + 1)
       if (',' !in token && DOUBTFUL_COMMA.containsMatchIn(after)) return null
@@ -92,7 +101,7 @@ internal object Detector {
   }
 
   private fun merchantOf(text: String): String? {
-    val amount = AMOUNT.find(text) ?: return null
+    val amount = amountsIn(text).firstOrNull() ?: return null
     val rest = text.substring(amount.range.last + 1)
     val raw = MERCHANT.find(rest)?.groupValues?.get(1)?.trim() ?: return null
     val name = raw.trimEnd('.', ',', ';', ':', '!', '?').trim()

@@ -91,6 +91,25 @@ class DetectorTest {
   }
 
   @Test
+  fun symbolWinsOverSolesInTheMerchantName() {
+    val movement = Detector.detect("Realizaste un consumo de S/ 20.00 en Tambo 2 Sol de Oro.")
+    assertEquals(Movement(2000, "Tambo 2 Sol de Oro", Kind.EXPENSE), movement)
+  }
+
+  @Test
+  fun balanceDoesNotHideAnAmountInWords() {
+    val movement = Detector.detect("Realizaste un consumo de 20 soles en Wong. Saldo disponible: S/ 500.00")
+    assertEquals(Movement(2000, "Wong", Kind.EXPENSE), movement)
+  }
+
+  // Leer solo «20 soles» daría un monto equivocado.
+  @Test
+  fun solesAndCentsInWordsAreNotRead() {
+    assertNull(Detector.detect("Realizaste un consumo de 20 soles y 50 céntimos en Wong."))
+    assertNull(Detector.detect("Realizaste un consumo de 20 soles con 50 céntimos en Wong."))
+  }
+
+  @Test
   fun doubtfulCommaInWordsIsNotRead() {
     assertNull(Detector.detect("Realizaste un consumo de 20,50 soles en Cineplanet."))
   }
