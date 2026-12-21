@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { Icon, type IconName, useColor } from "@/lib/icons";
+import { report } from "@/lib/report";
 import {
 	Button,
 	Lead,
@@ -88,7 +89,10 @@ function Paywall({ userId }: { userId: string }) {
 
 	useEffect(() => {
 		if (!SELLS_PLUS) return;
-		loadPlans(userId).then(setPlans, () => setError(NO_PLANS));
+		loadPlans(userId).then(setPlans, (caught) => {
+			report("planes de Plus", caught);
+			setError(NO_PLANS);
+		});
 	}, [userId]);
 
 	const yearly = plans?.yearly?.product;
@@ -105,7 +109,8 @@ function Paywall({ userId }: { userId: string }) {
 			if (bought === "pending") setError(PENDING);
 			if (bought === "owned") setError(OWNED);
 			setStep(bought === "bought" ? "waiting" : "choose");
-		} catch {
+		} catch (caught) {
+			report("comprar Plus", caught);
 			setError(FAILED);
 			setStep("choose");
 		}
@@ -118,7 +123,8 @@ function Paywall({ userId }: { userId: string }) {
 			const found = await restore(userId);
 			if (!found) setError(NOT_FOUND);
 			setStep(found ? "waiting" : "choose");
-		} catch {
+		} catch (caught) {
+			report("restaurar Plus", caught);
 			setError(FAILED);
 			setStep("choose");
 		}

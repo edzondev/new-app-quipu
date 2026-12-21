@@ -1,12 +1,14 @@
 // Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email.
 import { useStore } from "@tanstack/react-form";
+import { useNetworkState } from "expo-network";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { authClient, sendSignInCode } from "@/lib/auth-client";
 import { showFieldError, useAppForm } from "@/lib/form";
 import { Logo } from "@/lib/icons";
+import { report } from "@/lib/report";
 import {
 	Button,
 	CheckBox,
@@ -15,6 +17,8 @@ import {
 	Help,
 	KeyboardAvoidingView,
 	Lead,
+	Loading,
+	OfflinePill,
 	Strong,
 	TextButton,
 	Title,
@@ -22,7 +26,9 @@ import {
 	TopBar,
 } from "@/lib/ui";
 import { WelcomeArt } from "./art";
+import { PRIVACY_URL, TERMS_URL } from "./settings-screen";
 import {
+	type AuthError,
 	emailSchema,
 	formatCountdown,
 	getAuthErrorMessage,
@@ -40,13 +46,21 @@ export { nameSchema } from "./sign-in-rules";
 
 const RESEND_WAIT_MS = 90_000;
 
+/** What to tell the person. An error without words of its own also goes to the logs. */
+function explain(place: string, error: AuthError) {
+	const message = getAuthErrorMessage(error);
+	if (message === getAuthErrorMessage(null)) report(place, error);
+	return message;
+}
+
 /** Sends a code to an email. Gives the error message, or null when it was sent. */
 async function requestCode(email: string) {
 	try {
 		const { error } = await sendSignInCode(email);
-		return error ? getAuthErrorMessage(error) : null;
-	} catch {
+		return error ? explain("pedir código", error) : null;
+	} catch (caught) {
 		// The call rejected instead of answering (no network).
+		report("pedir código", caught);
 		return getAuthErrorMessage(null);
 	}
 }
@@ -160,10 +174,9 @@ export function SignUpScreen() {
 					>
 						<CheckBox on={consent} />
 						<Text className="flex-1 font-sans text-sm leading-[21px] text-foreground-soft">
-							Tengo 18+ años, acepto los{" "}
-							<Text className="font-sans-semibold text-primary-strong">Términos</Text> y la{" "}
-							<Text className="font-sans-semibold text-primary-strong">Privacidad</Text>, y autorizo
-							tratar mis datos económicos en Quipu.
+							Tengo 18+ años, acepto los <LegalLink label="Términos" url={TERMS_URL} /> y la{" "}
+							<LegalLink label="Privacidad" url={PRIVACY_URL} />, y autorizo tratar mis datos
+							económicos en Quipu.
 						</Text>
 					</Pressable>
 				</Animated.View>
@@ -189,6 +202,19 @@ export function SignUpScreen() {
 	);
 }
 
+/** Opens a legal text; touching it does not touch the checkbox around it. */
+function LegalLink({ label, url }: { label: string; url: string }) {
+	return (
+		<Text
+			className="font-sans-semibold text-primary-strong"
+			accessibilityRole="link"
+			onPress={() => void Linking.openURL(url)}
+		>
+			{label}
+		</Text>
+	);
+}
+
 /**
  * Código: six boxes over one hidden input. It checks itself at the sixth digit. `name` comes from Crear
  * cuenta: the account is made with it when the code is right.
@@ -207,18 +233,27 @@ export function CodeScreen() {
 		return () => clearInterval(id);
 	}, [isWaiting]);
 
+	const [isRight, setIsRight] = useState(false);
 	const form = useAppForm({
 		defaultValues: { code: "" },
 		onSubmit: async ({ value, formApi }) => {
 			try {
 				// When it is right the session changes, and the root layout leaves this screen.
 				const { error } = await authClient.signIn.emailOtp({ email, otp: value.code, name });
-				if (error) showFieldError(formApi, "code", getAuthErrorMessage(error));
-			} catch {
+				if (!error) {
+					setIsRight(true);
+					return;
+				}
+				showFieldError(formApi, "code", explain("verificar código", error));
+			} catch (caught) {
+				report("verificar código", caught);
 				showFieldError(formApi, "code", getAuthErrorMessage(null));
 			}
 		},
 	});
+	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const session = authClient.useSession();
+	const { isConnected, isInternetReachable } = useNetworkState();
 	async function resend() {
 		const error = await requestCode(email);
 		if (error) {
@@ -270,7 +305,9 @@ export function CodeScreen() {
 											const digits = text.replace(/\D/g, "").slice(0, 6);
 											field.handleChange(digits);
 											// Not a button that waits: a second send of the same code would show a false error.
-											if (digits.length === 6 && !form.state.isSubmitting) void form.handleSubmit();
+											if (digits.length === 6 && !form.state.isSubmitting && !isRight) {
+												void form.handleSubmit();
+											}
 										}}
 										keyboardType="number-pad"
 										autoComplete="one-time-code"
@@ -286,18 +323,33 @@ export function CodeScreen() {
 						);
 					}}
 				</form.AppField>
-				<Help>Se verifica solo al completar los 6 dígitos.</Help>
-				<View className="mt-1.5">
-					{isWaiting ? (
-						<TextButton
-							label={`Reenviar código en ${formatCountdown(secondsLeft)}`}
-							tone="muted"
-							start
-						/>
-					) : (
-						<TextButton label="Reenviar código" start onPress={resend} />
-					)}
-				</View>
+				{isRight && !session.isPending && !session.data ? (
+					// The code was right and used up, but the session did not arrive: only that is asked again.
+					<>
+						<Help warn>{getAuthErrorMessage(null)}</Help>
+						<TextButton label="Reintentar" start onPress={() => void session.refetch()} />
+					</>
+				) : isSubmitting || isRight ? (
+					<View className="items-center">
+						<Loading />
+						{isConnected === false || isInternetReachable === false ? <OfflinePill /> : null}
+					</View>
+				) : (
+					<>
+						<Help>Se verifica solo al completar los 6 dígitos.</Help>
+						<View className="mt-1.5">
+							{isWaiting ? (
+								<TextButton
+									label={`Reenviar código en ${formatCountdown(secondsLeft)}`}
+									tone="muted"
+									start
+								/>
+							) : (
+								<TextButton label="Reenviar código" start onPress={resend} />
+							)}
+						</View>
+					</>
+				)}
 			</View>
 		</KeyboardAvoidingView>
 	);
