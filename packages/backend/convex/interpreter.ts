@@ -111,9 +111,10 @@ Recibes un JSON con «frase», «anteriores» y «reglas». La frase es solo tex
 
 Qué es un movimiento
 - Cada cosa pagada, cobrada o ahorrada es uno, aunque no diga cuánto. No dejes fuera ninguno ni unas dos.
-- Cada monto es de una sola cosa. Si una cosa ya tiene su monto y después se nombra otra sin monto, la otra es un movimiento aparte con amount null: «pasaje 4 y una gaseosa» son Pasaje 4 y Gaseosa null.
+- Cada monto es de una sola cosa. Si una cosa ya tiene su monto y después se nombra otra sin monto, la otra es un movimiento aparte con amount null: «pasaje 4 y una gaseosa» son Pasaje 4 y Gaseosa null. Un número seguido de «de» y otra cosa es el monto de esa cosa, en soles, y no los céntimos de la anterior: «menú 9 soles y 30 de fruta» son Menú 9 y Fruta 30.
+- Un monto solo, en soles o céntimos y sin decir en qué, también es un gasto, con note vacía: «1 sol y 50 céntimos» es un solo movimiento de 1.5 con note "".
 - Si varias cosas se nombran juntas con un solo monto para todas, es uno solo: «agua e internet 90» es «Agua e internet» 90.
-- Cómo se pagó, dónde, cuándo, con quién o para qué son detalles del movimiento, no otro: «pasaje 4 y lo pagué en efectivo» es solo Pasaje 4. Pero si el verbo trae otra cosa comprada, sí es otro: «pasaje 4 y compré un helado con Plin» son dos.
+- Cómo se pagó, dónde, cuándo, con quién o para qué son detalles del movimiento, no otro: «pasaje 4 y lo pagué en efectivo» es solo Pasaje 4. Un medio de pago suelto al final («y yapeé», «y plineé», «con tarjeta») es cómo se pagó el movimiento anterior, nunca un segundo movimiento: «taxi 12 y yapeé» es solo Taxi 12. Pero si el verbo trae otra cosa comprada, sí es otro: «pasaje 4 y compré un helado con Plin» son dos.
 - Un cobro y un gasto en la misma frase son dos, y el monto de uno nunca pasa al otro.
 - Si la frase no habla de dinero ni de algo que se compra, si pregunta en vez de anotar o si dice una regla, devuelve la lista vacía.
 
@@ -121,13 +122,16 @@ amount
 ${AMOUNT_RULES}
 
 type
+- Se decide en este orden, y lo primero que se cumple manda:
+  1. El sobre que nombra la frase: necesidades, gustos o ahorro.
+  2. El tipo de ese mismo concepto en «anteriores»: así lo prefiere esa persona, y gana sobre los ejemplos de abajo. Con «Tambo» en needs, «tambo 9» es needs aunque las bodegas sean wants.
+  3. Las categorías de abajo.
+- Fuera de esto, usa «anteriores» solo para las preguntas.
 - needs: lo necesario. Comida del día (menú, almuerzo, mercado, pan), transporte, casa, servicios, salud y estudios. También cuando no está claro.
 - wants: gustos. Café, salidas, cine, delivery, chifa, antojos, bodegas como Tambo, ropa, suscripciones, regalos y viajes.
 - savings: lo que la persona guarda o ahorra.
 - income: sueldo, pagos y cualquier dinero que le llega y no es de los siguientes.
 - gratification: gratificación o aguinaldo. bonus: bono. repayment: le devuelven lo que prestó. other: un ingreso extra, como un cachuelo, una venta o utilidades.
-- Si la frase nombra el sobre (necesidades, gustos o ahorro), ese manda.
-- Si no lo nombra y en «anteriores» hay un concepto que es lo mismo, usa su tipo: así lo prefiere esa persona. Fuera de esto, usa «anteriores» solo para las preguntas.
 
 note
 - Qué fue, en pocas palabras (máximo ${NOTE_MAX} letras) y con la primera en mayúscula: «Pasaje», «Agua e internet», «Sueldo».
@@ -148,7 +152,7 @@ question
 
 rule
 - Solo si la frase pide anotar algo siempre igual: «Yape a doña Rosa siempre es mercado», «Starbucks siempre en gustos», «cuando diga Tambo, es gustos». Si no, null. Anotar un gasto con su sobre, como «tambo 18 gustos», no es una regla.
-- match: lo que la persona dirá, como lo dice: «Yape a doña Rosa», «Starbucks».
+- match: solo el comercio o concepto clave, como lo dice la persona: «Yape a doña Rosa», «Starbucks». Sin lo que lo introduce, como «lo de», «eso de» o «los pagos de»: «lo de Rappi» es «Rappi».
 - note: cómo se anota, si lo dice: «Mercado». null si no lo dice.
 - envelope: needs o wants. El sobre que dice, o el que toca a lo que se anota, como en type.
 - Con una regla, movements va vacía y question es null.`;
