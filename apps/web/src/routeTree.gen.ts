@@ -14,7 +14,9 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as EliminarCuentaRouteImport } from './routes/eliminar-cuenta'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppMovementsRouteImport } from './routes/_app/movements'
 import { Route as AppSavingsRouteImport } from './routes/_app/savings'
@@ -45,9 +47,19 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadRoute = PrivacidadRouteImport.update({
+  id: '/privacidad',
+  path: '/privacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerminosRoute = TerminosRouteImport.update({
+  id: '/terminos',
+  path: '/terminos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppHomeRoute = AppHomeRouteImport.update({
@@ -85,7 +97,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidad': typeof PrivacidadRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/terminos': typeof TerminosRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
   '/savings': typeof AppSavingsRoute
@@ -97,7 +111,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidad': typeof PrivacidadRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/terminos': typeof TerminosRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
   '/savings': typeof AppSavingsRoute
@@ -112,7 +128,9 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidad': typeof PrivacidadRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/terminos': typeof TerminosRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/movements': typeof AppMovementsRoute
   '/_app/savings': typeof AppSavingsRoute
@@ -126,7 +144,9 @@ export interface FileRouteTypes {
     | '/'
     | '/eliminar-cuenta'
     | '/onboarding'
+    | '/privacidad'
     | '/robots.txt'
+    | '/terminos'
     | '/home'
     | '/movements'
     | '/savings'
@@ -138,7 +158,9 @@ export interface FileRouteTypes {
     | '/'
     | '/eliminar-cuenta'
     | '/onboarding'
+    | '/privacidad'
     | '/robots.txt'
+    | '/terminos'
     | '/home'
     | '/movements'
     | '/savings'
@@ -152,7 +174,9 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/eliminar-cuenta'
     | '/onboarding'
+    | '/privacidad'
     | '/robots.txt'
+    | '/terminos'
     | '/_app/home'
     | '/_app/movements'
     | '/_app/savings'
@@ -167,7 +191,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   EliminarCuentaRoute: typeof EliminarCuentaRoute
   OnboardingRoute: typeof OnboardingRoute
+  PrivacidadRoute: typeof PrivacidadRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  TerminosRoute: typeof TerminosRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -208,11 +234,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidad': {
+      id: '/privacidad'
+      path: '/privacidad'
+      fullPath: '/privacidad'
+      preLoaderRoute: typeof PrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/robots.txt': {
       id: '/robots.txt'
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terminos': {
+      id: '/terminos'
+      path: '/terminos'
+      fullPath: '/terminos'
+      preLoaderRoute: typeof TerminosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/home': {
@@ -292,7 +332,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   EliminarCuentaRoute: EliminarCuentaRoute,
   OnboardingRoute: OnboardingRoute,
+  PrivacidadRoute: PrivacidadRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  TerminosRoute: TerminosRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
