@@ -1,6 +1,7 @@
 // Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email.
 import { useStore } from "@tanstack/react-form";
 import { useNetworkState } from "expo-network";
+import { ObserveInteractiveMarker } from "expo-observe";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -95,6 +96,7 @@ export function WelcomeScreen() {
 				<TextButton label="Ya tengo cuenta" onPress={() => router.push("/sign-in")} />
 			</View>
 			<Toast place="screen" />
+			<ObserveInteractiveMarker />
 		</View>
 	);
 }
