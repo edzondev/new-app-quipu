@@ -104,6 +104,8 @@ test("delete expense returns the amount to its envelope", async () => {
 
 test("Luis cannot edit or delete Ana's expense", async () => {
 	const t = harness();
+	// Before Ana, who moves the clock back to October: the limits for everyone need time to go forward.
+	const luis = await signIn(t, "luis@correo.com", "Luis");
 	const ana = await anaOnOct20(t);
 	await ana.mutation(api.transactions.addExpense, {
 		amountCents: 5_000,
@@ -111,7 +113,6 @@ test("Luis cannot edit or delete Ana's expense", async () => {
 	});
 	const id = await expenseId(t);
 
-	const luis = await signIn(t, "luis@correo.com", "Luis");
 	await luis.mutation(api.profiles.completeOnboarding, { ...onboard, name: "Luis" });
 
 	await expect(
