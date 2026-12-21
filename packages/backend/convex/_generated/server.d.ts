@@ -41,6 +41,8 @@ type Env = {
   readonly RESEND_API_KEY: string | undefined;
   readonly RESEND_FROM: string;
   readonly REVENUECAT_WEBHOOK_SECRET: string;
+  readonly REVIEWER_EMAIL: string | undefined;
+  readonly REVIEWER_OTP: string | undefined;
   readonly SITE_URL: string;
 };
 

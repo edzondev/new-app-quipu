@@ -15,6 +15,9 @@ const app = defineApp({
 		RESEND_API_KEY: v.optional(v.string()),
 		RESEND_FROM: v.string(),
 		OTP_DELIVERY: v.optional(v.literal("log")),
+		// Google Play's review account: with both set, it signs in with this 6-digit code and has Plus.
+		REVIEWER_EMAIL: v.optional(v.string()),
+		REVIEWER_OTP: v.optional(v.string()),
 		POLAR_ORGANIZATION_TOKEN: v.string(),
 		POLAR_WEBHOOK_SECRET: v.string(),
 		POLAR_SERVER: v.union(v.literal("sandbox"), v.literal("production")),
