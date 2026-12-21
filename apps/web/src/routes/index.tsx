@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LANDING_THEME_SCRIPT } from "#/modules/landing/landing";
+import { LANDING_THEME_SCRIPT } from "#/modules/landing/theme";
 import landingCss from "#/modules/landing/landing.css?url";
 import { LandingPage } from "#/modules/landing/landing-page";
 
