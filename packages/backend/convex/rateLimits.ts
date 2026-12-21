@@ -11,6 +11,9 @@ const limiter = new RateLimiter(components.rateLimiter, {
 	codeEvery90s: { kind: "token bucket", rate: 1, period: 90 * SECOND, capacity: 1 },
 	codesPerHour: { kind: "fixed window", rate: 6, period: HOUR },
 
+	// For everyone together: whoever reports may have no session. It bounds what a stranger can write.
+	clientErrors: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
+
 	writes: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
 
 	aiPerMinute: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
@@ -44,6 +47,11 @@ export const reserveCodeSend = internalMutation({
 export async function limitWrites(ctx: MutationCtx, userId: string, count = 1) {
 	const result = await limiter.limit(ctx, "writes", { key: userId, count });
 	if (!result.ok) throw new ConvexError(TOO_FAST);
+}
+
+/** Whether one more error of the app fits in the logs. */
+export async function acceptClientError(ctx: MutationCtx) {
+	return (await limiter.limit(ctx, "clientErrors")).ok;
 }
 
 /** One for every call that OpenAI charges for. Rejecting undoes both counts: the mutation fails whole. */

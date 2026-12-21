@@ -17,6 +17,7 @@ import { SELLS_PLUS } from "@/features/plus";
 import { authClient } from "@/lib/auth-client";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, type Envelope } from "@/lib/budget";
 import { useSave } from "@/lib/form";
+import { report } from "@/lib/report";
 import { showToast } from "@/lib/toast";
 import {
 	Avatar,
@@ -49,15 +50,18 @@ import {
 import { useOpenCycle } from "@/lib/use-open-cycle";
 import { getAuthErrorMessage } from "./sign-in-rules";
 
-const PRIVACY_URL = "https://quipu-finance.app/privacidad";
+export const TERMS_URL = "https://quipu-finance.app/terminos";
+export const PRIVACY_URL = "https://quipu-finance.app/privacidad";
 
 /** The error message for closing the session, or "" when it closed. */
 async function signOut() {
 	try {
 		const { error } = await authClient.signOut();
+		if (error) report("cerrar sesión", error);
 		return error ? getAuthErrorMessage(error) : "";
-	} catch {
+	} catch (caught) {
 		// The call rejected instead of answering (no network).
+		report("cerrar sesión", caught);
 		return getAuthErrorMessage(null);
 	}
 }
@@ -81,7 +85,8 @@ function useExport() {
 			save(async () => {
 				const csv = await convex.query(api.transactions.exportCsv, {});
 				if (!csv) throw new ConvexError("Aún no tienes movimientos para exportar.");
-				await shareCsv(csv).catch(() => {
+				await shareCsv(csv).catch((caught) => {
+					report("exportar", caught);
 					throw new ConvexError("No pudimos armar el archivo. Inténtalo otra vez.");
 				});
 			}),
@@ -238,7 +243,7 @@ export function SettingsScreen() {
 				</View>
 
 				<View className="mt-3.5 flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
-					<Legal label="Términos" />
+					<Legal label="Términos" onPress={() => void Linking.openURL(TERMS_URL)} />
 					<Text className="font-sans text-xs text-muted-foreground">·</Text>
 					<Legal label="Privacidad" onPress={() => void Linking.openURL(PRIVACY_URL)} />
 					<Text className="font-sans text-xs text-muted-foreground">·</Text>

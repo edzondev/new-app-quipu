@@ -11,8 +11,9 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
 import { AppLock } from "@/features/lock";
-import { convexAuthClient } from "@/lib/auth-client";
-import { Loading, OfflinePill } from "@/lib/ui";
+import { authClient, convexAuthClient } from "@/lib/auth-client";
+import { report, reportUncaught } from "@/lib/report";
+import { LoadError, Loading, OfflinePill } from "@/lib/ui";
 import "../global.css";
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -24,17 +25,33 @@ const GestureRoot = withUniwind(GestureHandlerRootView);
 const convex = new ConvexReactClient(convexUrl, {
 	expectAuth: true,
 	unsavedChangesWarning: false,
+	logger: {
+		logVerbose: () => undefined,
+		log: console.log,
+		warn: console.warn,
+		// Why Convex rejected a session, or which mutation or action failed, is only said here.
+		error: (...args) => {
+			console.error(...args);
+			const line = args.join(" ");
+			// A ConvexError is an answer for the person, and the screen shows it.
+			if (!line.includes("ConvexError")) report("Convex", line);
+		},
+	},
 });
 
+reportUncaught();
+
 export default function RootLayout() {
+	// A new provider hands the session to Convex again.
+	const [attempt, setAttempt] = useState(0);
 	return (
 		<GestureRoot className="flex-1">
 			<KeyboardProvider>
 				<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-					<ConvexBetterAuthProvider client={convex} authClient={convexAuthClient}>
-						<RootStack />
-						<AppLock />
+					<ConvexBetterAuthProvider key={attempt} client={convex} authClient={convexAuthClient}>
+						<RootStack onRetry={() => setAttempt(attempt + 1)} />
 					</ConvexBetterAuthProvider>
+					<AppLock />
 				</SafeAreaListener>
 			</KeyboardProvider>
 		</GestureRoot>
@@ -50,18 +67,20 @@ const START: Record<Session, Href> = { out: "/welcome", setup: "/onboarding", in
 
 /**
  * Out → Bienvenida and Entrar; setup → Configuración; in → the tabs and the pages Ajustes opens. Each
- * group enters with a fade.
+ * group enters with a fade. If Convex rejects a session that Better Auth has open, it says so.
  */
-function RootStack() {
+function RootStack({ onRetry }: { onRetry: () => void }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
+	const { data: account, isRefetching, refetch } = authClient.useSession();
+	const rejected = !isLoading && !isAuthenticated && Boolean(account);
 	const profile = useQuery(api.profiles.myProfile, isAuthenticated ? {} : "skip");
-	const { isConnected } = useNetworkState();
+	const { isConnected, isInternetReachable } = useNetworkState();
 	const [last, setLast] = useState<Session | null>(null);
 	const dark = useUniwind().theme === "dark";
 	// Paints the screen behind the stack's transitions with the theme's paper.
 	const contentStyle = useResolveClassNames("bg-background");
 	let session: Session | null;
-	if (isLoading || (isAuthenticated && profile === undefined)) {
+	if (isLoading || rejected || (isAuthenticated && profile === undefined)) {
 		// Better Auth asks again each time the app comes back to the front. Without an account its
 		// screens stay meanwhile: the person went to their mail to read the code.
 		session = last === "out" ? last : null;
@@ -71,11 +90,23 @@ function RootStack() {
 		session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
 	}
 	if (session !== last) setLast(session);
+	// While Better Auth asks again, the session may turn out to be closed.
+	if (rejected && !isRefetching) {
+		return (
+			<LoadError
+				message="Algo salió mal. Inténtalo otra vez."
+				retry={() => {
+					void refetch();
+					onRetry();
+				}}
+			/>
+		);
+	}
 	if (!session) {
 		return (
 			<View className="flex-1 items-center justify-center bg-background">
 				<Loading />
-				{isConnected === false ? <OfflinePill /> : null}
+				{isConnected === false || isInternetReachable === false ? <OfflinePill /> : null}
 			</View>
 		);
 	}

@@ -2,6 +2,9 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { hideToast, readToast, showToast, undoToast } from "@/lib/toast";
 
+// It reaches expo-*, which Node cannot run.
+vi.mock("@/lib/report", () => ({ report: vi.fn() }));
+
 beforeEach(() => {
 	vi.useFakeTimers();
 });
