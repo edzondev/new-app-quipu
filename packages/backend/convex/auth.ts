@@ -27,6 +27,17 @@ if (polarServer) {
 	}
 }
 
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** Google Play's review account, only while both variables are set and the code has 6 digits. */
+export function reviewerEmail() {
+	const { REVIEWER_EMAIL, REVIEWER_OTP } = env;
+	if (!REVIEWER_EMAIL || !REVIEWER_OTP || !/^\d{6}$/.test(REVIEWER_OTP)) return null;
+	return normalizeEmail(REVIEWER_EMAIL);
+}
+
+export const isReviewerEmail = (email: string) => normalizeEmail(email) === reviewerEmail();
+
 const resend = new Resend(components.resend, { testMode: false });
 
 const authFunctions: AuthFunctions = internal.auth;
@@ -81,9 +92,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 					throw new APIError("BAD_REQUEST");
 				}
 				if (!("runMutation" in ctx)) throw new Error("OTP solo se envía desde una acción");
-				const email = String(authCtx.body?.email ?? "")
-					.trim()
-					.toLowerCase();
+				const email = normalizeEmail(String(authCtx.body?.email ?? ""));
 				const { ok } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
 				if (!ok) throw new APIError("TOO_MANY_REQUESTS");
 			}),
@@ -105,7 +114,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 				expiresIn: OTP_EXPIRES_IN_MINUTES * 60,
 				allowedAttempts: 3,
 				storeOTP: "hashed",
+				// Undefined lets Better Auth make its random code.
+				generateOTP: ({ email }) => (isReviewerEmail(email) ? env.REVIEWER_OTP : undefined),
 				sendVerificationOTP: async ({ email, otp }) => {
+					if (isReviewerEmail(email)) return;
 					if (env.OTP_DELIVERY === "log") {
 						console.log(`OTP ${email}: ${otp}`);
 						return;

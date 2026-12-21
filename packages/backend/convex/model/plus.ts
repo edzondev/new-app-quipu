@@ -1,6 +1,7 @@
 import { type Infer, v } from "convex/values";
 import { components } from "../_generated/api";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { authComponent, isReviewerEmail, reviewerEmail } from "../auth";
 type Ctx = QueryCtx | MutationCtx;
 
 // Paid states, by status alone: Polar's webhook moves the status when a period ends. past_due is
@@ -41,9 +42,16 @@ async function hasPolarPlus(ctx: Ctx, userId: string) {
 	return all.some((row) => PAID_STATUSES.includes(row.status));
 }
 
+async function isReviewer(ctx: Ctx, userId: string) {
+	if (!reviewerEmail()) return false; // no user read while the review account is off
+	const user = await authComponent.getAnyUserById(ctx, userId);
+	return user !== null && isReviewerEmail(user.email);
+}
+
 /** Who paid for Plus and where to manage it: Polar first when both pay. Null without Plus. */
 export async function getPlusStatus(ctx: Ctx, userId: string): Promise<Infer<typeof plusStatus>> {
-	if (await hasPolarPlus(ctx, userId)) {
+	// Google Play's review account has Plus without paying: it shows as an active web plan.
+	if ((await hasPolarPlus(ctx, userId)) || (await isReviewer(ctx, userId))) {
 		return { source: "polar", manageUrl: `${env.SITE_URL}/settings` };
 	}
 	const play = await getPlayRow(ctx, userId);
