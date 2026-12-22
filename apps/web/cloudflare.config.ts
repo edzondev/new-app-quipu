@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: mode === "develop",
 			previewUrls: false,
-			domains: mode === "prod" ? ["beta.quipu-finance.app"] : [],
+			domains: mode === "prod" ? ["quipu-finance.app"] : [],
 			// No cachear respuestas SSR autenticadas.
 			cache: { enabled: false },
 			observability: {
