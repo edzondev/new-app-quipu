@@ -5,11 +5,11 @@ import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
 import { CANNOT_ANSWER, TOO_MANY_MOVEMENTS } from "../shared/messages";
 import { ruleFor, ruleKey } from "../shared/rules";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { action, type ActionCtx } from "./_generated/server";
 import { answerResult, PERIODS } from "./balances";
 import { findSimilar, startAiCall } from "./embeddings";
-import { requireUser } from "./profiles";
+import { requireTerms, requireUser } from "./profiles";
 import type { Rule } from "./rules";
 import { envelope, extraType, spendable } from "./schema";
 import { amountSchema, MAX_AT_ONCE, NOTE_MAX } from "./transactions";
@@ -47,6 +47,9 @@ const reading = v.union(
 	v.object({ kind: v.literal("rule"), rule: saidRule }),
 );
 type Reading = Infer<typeof reading>;
+
+const setup = v.object({ incomeCents: amountCents, todayCents: amountCents });
+type Setup = Infer<typeof setup>;
 
 /** A concept the person already noted and the envelope they chose for it. */
 type Example = { concepto: string; tipo: Infer<typeof envelope> };
@@ -311,9 +314,11 @@ export const interpret = action({
 /** Reads «gano 2500 y hoy tengo 800» in Configuración. Null is what the phrase does not say. */
 export const interpretSetup = action({
 	args: { text: v.string() },
-	returns: v.object({ incomeCents: amountCents, todayCents: amountCents }),
-	handler: async (ctx, { text }) => {
+	returns: setup,
+	handler: async (ctx, { text }): Promise<Setup> => {
 		const { _id: userId } = await requireUser(ctx);
+		const profile = await ctx.runQuery(api.profiles.myProfile, {});
+		requireTerms(profile?.termsAccepted ?? false);
 		return await interpretSetupPhrase(await startAiCall(ctx, userId, text));
 	},
 });

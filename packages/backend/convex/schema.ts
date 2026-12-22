@@ -47,6 +47,8 @@ export default defineSchema({
 	profiles: defineTable({
 		userId: v.string(),
 		plan: v.optional(plan),
+		/** The version of the Términos and the Privacidad the person accepted last, and when. */
+		terms: v.optional(v.object({ version: v.string(), acceptedAt: v.number() })),
 	}).index("by_userId", ["userId"]),
 
 	cycles: defineTable({

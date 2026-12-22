@@ -74,16 +74,22 @@ export default function RootLayout() {
 	);
 }
 
-/** Out: no account. Setup: an account without a plan. In: the tabs. */
-type Session = "out" | "setup" | "in";
+/** Out: no account. Terms: the version in force is not accepted. Setup: no plan yet. In: the tabs. */
+type Session = "out" | "terms" | "setup" | "in";
 
 // Where each session starts. Without it a guarded screen falls back to the first free route in
 // file order (Código, for no session), not to the first screen listed here.
-const START: Record<Session, Href> = { out: "/welcome", setup: "/onboarding", in: "/" };
+const START: Record<Session, Href> = {
+	out: "/welcome",
+	terms: "/terms",
+	setup: "/onboarding",
+	in: "/",
+};
 
 /**
- * Out → Bienvenida and Entrar; setup → Configuración; in → the tabs and the pages Ajustes opens. Each
- * group enters with a fade. If Convex rejects a session that Better Auth has open, it says so.
+ * Out → Bienvenida and Entrar; terms → Antes de seguir; setup → Configuración; in → the tabs and the
+ * pages Ajustes opens. Each group enters with a fade. If Convex rejects a session that Better Auth has
+ * open, it says so.
  */
 function RootStack({ onRetry }: { onRetry: () => void }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
@@ -103,7 +109,9 @@ function RootStack({ onRetry }: { onRetry: () => void }) {
 	} else {
 		// A null profile with a token: the session was closed elsewhere while the token is still valid.
 		// That is no account, not an account without a plan.
-		session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
+		if (!isAuthenticated || !profile) session = "out";
+		else if (!profile.termsAccepted) session = "terms";
+		else session = profile.plan ? "in" : "setup";
 	}
 	if (session !== last) setLast(session);
 	// With no one in, Quipu does not read the bank's notices. While it loads, nothing changes.
@@ -139,6 +147,9 @@ function RootStack({ onRetry }: { onRetry: () => void }) {
 					<Stack.Screen name="sign-up" />
 					<Stack.Screen name="code" />
 					<Stack.Screen name="sign-in" />
+				</Stack.Protected>
+				<Stack.Protected guard={session === "terms"} redirectTo={START[session]}>
+					<Stack.Screen name="terms" options={{ animation: "fade" }} />
 				</Stack.Protected>
 				<Stack.Protected guard={session === "setup"} redirectTo={START[session]}>
 					<Stack.Screen name="onboarding" options={{ animation: "fade" }} />

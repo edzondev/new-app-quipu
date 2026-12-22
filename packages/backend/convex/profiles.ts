@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
+import { TERMS_VERSION } from "../shared/terms";
 import {
 	applyIncome,
 	createFirstCycle,
@@ -10,6 +11,7 @@ import {
 	ZERO_AMOUNTS,
 } from "./cycles";
 import { components } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
 	type ActionCtx,
 	type MutationCtx,
@@ -33,6 +35,18 @@ export function getProfile(ctx: QueryCtx, userId: string) {
 		.unique();
 }
 
+function hasAcceptedTerms(profile: Doc<"profiles"> | null) {
+	return profile?.terms?.version === TERMS_VERSION;
+}
+
+/**
+ * Nothing about the person's money before they accept. The apps ask first, in «Antes de seguir», so
+ * only an app from before that screen gets this answer.
+ */
+export function requireTerms(accepted: boolean) {
+	if (!accepted) throw new ConvexError("Actualiza Quipu para continuar.");
+}
+
 export const myProfile = query({
 	args: {},
 	returns: v.union(
@@ -43,6 +57,8 @@ export const myProfile = query({
 			name: v.string(),
 			email: v.string(),
 			plan: v.union(plan, v.null()),
+			/** False until they accept the version in force: «Antes de seguir» goes first. */
+			termsAccepted: v.boolean(),
 		}),
 	),
 	handler: async (ctx) => {
@@ -54,6 +70,7 @@ export const myProfile = query({
 			name: user.name,
 			email: user.email,
 			plan: profile?.plan ?? null,
+			termsAccepted: hasAcceptedTerms(profile),
 		};
 	},
 });
@@ -63,8 +80,22 @@ async function requireProfile(ctx: MutationCtx) {
 	const profile = await getProfile(ctx, user._id);
 	// Signing in again does not rerun Better Auth's user creation trigger.
 	const profileId = profile?._id ?? (await ctx.db.insert("profiles", { userId: user._id }));
-	return { user, profileId, plan: profile?.plan };
+	return { user, profile, profileId };
 }
+
+/** «Antes de seguir»: keeps which version the person accepted and when they first did. */
+export const acceptTerms = mutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { profile, profileId } = await requireProfile(ctx);
+		if (hasAcceptedTerms(profile)) return null;
+		await ctx.db.patch("profiles", profileId, {
+			terms: { version: TERMS_VERSION, acceptedAt: Date.now() },
+		});
+		return null;
+	},
+});
 
 /** The name lives in Better Auth's user, not in the profile. */
 function saveUserName(ctx: MutationCtx, userId: string, name: string) {
@@ -84,7 +115,8 @@ export const completeOnboarding = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, { name, split: splitValue, todayCents, ...planValue }) => {
-		const { user, profileId, plan: currentPlan } = await requireProfile(ctx);
+		const { user, profile, profileId } = await requireProfile(ctx);
+		requireTerms(hasAcceptedTerms(profile));
 
 		const cleanName = z.string().check(z.trim(), z.minLength(1), z.maxLength(40)).safeParse(name);
 		const day =
@@ -100,7 +132,7 @@ export const completeOnboarding = mutation({
 		)
 			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 
-		if (currentPlan) return null;
+		if (profile?.plan) return null;
 
 		// Same mutation as the plan, so a plan never exists without a name.
 		await saveUserName(ctx, user._id, cleanName.data);

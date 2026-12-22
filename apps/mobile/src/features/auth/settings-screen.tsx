@@ -54,7 +54,7 @@ export const TERMS_URL = "https://quipu-finance.app/terminos";
 export const PRIVACY_URL = "https://quipu-finance.app/privacidad";
 
 /** The error message for closing the session, or "" when it closed. */
-async function signOut() {
+export async function signOut() {
 	try {
 		const { error } = await authClient.signOut();
 		if (error) report("cerrar sesión", error);

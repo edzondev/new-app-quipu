@@ -1,5 +1,5 @@
 import { safeRedirect } from "#/lib/safe-redirect";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient, reloadTo } from "#/lib/auth-client";
 import { EmailStep } from "#/modules/auth/components/email-step";
@@ -10,6 +10,9 @@ export const Route = createFileRoute("/_auth/sign-in")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
 		redirect: safeRedirect(search.redirect),
 	}),
+	beforeLoad: ({ context, search }) => {
+		if (context.isAuthenticated) throw redirect({ to: safeRedirect(search.redirect) });
+	},
 	component: SignInPage,
 });
 

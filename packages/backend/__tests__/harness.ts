@@ -64,9 +64,17 @@ async function login(t: Harness, email: string, name: string) {
 	return { user, session };
 }
 
-export async function signIn(t: Harness, email: string, name: string) {
+/** Their code was right and nothing else: «Antes de seguir» comes next. */
+export async function enter(t: Harness, email: string, name: string) {
 	const { user, session } = await login(t, email, name);
 	return t.withIdentity({ subject: user._id, sessionId: session._id });
+}
+
+/** In, with the terms accepted. */
+export async function signIn(t: Harness, email: string, name: string) {
+	const as = await enter(t, email, name);
+	await as.mutation(api.profiles.acceptTerms, {});
+	return as;
 }
 
 async function signUp(t: Harness, email: string, name: string) {
@@ -83,7 +91,9 @@ async function signUp(t: Harness, email: string, name: string) {
 		model: "session",
 		where: [{ field: "userId", value: user._id }],
 	});
-	return { as: t.withIdentity({ subject: user._id, sessionId: session._id }), userId: user._id };
+	const as = t.withIdentity({ subject: user._id, sessionId: session._id });
+	await as.mutation(api.profiles.acceptTerms, {});
+	return { as, userId: user._id };
 }
 
 const monthly15 = {

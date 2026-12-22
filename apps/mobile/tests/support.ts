@@ -27,7 +27,6 @@ export async function sendCode({ app, screen }: Ui) {
 		await screen.getByText("Empezar").tap();
 		await screen.getByRole("textbox", "Nombre").fill(name);
 		await screen.getByRole("textbox", "Correo").fill(email);
-		await screen.getByRole("checkbox").tap();
 		await screen.getByText("Continuar").tap();
 		await screen.getByText("Revisa tu correo").waitFor();
 		return await code.read();
@@ -36,10 +35,18 @@ export async function sendCode({ app, screen }: Ui) {
 	}
 }
 
-/** Configuración of a new account. */
-export async function setUp(ui: Ui) {
+/** Antes de seguir of a new account. */
+export async function enter(ui: Ui) {
 	const code = await sendCode(ui);
 	await ui.screen.getByRole("textbox", "Código de 6 dígitos").fill(code);
+	await ui.screen.getByText("Antes de seguir").waitFor();
+}
+
+/** Configuración of a new account. */
+export async function setUp(ui: Ui) {
+	await enter(ui);
+	await ui.screen.getByRole("checkbox").tap();
+	await ui.screen.getByText("Continuar").tap();
 	await ui.screen.getByText("¿Cuánto ganas y cuánto tienes hoy?").waitFor();
 }
 

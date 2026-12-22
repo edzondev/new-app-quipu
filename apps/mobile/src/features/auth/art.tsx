@@ -1,5 +1,5 @@
-// The design's illustration (docs/diseno-v2/Main.dc.html). First use is where Quipu allows itself
-// some delight: the welcome quipu draws itself.
+// The design's illustrations (docs/diseno-v2/Main.dc.html). First use is where Quipu allows itself
+// some delight: the welcome quipu draws itself, and accepting ties a knot.
 import { useEffect } from "react";
 import Animated, {
 	type SharedValue,
@@ -300,5 +300,54 @@ export function WelcomeArt() {
 			))}
 			<AnimatedCircle cx={182} fill={clay} animatedProps={beadProps} />
 		</Svg>
+	);
+}
+
+/** Antes de seguir: a cord without knots, until the person accepts. */
+export function ConsentArt({ tied }: { tied: boolean }) {
+	const warm = useColor("--color-warm");
+	const ink = useColor("--color-foreground");
+	const clay = useColor("--color-primary");
+	return (
+		<Svg width={150} height={150} viewBox="0 0 150 150">
+			<Circle cx={75} cy={75} r={70} fill={warm} />
+			<Path
+				d="M30 49C58 55 92 55 120 49"
+				stroke={ink}
+				strokeWidth={5}
+				fill="none"
+				strokeLinecap="round"
+			/>
+			<Circle cx={29} cy={49} r={5.6} fill={ink} />
+			<Path
+				d="M75 54C78 76 72 98 75 118"
+				stroke={clay}
+				strokeWidth={4.6}
+				fill="none"
+				strokeLinecap="round"
+			/>
+			<Circle cx={75} cy={118} r={4} fill={clay} />
+			{tied ? <ConsentKnot /> : null}
+		</Svg>
+	);
+}
+
+/** Its own component, so that it pops in each time the box is ticked. */
+function ConsentKnot() {
+	const dark = useColor("--color-primary-strong");
+	const paper = useColor("--color-background");
+	const progress = useOnce(0, 320, knotEasing);
+	const animatedProps = useAnimatedProps(() => ({ opacity: Math.min(1, progress.value) }));
+	return (
+		<AnimatedG animatedProps={animatedProps}>
+			<Rect x={65} y={73} width={20} height={31} rx={9.5} fill={dark} />
+			<Path
+				d="M68.5 84l13 -4M68.5 91l13 -4M68.5 98l13 -4"
+				stroke={paper}
+				strokeOpacity={0.6}
+				strokeWidth={1.6}
+				strokeLinecap="round"
+			/>
+		</AnimatedG>
 	);
 }
