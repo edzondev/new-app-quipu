@@ -1,7 +1,7 @@
 import { getLimaDate } from "@quipu/backend/shared/format";
 import { formatPastDay } from "#/lib/dates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogClose,
@@ -11,6 +11,7 @@ import {
 	AlertDialogTitle,
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
+import { useSingleMutation } from "#/hooks/use-single-mutation";
 import { authClient } from "#/lib/auth-client";
 import { type AuthError, getAuthErrorMessage } from "#/lib/auth-errors";
 import { EYEBROW } from "#/lib/typography";
@@ -73,25 +74,10 @@ function PasskeyRow({ passkey, today }: { passkey: Passkey; today: string }) {
 export function PasskeysSection({ today }: { today: string }) {
 	const queryClient = useQueryClient();
 	const passkeys = useQuery(passkeysQuery);
-	const add = useMutation<unknown, NonNullable<AuthError>>({
+	const add = useSingleMutation<unknown, NonNullable<AuthError>>({
 		mutationFn: () => unwrap(authClient.passkey.addPasskey()),
 		onSuccess: () => queryClient.invalidateQueries(passkeysQuery),
 	});
-	// Not `add.isPending`: the button only learns about it a render later, and a fast double click
-	// has already sent a second request by then.
-	const adding = useRef(false);
-
-	async function addPasskey() {
-		if (adding.current) return;
-		adding.current = true;
-		try {
-			await add.mutateAsync();
-		} catch {
-			// The failure is already in `add.error`, shown below.
-		} finally {
-			adding.current = false;
-		}
-	}
 
 	return (
 		<section aria-labelledby="passkeys-title">
@@ -122,7 +108,7 @@ export function PasskeysSection({ today }: { today: string }) {
 				size="xl"
 				className="mt-4 rounded-full"
 				loading={add.isPending}
-				onClick={addPasskey}
+				onClick={() => add.mutate()}
 			>
 				Agregar una llave
 			</Button>

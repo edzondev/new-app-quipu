@@ -433,12 +433,21 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@ai-sdk/openai':
+        specifier: ^4.0.134
+        version: 4.0.134(zod@4.6.7)
       '@babel/core':
         specifier: 8.1.7
         version: 8.1.7
       '@cloudflare/vite-plugin':
         specifier: 2.0.3
         version: 2.0.3(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(workerd@1.20261208.1)
+      '@e2e-dev/core':
+        specifier: ^0.26.1
+        version: 0.26.1(ai@7.1.5(zod@4.6.7))
+      '@e2e-dev/web':
+        specifier: ^0.17.2
+        version: 0.17.2(@e2e-dev/core@0.26.1(ai@7.1.5(zod@4.6.7)))(e2e@0.26.1(@ai-sdk/openai@4.0.134(zod@4.6.7))(ai@7.1.5(zod@4.6.7)))
       '@rolldown/plugin-babel':
         specifier: 0.3.2
         version: 0.3.2(@babel/core@8.1.7)(@babel/runtime@8.1.7)(rolldown@1.4.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -463,12 +472,18 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.7)(@babel/runtime@8.1.7)(rolldown@1.4.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      ai:
+        specifier: ^7.0.0
+        version: 7.1.5(zod@4.6.7)
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
       cf:
         specifier: 1.1.0
         version: 1.1.0(@types/node@26.6.12)
+      e2e:
+        specifier: ^0.26.1
+        version: 0.26.1(@ai-sdk/openai@4.0.134(zod@4.6.7))(ai@7.1.5(zod@4.6.7))
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -1346,6 +1361,17 @@ packages:
     peerDependenciesMeta:
       ai:
         optional: true
+      e2e:
+        optional: true
+
+  '@e2e-dev/web@0.17.2':
+    resolution: {integrity: sha512-GmEQ1sSdRbSgmEDvtEVvbVTK3fNouQmPgmRUnBUOLSF0I2uRtzweBPEauzKUiLBGzeg0vQrU2ZBRML659/odNA==}
+    engines: {node: ^22.22.3 || >=24.8.0}
+    hasBin: true
+    peerDependencies:
+      '@e2e-dev/core': '>=0.25.1 <1'
+      e2e: '>=0.25.1 <1'
+    peerDependenciesMeta:
       e2e:
         optional: true
 
@@ -6649,6 +6675,11 @@ packages:
     resolution: {integrity: sha512-nDywThFk1i4BQK4twPQ6TA4RT8bDY96yeuCVBWL3ePARCiEKDRSrNGbFIgUJpLp+XeIR65v8ra7WuJOFUBtkMA==}
     engines: {node: '>=8'}
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   plist@3.1.1:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
@@ -8783,6 +8814,13 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       ai: 7.1.5(zod@4.6.7)
+      e2e: 0.26.1(@ai-sdk/openai@4.0.134(zod@4.6.7))(ai@7.1.5(zod@4.6.7))
+
+  '@e2e-dev/web@0.17.2(@e2e-dev/core@0.26.1(ai@7.1.5(zod@4.6.7)))(e2e@0.26.1(@ai-sdk/openai@4.0.134(zod@4.6.7))(ai@7.1.5(zod@4.6.7)))':
+    dependencies:
+      '@e2e-dev/core': 0.26.1(ai@7.1.5(zod@4.6.7))
+      playwright-core: 1.65.1
+    optionalDependencies:
       e2e: 0.26.1(@ai-sdk/openai@4.0.134(zod@4.6.7))(ai@7.1.5(zod@4.6.7))
 
   '@edge-runtime/primitives@6.0.0': {}
@@ -14962,6 +15000,8 @@ snapshots:
   pkg-up@3.1.0:
     dependencies:
       find-up: 3.0.0
+
+  playwright-core@1.65.1: {}
 
   plist@3.1.1:
     dependencies:

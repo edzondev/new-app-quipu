@@ -29,6 +29,9 @@ test("creates a goal with a trimmed name and nothing saved yet", async () => {
 	await expect(as.mutation(api.goals.add, { name: "Laptop", targetCents: 0 })).rejects.toThrow(
 		"Revisa los datos e inténtalo otra vez.",
 	);
+	await expect(
+		as.mutation(api.goals.add, { name: "Casa", targetCents: 100_000_001 }),
+	).rejects.toThrow("El monto máximo es S/ 1 000 000");
 });
 
 test("editing a goal's name and amount keeps its month and what it has saved", async () => {

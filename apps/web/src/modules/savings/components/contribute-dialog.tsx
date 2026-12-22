@@ -1,8 +1,8 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
-import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
+import { useSingleMutation } from "#/hooks/use-single-mutation";
 import { readError } from "#/lib/read-error";
 import { formatCents } from "@quipu/backend/shared/format";
 import { parseCents } from "#/lib/budget";
@@ -28,7 +28,7 @@ export function ContributeForm({
 	const update = useConvexMutation(api.transactions.updateSaving);
 	const remove = useConvexMutation(api.transactions.deleteSaving);
 	const amountCents = parseCents(value);
-	const save = useMutation({
+	const save = useSingleMutation({
 		mutationFn: async (deleting: boolean) => {
 			if (row && deleting) return remove({ id: row.id });
 

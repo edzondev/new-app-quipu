@@ -1,8 +1,8 @@
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
 
-import { useMutation } from "@tanstack/react-query";
 import type { FunctionArgs } from "convex/server";
+import { useSingleMutation } from "#/hooks/use-single-mutation";
 import { readError } from "#/lib/read-error";
 import type { Kind, Movement } from "./movement-draft";
 
@@ -33,7 +33,7 @@ export function useMovementActions(onDone: () => void) {
 	const updateIncome = useConvexMutation(api.transactions.updateIncome);
 	const deleteIncome = useConvexMutation(api.transactions.deleteIncome);
 
-	const action = useMutation({
+	const action = useSingleMutation({
 		mutationFn: async (command: Command) => {
 			switch (command.kind) {
 				case "delete": {

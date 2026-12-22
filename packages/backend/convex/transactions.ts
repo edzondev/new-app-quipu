@@ -15,7 +15,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 import { deleteEmbedding, refreshEmbedding } from "./embeddings";
 import { hasPlus } from "./model/plus";
-import { NEED_PLUS } from "../shared/messages";
+import { MAX_AMOUNT_CENTS, NEED_PLUS, OVER_MAX_AMOUNT } from "../shared/messages";
 import { amounts, envelope, extraType, movementKind, spendable } from "./schema";
 
 const AMOUNT_KEYS = {
@@ -28,7 +28,7 @@ const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
 export const NOTE_MAX = 40;
 export const amountSchema = z
 	.int(BAD_INPUT)
-	.check(z.positive(BAD_INPUT), z.maximum(100_000_000, "El monto máximo es S/ 1 000 000"));
+	.check(z.positive(BAD_INPUT), z.maximum(MAX_AMOUNT_CENTS, OVER_MAX_AMOUNT));
 const movement = z.object({
 	amountCents: amountSchema,
 	note: z.optional(z.string().check(z.trim(), z.maxLength(NOTE_MAX, BAD_INPUT))),
