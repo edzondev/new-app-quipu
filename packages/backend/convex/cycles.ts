@@ -285,10 +285,11 @@ export const ensureOpen = mutation({
 	},
 });
 
+/** Whole percentages, as the apps show them: with decimals the sum is not exact. */
 export function isSplit({ needs, wants, savings }: Split) {
 	return (
-		[needs, wants, savings].every((part) => part >= 0 && part <= 100) &&
-		Math.round((needs + wants + savings) * 100) === 10000
+		[needs, wants, savings].every((part) => Number.isInteger(part) && part >= 0) &&
+		needs + wants + savings === 100
 	);
 }
 

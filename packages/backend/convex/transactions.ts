@@ -359,19 +359,9 @@ export const addIncome = mutation({
 });
 
 /**
- * The new amount goes where the old one went, in the same proportions: the reparto may have changed
- * since, and correcting an income must not move what was already split.
+ * Correcting the amount splits it again from zero with the reparto of today, as if it had just been
+ * noted. Changing only the concept moves no money.
  */
-function reallocate(
-	{ amountCents: old, allocation }: Extract<Doc<"transactions">, { kind: "income" }>,
-	amountCents: number,
-): EnvelopeAmounts {
-	if (amountCents === old) return allocation;
-	const wantsCents = Math.floor((amountCents * allocation.wantsCents) / old);
-	const savingsCents = Math.floor((amountCents * allocation.savingsCents) / old);
-	return { needsCents: amountCents - wantsCents - savingsCents, wantsCents, savingsCents };
-}
-
 export const updateIncome = mutation({
 	args: {
 		id: v.id("transactions"),
@@ -379,21 +369,21 @@ export const updateIncome = mutation({
 		note: v.optional(v.string()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { id, amountCents, note }) => {
+	handler: async (ctx, { id, ...fields }) => {
 		const { cycle, row } = await requireOwnOpenRow(ctx, id, "income");
 		if (row.kind !== "income") throw new ConvexError(NOT_FOUND);
-		const result = movement.safeParse({ amountCents, note });
-		if (!result.success) throw new ConvexError(result.error.issues[0]?.message ?? BAD_INPUT);
-		const allocation = reallocate(row, amountCents);
-		const envelopes = addAmounts(
-			subtractAmounts(cycle.envelopes, row.forNextCycle ? ZERO_AMOUNTS : row.allocation),
-			allocation,
-		);
-		if (envelopes.savingsCents < 0) throw new ConvexError(INCOME_ALREADY_SAVED);
-		const cleanNote = result.data.note || undefined;
-		await ctx.db.patch("transactions", id, { amountCents, allocation, note: cleanNote });
-		if (!row.forNextCycle) await ctx.db.patch("cycles", cycle._id, { envelopes });
-		await refreshEmbedding(ctx, id, cleanNote, row.note);
+		const { amountCents, note } = checkMovement(fields);
+		const allocation =
+			amountCents === row.amountCents
+				? row.allocation
+				: applyIncome(ZERO_AMOUNTS, amountCents, cycle.split, row.toSavings).allocation;
+		if (!row.forNextCycle) {
+			const envelopes = addAmounts(subtractAmounts(cycle.envelopes, row.allocation), allocation);
+			if (envelopes.savingsCents < 0) throw new ConvexError(INCOME_ALREADY_SAVED);
+			await ctx.db.patch("cycles", cycle._id, { envelopes });
+		}
+		await ctx.db.patch("transactions", id, { amountCents, allocation, note });
+		await refreshEmbedding(ctx, id, note, row.note);
 
 		return null;
 	},
