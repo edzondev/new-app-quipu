@@ -1,7 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
-import { applyIncome, createFirstCycle, isSplit, ZERO_AMOUNTS } from "./cycles";
+import {
+	applyIncome,
+	createFirstCycle,
+	isSplit,
+	requireWritableOpenCycle,
+	setCyclePayday,
+	ZERO_AMOUNTS,
+} from "./cycles";
 import { components } from "./_generated/api";
 import {
 	type ActionCtx,
@@ -11,7 +18,6 @@ import {
 	query,
 } from "./_generated/server";
 import { authComponent } from "./auth";
-import { limitWrites } from "./rateLimits";
 import { plan, split } from "./schema";
 
 export function requireUser(ctx: QueryCtx | ActionCtx) {
@@ -118,20 +124,20 @@ export const completeOnboarding = mutation({
 });
 
 /**
- * Ciclo de cobro: the day of the month the person is paid. The open cycle ends when it was going to,
- * and the next one is the first with the new day.
+ * Ciclo de cobro: the day of the month the person is paid. The open cycle ends the day before, and
+ * the next one starts on it.
  */
 export const setPayday = mutation({
 	args: { day: v.number() },
 	returns: v.null(),
 	handler: async (ctx, { day }) => {
-		const { _id: userId } = await requireUser(ctx);
-		await limitWrites(ctx, userId);
+		const { userId, cycle, today } = await requireWritableOpenCycle(ctx);
 		const profile = await getProfile(ctx, userId);
 		// «Cada mes» is what the screen says: a weekly or biweekly plan keeps its own day.
 		if (!monthDay.safeParse(day).success || profile?.plan?.cadence !== "monthly")
 			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
 		await ctx.db.patch("profiles", profile._id, { plan: { ...profile.plan, cycleStartDay: day } });
+		await setCyclePayday(ctx, cycle, day, today);
 		return null;
 	},
 });

@@ -3,9 +3,18 @@
 import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import type { Doc, Id } from "../convex/_generated/dataModel";
-import { getLimaDate, splitIncome } from "../shared/format";
-import { DAY, type Harness, harness, onboardUser } from "./harness";
+import { splitIncome } from "../shared/format";
+import {
+	ana,
+	DAY,
+	expectItAddsUp,
+	expectRefused,
+	expectSplit,
+	goTo,
+	person,
+	type Split,
+	stored,
+} from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -15,109 +24,6 @@ const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
 const NOT_FOUND = "No encontramos este dato.";
 const ALREADY_SAVED = "Ya usaste parte de este ingreso en tu ahorro.";
 const MAX_CENTS = 100_000_000;
-
-type Split = { needs: number; wants: number; savings: number };
-type Extra = { type: "bonus"; toSavings: boolean };
-
-const goTo = (day: string) => vi.setSystemTime(new Date(`${day}T17:00:00Z`));
-
-/** onboardUser: S/ 500 at 60/20/20, so S/ 300, S/ 100 and S/ 100. Cycle from 20 Oct to 14 Nov. */
-async function person(t: Harness, email: string, name: string) {
-	const { as, userId } = await onboardUser(t, email, name);
-	const home = () => as.query(api.balances.getHome, { today: getLimaDate() });
-	const rows = async () => (await as.query(api.transactions.list, { today: getLimaDate() })).rows;
-	const row = async (id: Id<"transactions">) => (await rows()).find((one) => one.id === id);
-	const note = async (amountCents: number, extra?: Extra, forNextCycle?: boolean) => {
-		const [id] = await as.mutation(api.transactions.addMovements, {
-			movements: [{ kind: "income", amountCents, extra, forNextCycle }],
-		});
-		if (!id) throw new Error("The income was not saved");
-		return id;
-	};
-	const correct = (id: Id<"transactions">, amountCents: number, concept?: string) =>
-		as.mutation(api.transactions.updateIncome, { id, amountCents, note: concept });
-	const setSplit = (split: Split) => as.mutation(api.cycles.setSplit, { split });
-	const spend = (amountCents: number, envelope: "needs" | "wants" = "needs") =>
-		as.mutation(api.transactions.addExpense, { amountCents, envelope });
-	const save = (amountCents: number, goalId?: Id<"goals">) =>
-		as.mutation(api.transactions.addSaving, { amountCents, goalId });
-	return { t, as, userId, home, rows, row, note, correct, setSplit, spend, save };
-}
-
-type Person = Awaited<ReturnType<typeof person>>;
-const ana = () => person(harness(), "ana@correo.com", "Ana");
-
-/** Everything the server keeps of a person: their cycles, their movements and their goals. */
-function stored({ t, userId }: Person) {
-	return t.run(async (ctx) => {
-		const cycles: Doc<"cycles">[] = [];
-		const movements: Doc<"transactions">[] = [];
-		const goals: Doc<"goals">[] = [];
-		for await (const one of ctx.db.query("cycles")) if (one.userId === userId) cycles.push(one);
-		for await (const one of ctx.db.query("transactions"))
-			if (one.userId === userId) movements.push(one);
-		for await (const one of ctx.db.query("goals")) if (one.userId === userId) goals.push(one);
-		return { cycles, movements, goals };
-	});
-}
-
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-
-/** No cent is lost or made up: what came in is in an envelope, spent or saved. */
-async function expectItAddsUp(who: Person) {
-	const { cycles, movements } = await stored(who);
-	const open = cycles.filter((cycle) => cycle.closedAt === undefined);
-	expect(open).toHaveLength(1);
-	const [cycle] = open;
-	if (!cycle) throw new Error("No open cycle");
-	const { envelopes, carryIn, movedCents = 0 } = cycle;
-
-	const incomes = movements.flatMap((one) => (one.kind === "income" ? [one] : []));
-	for (const { allocation, amountCents, toSavings } of incomes) {
-		const parts = [allocation.needsCents, allocation.wantsCents, allocation.savingsCents];
-		expect(sum(parts)).toBe(amountCents);
-		expect(parts.every((part) => Number.isSafeInteger(part) && part >= 0)).toBe(true);
-		if (toSavings) expect(allocation.savingsCents).toBe(amountCents);
-	}
-
-	const received = incomes.filter((one) => !one.forNextCycle);
-	const amountsOf = (kind: "expense" | "saving") =>
-		sum(movements.filter((one) => one.kind === kind).map((one) => one.amountCents));
-	expect(envelopes.needsCents + envelopes.wantsCents + envelopes.savingsCents).toBe(
-		sum(received.map((one) => one.amountCents)) - amountsOf("expense") - amountsOf("saving"),
-	);
-
-	// Necesidades and Gustos, each on its own, from the movements of the open cycle.
-	const here = received.filter((one) => one.cycleId === cycle._id);
-	const spentFrom = (envelope: "needs" | "wants") =>
-		sum(
-			movements.flatMap((one) =>
-				one.kind === "expense" && one.cycleId === cycle._id && one.envelope === envelope
-					? [one.amountCents]
-					: [],
-			),
-		);
-	expect(envelopes.needsCents).toBe(
-		carryIn.needsCents +
-			sum(here.map((one) => one.allocation.needsCents)) -
-			spentFrom("needs") -
-			movedCents,
-	);
-	expect(envelopes.wantsCents).toBe(
-		carryIn.wantsCents +
-			sum(here.map((one) => one.allocation.wantsCents)) -
-			spentFrom("wants") +
-			movedCents,
-	);
-	expect(envelopes.savingsCents).toBeGreaterThanOrEqual(0);
-}
-
-/** What was refused left everything as it was. */
-async function expectRefused(who: Person, change: () => Promise<unknown>, message: string) {
-	const before = await stored(who);
-	await expect(change()).rejects.toThrow(message);
-	expect(await stored(who)).toEqual(before);
-}
 
 describe("a typo and its correction", () => {
 	test("S/ 100 → S/ 0.01 → S/ 100 is back in the three envelopes", async () => {
@@ -219,10 +125,11 @@ describe("after changing Sobres in Ajustes", () => {
 		const id = await who.note(10_000);
 		await who.setSplit(TODAY_SPLIT);
 		await who.correct(id, 20_000);
+		// S/ 500 and S/ 200.
 		expect(await who.home()).toMatchObject({
-			needsCents: 30_000 + 2_000,
+			needsCents: 5_000 + 2_000,
 			wantsCents: 10_000 + 4_000,
-			savingsCents: 10_000 + 14_000,
+			savingsCents: 35_000 + 14_000,
 		});
 		await expectItAddsUp(who);
 	});
@@ -272,8 +179,8 @@ describe("an Extra", () => {
 	test("straight to Ahorro stays whole in Ahorro, whatever the percentages", async () => {
 		const who = await ana();
 		const id = await who.note(10_000, { type: "bonus", toSavings: true });
-		const before = await who.home();
 		await who.setSplit({ needs: 100, wants: 0, savings: 0 });
+		const before = await who.home();
 		await who.correct(id, 1);
 		await who.correct(id, 30_000);
 		expect(await who.home()).toMatchObject({
@@ -373,12 +280,13 @@ describe("an income that was already used", () => {
 
 	test("set aside, and with less for Ahorro today, a higher amount is refused too", async () => {
 		const who = await ana();
-		const id = await who.note(10_000);
-		await who.save(12_000);
+		const [first] = await who.rows();
+		if (!first) throw new Error("No income");
+		await who.save(10_000);
 		await who.setSplit({ needs: 80, wants: 15, savings: 5 });
-		await expectRefused(who, () => who.correct(id, 10_100), ALREADY_SAVED);
-		// S/ 400 at 5 % gives Ahorro the same S/ 20 it had.
-		await who.correct(id, 40_000);
+		await expectRefused(who, () => who.correct(first.id, 60_000), ALREADY_SAVED);
+		// S/ 2,000 at 5 % gives Ahorro the S/ 100 that were set aside.
+		await who.correct(first.id, 200_000);
 		expect((await who.home()).savingsCents).toBe(0);
 		await expectItAddsUp(who);
 	});
@@ -516,6 +424,12 @@ function dice(seed: number) {
 	};
 }
 
+/** Ajustes always lets the person choose: a refusal here is a failure. */
+const neverRefused = (change: Promise<unknown>) =>
+	change.catch((caught) => {
+		throw new Error("Ajustes refused a change", { cause: caught });
+	});
+
 /** Someone who touches everything, in any order, for four months. */
 describe("anything, in any order", () => {
 	const SEEDS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -547,14 +461,19 @@ describe("anything, in any order", () => {
 				async () => {
 					const needs = roll(101);
 					const wants = roll(101 - needs);
-					await who.setSplit({ needs, wants, savings: 100 - needs - wants });
+					const split = { needs, wants, savings: 100 - needs - wants };
+					await neverRefused(who.setSplit(split));
+					await expectSplit(who, split);
 				},
 				() =>
 					who.as.mutation(api.cycles.move, {
 						to: roll(2) === 0 ? "needs" : "wants",
 						amountCents: amount(),
 					}),
-				() => who.as.mutation(api.profiles.setPayday, { day: roll(31) + 1 }),
+				async () => {
+					await neverRefused(who.setPayday(roll(31) + 1));
+					expect((await who.home()).daysLeft).toBeGreaterThan(0);
+				},
 				() => who.as.mutation(api.goals.add, { name: "Meta", targetCents: 10_000 }),
 				async () => {
 					if (goal)

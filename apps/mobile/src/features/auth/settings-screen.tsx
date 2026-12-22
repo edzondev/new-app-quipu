@@ -272,7 +272,7 @@ export function SettingsErrorBoundary({ retry }: ErrorBoundaryProps) {
 	return <LoadError message="No pudimos cargar tus ajustes." retry={retry} />;
 }
 
-/** Ciclo de cobro: the open cycle ends when it was going to, and the next one uses the new day. */
+/** Ciclo de cobro: the open cycle ends the day before the new payday. */
 function PaydaySheet({ current, onClose }: { current: number | null; onClose: () => void }) {
 	const setPayday = useMutation(api.profiles.setPayday);
 	const { save, saving, error } = useSave();

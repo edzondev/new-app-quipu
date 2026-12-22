@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { getLimaDate, isEarlyIncomeWindow } from "../shared/format";
-import { dayInMonth, getCycleRange, getFirstCycleRange, getNextCycleRange } from "../convex/cycles";
+import { addDays, daysBetween, getLimaDate, isEarlyIncomeWindow } from "../shared/format";
+import { dayInMonth, getCycleRange, getEndForPayday, getFirstCycleRange } from "../convex/cycles";
 
 describe("getCycleRange", () => {
 	test("monthly from day 1", () => {
@@ -161,50 +161,46 @@ describe("isEarlyIncomeWindow", () => {
 	});
 });
 
-describe("getNextCycleRange", () => {
-	test("a normal period starts and ends where the plan says", () => {
-		expect(getNextCycleRange("monthly", 1, "2026-12-01")).toEqual({
-			startDate: "2026-12-01",
-			endDate: "2026-12-31",
-		});
+describe("getEndForPayday", () => {
+	test.each([
+		// [the cycle ends, the new payday, today, it ends now]
+		["2026-11-14", 28, "2026-11-05", "2026-11-27"],
+		["2026-11-14", 30, "2026-11-05", "2026-11-29"],
+		["2026-12-14", 31, "2026-12-05", "2026-12-30"],
+		// More than half a month longer: from the 10th to the 29th there is a cycle of its own.
+		["2026-11-09", 30, "2026-11-05", "2026-11-09"],
+		["2026-11-30", 15, "2026-11-05", "2026-11-14"],
+		["2026-11-27", 1, "2026-11-05", "2026-11-30"],
+		// Paid tomorrow: it ends today.
+		["2026-11-30", 15, "2026-11-14", "2026-11-14"],
+		// Paid today: its money lasts until the next one.
+		["2026-11-30", 15, "2026-11-15", "2026-12-14"],
+		// Paid today, on its last day: it ends today and tomorrow starts another.
+		["2026-11-30", 30, "2026-11-30", "2026-11-30"],
+		// Paid yesterday, one day before its end.
+		["2026-11-14", 12, "2026-11-13", "2026-11-14"],
+		// February has no 31.
+		["2027-02-14", 31, "2027-02-10", "2027-02-27"],
+		// The same day changes nothing.
+		["2026-11-14", 15, "2026-11-05", "2026-11-14"],
+	])("a cycle to %s, payday on %d chosen on %s: to %s", (end, day, today, expected) => {
+		expect(getEndForPayday(end, day, today)).toBe(expected);
 	});
 
-	test("monthly: 14 days join the next period, 15 do not", () => {
-		// Start day 15: 1–14 Nov is 14 days.
-		expect(getNextCycleRange("monthly", 15, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-12-14",
-		});
-		// Start day 16: 1–15 Nov is 15 days.
-		expect(getNextCycleRange("monthly", 16, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-11-15",
-		});
-	});
-
-	test("biweekly: 6 days join the next half, 7 do not", () => {
-		// Start day 7: the second half ends 6 Nov, so 1–6 Nov is 6 days.
-		expect(getNextCycleRange("biweekly", 7, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-11-21",
-		});
-		// Start day 8: 1–7 Nov is 7 days.
-		expect(getNextCycleRange("biweekly", 8, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-11-07",
-		});
-	});
-
-	test("weekly: 3 days join the next week, 4 do not", () => {
-		// 1 Nov 2026 is a Sunday. Weeks starting Wednesday end on Tuesday 3 Nov: 3 days.
-		expect(getNextCycleRange("weekly", 3, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-11-10",
-		});
-		// Weeks starting Thursday end on Wednesday 4 Nov: 4 days.
-		expect(getNextCycleRange("weekly", 4, "2026-11-01")).toEqual({
-			startDate: "2026-11-01",
-			endDate: "2026-11-04",
-		});
+	test("every day of a year, from any payday to any other: never over, never more than 47 days", () => {
+		const wrong: string[] = [];
+		for (let from = 1; from <= 31; from++)
+			for (let to = 1; to <= 31; to++)
+				for (let offset = 0; offset < 365; offset += 2) {
+					const today = addDays("2027-01-01", offset + (from % 2));
+					const { startDate, endDate } = getCycleRange("monthly", from, today);
+					const end = getEndForPayday(endDate, to, today);
+					const days = daysBetween(startDate, end) + 1;
+					const start = addDays(end, 1);
+					const next = daysBetween(start, getCycleRange("monthly", to, start).endDate) + 1;
+					if (end < today || days > 47 || next < 17 || next > 31)
+						wrong.push(`${from} → ${to} on ${today}: ${days} days, and then ${next}`);
+				}
+		expect(wrong).toEqual([]);
 	});
 });

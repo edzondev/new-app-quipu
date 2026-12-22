@@ -444,23 +444,6 @@ describe("moving a spend between envelopes", () => {
 });
 
 describe("the reparto", () => {
-	test("a new one is for the incomes from then on, and the next cycle keeps it", async () => {
-		const { as, home } = await ana();
-		const before = await home();
-		await as.mutation(api.cycles.setSplit, { split: { needs: 10, wants: 20, savings: 70 } });
-		expect(await home()).toEqual({ ...before, split: { needs: 10, wants: 20, savings: 70 } });
-
-		await as.mutation(api.transactions.addIncome, { amountCents: 1_000 });
-		expect(await home()).toMatchObject({
-			needsCents: before.needsCents + 100,
-			wantsCents: before.wantsCents + 200,
-			savingsCents: before.savingsCents + 700,
-		});
-		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
-		await as.mutation(api.cycles.ensureOpen, {});
-		expect((await home("2026-11-15")).split).toEqual({ needs: 10, wants: 20, savings: 70 });
-	});
-
 	test("after it, correcting only the concept of an old income moves no money", async () => {
 		const { as, home, rows } = await ana();
 		const [income] = await rows();
@@ -497,26 +480,6 @@ describe("the reparto", () => {
 });
 
 describe("the payday", () => {
-	test("a new one leaves the open cycle as it is and the next one ends the day before it", async () => {
-		const { as, home } = await ana();
-		const before = await home();
-		await as.mutation(api.profiles.setPayday, { day: 28 });
-		expect(await home()).toEqual(before);
-		expect((await as.query(api.profiles.myProfile, {}))?.plan).toMatchObject({
-			cadence: "monthly",
-			cycleStartDay: 28,
-			incomeCents: 150_000,
-		});
-
-		// From 15 to 27 Nov there are fewer than 15 days: they join the cycle of 28 Nov.
-		vi.setSystemTime(new Date("2026-11-15T17:00:00Z"));
-		await as.mutation(api.cycles.ensureOpen, {});
-		expect(await home("2026-11-15")).toMatchObject({
-			startDate: "2026-11-15",
-			endDate: "2026-12-27",
-		});
-	});
-
 	test.each([0, 32, 1.5, -1, Number.NaN])("day %d is rejected", async (day) => {
 		const { as } = await ana();
 		await expect(as.mutation(api.profiles.setPayday, { day })).rejects.toThrow(/Revisa/);
