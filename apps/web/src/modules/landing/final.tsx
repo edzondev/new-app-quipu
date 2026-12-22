@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Arrow, d } from "./ui";
+import { d } from "./ui";
 
 const CORDS = [
 	["var(--needs)", "M-40 60 C260 80 360 210 700 190 S1120 70 1440 130"],
@@ -39,9 +39,9 @@ export function Final() {
 					Sin tarjeta. Sin hojas de cálculo. A tu ritmo.
 				</p>
 				<div className="ctas reveal" style={d(".14s")}>
-					<a className="btn btn-primary" href="/sign-in">
-						Empezar gratis <Arrow />
-					</a>
+					<p className="badge">
+						<b>Pronto</b> en Google Play
+					</p>
 				</div>
 			</div>
 			<svg

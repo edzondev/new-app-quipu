@@ -3,7 +3,7 @@ import { d } from "./ui";
 const FAQ = [
 	[
 		"¿Tengo que conectar mi banco?",
-		"No. Tú anotas tus ingresos y gastos, hablando o escribiendo. Quipu nunca entra a tu cuenta bancaria. Con Plus, en Android, puede leer los avisos de Yape y Plin para proponerte el movimiento.",
+		"No. Tú anotas tus ingresos y gastos, hablando o escribiendo. Quipu nunca entra a tu cuenta bancaria. Con Plus, la app puede leer los avisos de Yape y Plin para proponerte el movimiento.",
 	],
 	[
 		"¿Está en soles?",
@@ -14,8 +14,12 @@ const FAQ = [
 		"Tus datos se quedan. Puedes seguir usando las funciones del plan Gratis.",
 	],
 	[
-		"¿Funciona en el celular?",
-		"Sí, puedes usar la web desde el navegador de tu celular. La app para Android viene pronto.",
+		"¿Funciona en mi celular?",
+		"Quipu es una app para Android. Pronto podrás descargarla en Google Play. Por ahora no hay versión para iPhone.",
+	],
+	[
+		"¿Puedo usar Quipu en la web?",
+		"Si ya tienes cuenta, entra con tu correo: verás tu número del día, tus movimientos y tus metas. Anotar hablando, preguntarle a tu plata, las reglas y Plus están en la app.",
 	],
 	[
 		"¿Necesito saber de finanzas?",
