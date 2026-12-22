@@ -4,12 +4,13 @@ import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { useNetworkState } from "expo-network";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useResolveClassNames, useUniwind, withUniwind } from "uniwind";
+import { setDetectionPaused } from "@/features/detection";
 import { AppLock } from "@/features/lock";
 import { authClient, convexAuthClient } from "@/lib/auth-client";
 import { report, reportUncaught } from "@/lib/report";
@@ -90,6 +91,10 @@ function RootStack({ onRetry }: { onRetry: () => void }) {
 		session = !isAuthenticated || !profile ? "out" : profile.plan ? "in" : "setup";
 	}
 	if (session !== last) setLast(session);
+	// With no one in, Quipu does not read the bank's notices. While it loads, nothing changes.
+	useEffect(() => {
+		if (session) void setDetectionPaused(session === "out");
+	}, [session]);
 	// While Better Auth asks again, the session may turn out to be closed.
 	if (rejected && !isRefetching) {
 		return (

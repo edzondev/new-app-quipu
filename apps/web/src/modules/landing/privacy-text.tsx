@@ -407,7 +407,7 @@ export function PrivacyText() {
 					</tr>
 					<tr>
 						<td>Datos locales en tu teléfono (preferencias, bancos elegidos)</td>
-						<td>Hasta que cierres sesión, borres los datos de la app o la desinstales.</td>
+						<td>Hasta que elimines tu cuenta, borres los datos de la app o la desinstales.</td>
 					</tr>
 				</tbody>
 			</table>

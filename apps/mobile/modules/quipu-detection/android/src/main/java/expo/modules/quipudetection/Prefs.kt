@@ -19,6 +19,7 @@ internal object Prefs {
   private const val BANKS = "banks"
   private const val DETECTIONS = "detections"
   private const val LAST_READ = "lastRead"
+  private const val PAUSED = "paused"
   // Older ones drop out: a notice nobody opened is not kept forever.
   private const val KEEP = 20
 
@@ -39,6 +40,19 @@ internal object Prefs {
 
   fun saveLastRead(context: Context, at: Long) {
     if (at > (lastRead(context) ?: 0)) prefs(context).edit().putLong(LAST_READ, at).apply()
+  }
+
+  /** With no one in Quipu, the service notes nothing. The chosen banks and what it had noted stay. */
+  fun savePaused(context: Context, paused: Boolean) {
+    prefs(context).edit().putBoolean(PAUSED, paused).apply()
+  }
+
+  fun isPaused(context: Context): Boolean = prefs(context).getBoolean(PAUSED, false)
+
+  /** The account was deleted. Without chosen banks, the service reads nothing either. */
+  @Synchronized
+  fun clear(context: Context) {
+    prefs(context).edit().clear().apply()
   }
 
   // The service adds while the app reads or forgets: one at a time.

@@ -85,8 +85,7 @@ export function AccountDeletionText() {
 			</ul>
 			<p>
 				Los datos locales guardados en tu teléfono (como la lista de bancos seleccionados para
-				notificaciones o tus preferencias de tema) se borran al cerrar sesión o desinstalar la
-				aplicación.
+				notificaciones) se borran al eliminar tu cuenta desde la app o al desinstalarla.
 			</p>
 			<hr />
 			<h2>3. Qué datos pueden conservarse temporalmente (y por qué)</h2>

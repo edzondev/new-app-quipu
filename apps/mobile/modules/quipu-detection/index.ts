@@ -28,6 +28,8 @@ type Native = {
 	setChosenBanks(packageNames: string[]): Promise<void>;
 	getDetection(id: string): Promise<Detection | null>;
 	forgetDetection(id: string): Promise<void>;
+	setPaused(paused: boolean): Promise<void>;
+	forgetEverything(): Promise<void>;
 };
 
 const native = requireOptionalNativeModule<Native>("QuipuDetection");
@@ -58,4 +60,14 @@ export async function getDetection(id: string): Promise<Detection | null> {
 
 export async function forgetDetection(id: string): Promise<void> {
 	await native?.forgetDetection(id);
+}
+
+/** Paused, no notice is read. The chosen banks and the detections stay for when the person is back. */
+export async function setDetectionPaused(paused: boolean): Promise<void> {
+	await native?.setPaused(paused);
+}
+
+/** The chosen banks, the detections and Quipu's own notices, when the account is deleted. */
+export async function forgetEverything(): Promise<void> {
+	await native?.forgetEverything();
 }

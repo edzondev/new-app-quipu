@@ -11,7 +11,7 @@ import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import * as Sharing from "expo-sharing";
 import { Uniwind, useUniwind } from "uniwind";
-import { BankNoticesSection } from "@/features/detection";
+import { BankNoticesSection, forgetEverything } from "@/features/detection";
 import { useLockSetting } from "@/features/lock";
 import { SELLS_PLUS } from "@/features/plus";
 import { authClient } from "@/lib/auth-client";
@@ -364,6 +364,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
 						void save(async () => {
 							await deleteAccount({});
 							showToast("Cuenta eliminada");
+							void forgetEverything();
 							// The server already ended every session; this forgets the one kept on the phone.
 							void signOut();
 						})
