@@ -8,6 +8,9 @@ export function Hero() {
 		<section className="hero">
 			<div className="wrap">
 				<div className="hero-copy">
+					<p className="badge in" style={d(".16s")}>
+						<b>Pronto</b> en Google Play
+					</p>
 					<h1>
 						<span className="line">
 							<span style={d(".28s")}>Sabe cuánto puedes</span>
@@ -23,8 +26,8 @@ export function Hero() {
 						cada día, hasta el próximo pago.
 					</p>
 					<div className="ctas in" style={d(".72s")}>
-						<a className="btn btn-primary" href="/sign-in">
-							Empezar gratis <Arrow />
+						<a className="btn btn-primary" href="#como-funciona">
+							Ver cómo funciona <Arrow />
 						</a>
 						<a className="btn btn-ghost" href="#precios">
 							Ver precios

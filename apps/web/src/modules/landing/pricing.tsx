@@ -1,4 +1,5 @@
 import { PLUS_PRICE } from "@quipu/backend/shared/legal";
+import { useState } from "react";
 import { Check, d } from "./ui";
 
 const FREE = [
@@ -15,9 +16,15 @@ const PLUS = [
 	"Pregúntale a tu plata sin límite",
 	"Avisos antes de quedarte corto",
 	"Todas las reglas por comercio que quieras",
-	"Anota los avisos de Yape y Plin (Android)",
+	"Anota los avisos de Yape y Plin",
 	"Nuestro espacio, para los dos (próximamente)",
 ];
+
+const soles = (price: string) => Number(price.replace("S/ ", ""));
+const YEAR = soles(PLUS_PRICE.year);
+const YEAR_PER_MONTH = `S/ ${(YEAR / 12).toFixed(2)}`;
+// Against twelve monthly payments, rounded down so it never promises more than it saves.
+const YEAR_SAVING = Math.floor((1 - YEAR / (soles(PLUS_PRICE.month) * 12)) * 100);
 
 function Features({ items }: { items: string[] }) {
 	return (
@@ -33,6 +40,8 @@ function Features({ items }: { items: string[] }) {
 }
 
 export function Pricing() {
+	const [yearly, setYearly] = useState(true);
+
 	return (
 		<section className="sec pricing" id="precios">
 			<div className="wrap">
@@ -54,25 +63,28 @@ export function Pricing() {
 						</div>
 						<div className="price-alt">Lo esencial, todos los días.</div>
 						<Features items={FREE} />
-						<a className="btn btn-ghost" href="/sign-in">
-							Empezar gratis
-						</a>
 						<p className="small">Sin tarjeta.</p>
 					</article>
 					<article className="plan plus reveal" style={d(".1s")}>
-						<span className="tag">El plan anual te sale mejor</span>
 						<h3>Quipu Plus</h3>
 						<p className="for">Más control, el mismo esfuerzo.</p>
-						<div className="price num">
-							<b>{PLUS_PRICE.year}</b>
-							<span>al año</span>
+						<div className="cycle" role="group" aria-label="Precio de Quipu Plus">
+							<button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
+								Mensual
+							</button>
+							<button type="button" aria-pressed={yearly} onClick={() => setYearly(true)}>
+								Anual <em>· Ahorra {YEAR_SAVING}%</em>
+							</button>
 						</div>
-						<div className="price-alt num">o {PLUS_PRICE.month} al mes</div>
+						<div className="price num">
+							<b>{yearly ? PLUS_PRICE.year : PLUS_PRICE.month}</b>
+							<span>{yearly ? "al año" : "al mes"}</span>
+						</div>
+						<div className="price-alt num">
+							{yearly ? `${YEAR_PER_MONTH} al mes` : "El plan anual te sale mejor"}
+						</div>
 						<Features items={PLUS} />
-						<a className="btn btn-primary" href="/sign-in">
-							Probar Quipu Plus
-						</a>
-						<p className="small">14 días gratis.</p>
+						<p className="small">14 días gratis. Se activa en la app, con Google Play.</p>
 					</article>
 				</div>
 			</div>
