@@ -1,7 +1,15 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { amounts, type plan, spendable, split } from "./schema";
 import { mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
-import { addDays, daysBetween, fromUtc, getLimaDate, splitIncome, toUtc } from "../shared/format";
+import {
+	addDays,
+	daysBetween,
+	fromUtc,
+	getLimaDate,
+	isEarlyIncomeWindow,
+	splitIncome,
+	toUtc,
+} from "../shared/format";
 import type { Doc, Id } from "./_generated/dataModel";
 import { getProfile, requireUser } from "./profiles";
 
@@ -75,14 +83,17 @@ export function getCycleRange(cadence: Cadence, startDay: CycleStartDay, date: s
 		: { startDate: monthStart, endDate: addDays(monthStart, 14) };
 }
 
-// Shorter than half a period, a stretch left by a changed start day joins the period that follows.
-const MIN_CYCLE_DAYS: Record<Cadence, number> = { monthly: 15, biweekly: 7, weekly: 4 };
+// From the 15th to the 30th there are 15 or 16 days.
+const HALF_MONTH = 16;
 
-/** The cycle that begins on `startDate` under this plan. */
-export function getNextCycleRange(cadence: Cadence, startDay: CycleStartDay, startDate: string) {
-	const { endDate } = getCycleRange(cadence, startDay, startDate);
-	if (daysBetween(startDate, endDate) + 1 >= MIN_CYCLE_DAYS[cadence]) return { startDate, endDate };
-	return { startDate, endDate: getCycleRange(cadence, startDay, addDays(endDate, 1)).endDate };
+/**
+ * Where the open cycle ends once the payday changes: the day before the next new one, so its money
+ * lasts until then. When that is more than half a month after its end, it ends where it was going to
+ * and those days are the next cycle.
+ */
+export function getEndForPayday(endDate: string, day: number, today: string) {
+	const beforePayday = getCycleRange("monthly", day, today).endDate;
+	return daysBetween(endDate, beforePayday) > HALF_MONTH ? endDate : beforePayday;
 }
 
 /** First cycle after onboarding: from today to the day before the next payday. */
@@ -148,7 +159,7 @@ async function getOrCreateNextCycle(ctx: MutationCtx, cycle: Doc<"cycles">) {
 
 	const applied = (await getProfile(ctx, cycle.userId))?.plan;
 	if (!applied) throw new ConvexError("No encontramos tu perfil.");
-	const { endDate } = getNextCycleRange(applied.cadence, applied.cycleStartDay, startDate);
+	const { endDate } = getCycleRange(applied.cadence, applied.cycleStartDay, startDate);
 	const id = await ctx.db.insert("cycles", {
 		userId: cycle.userId,
 		startDate,
@@ -177,6 +188,24 @@ async function moveEarlyIncomes(ctx: MutationCtx, fromId: Id<"cycles">, toId: Id
 		});
 	}
 	return moved;
+}
+
+/** Ends the open cycle before the new payday. */
+export async function setCyclePayday(
+	ctx: MutationCtx,
+	cycle: Doc<"cycles">,
+	day: number,
+	today: string,
+) {
+	const endDate = getEndForPayday(cycle.endDate, day, today);
+	// An income that waited for the next cycle, now far away, is for this one.
+	const early = isEarlyIncomeWindow("monthly", today, endDate)
+		? ZERO_AMOUNTS
+		: await moveEarlyIncomes(ctx, cycle._id, cycle._id);
+	await ctx.db.patch("cycles", cycle._id, {
+		endDate,
+		envelopes: addAmounts(cycle.envelopes, early),
+	});
 }
 
 /** Closes `cycle` and returns the next one. Idempotent if `closedAt` is already set. */
@@ -293,14 +322,46 @@ export function isSplit({ needs, wants, savings }: Split) {
 	);
 }
 
-/** Sobres: how the incomes are split from now on. What was already split stays where it is. */
+/** `amountCents` under `split`, with `savingsCents` in Ahorro and the rest between the other two. */
+function splitWithSavings(amountCents: number, split: Split, savingsCents: number) {
+	const rest = amountCents - savingsCents;
+	const wantsCents = Math.floor((rest * split.wants) / (split.needs + split.wants));
+	return { needsCents: rest - wantsCents, wantsCents, savingsCents };
+}
+
+/**
+ * Sobres: how the incomes are split. The ones of the open cycle are split again, also the one that
+ * waits for the next cycle. What was spent, moved or set aside does not change.
+ */
 export const setSplit = mutation({
 	args: { split },
 	returns: v.null(),
 	handler: async (ctx, { split: value }) => {
 		const { cycle } = await requireWritableOpenCycle(ctx);
 		if (!isSplit(value)) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
-		await ctx.db.patch("cycles", cycle._id, { split: value });
+		let { envelopes } = cycle;
+		const incomes = [];
+		for await (const row of ctx.db
+			.query("transactions")
+			.withIndex("by_cycleId", (q) => q.eq("cycleId", cycle._id))) {
+			if (row.kind !== "income") continue;
+			const { allocation } = applyIncome(ZERO_AMOUNTS, row.amountCents, value, row.toSavings);
+			if (!row.forNextCycle)
+				envelopes = addAmounts(subtractAmounts(envelopes, row.allocation), allocation);
+			incomes.push({ row, allocation });
+		}
+		for (const { row, allocation: share } of incomes) {
+			// More was set aside than the new split gives Ahorro: that money stays there.
+			const missingCents = row.forNextCycle ? 0 : Math.max(0, -envelopes.savingsCents);
+			const extraCents = Math.min(missingCents, row.amountCents - share.savingsCents);
+			const allocation =
+				extraCents > 0
+					? splitWithSavings(row.amountCents, value, share.savingsCents + extraCents)
+					: share;
+			envelopes = addAmounts(subtractAmounts(envelopes, share), allocation);
+			await ctx.db.patch("transactions", row._id, { allocation });
+		}
+		await ctx.db.patch("cycles", cycle._id, { split: value, envelopes });
 		return null;
 	},
 });
