@@ -85,6 +85,11 @@ export function PrivacyText() {
 					directamente Google Play o Polar.sh.
 				</li>
 				<li>
+					<strong>Datos del Libro de Reclamaciones (si presentas una hoja):</strong> tu nombre, DNI
+					o CE, domicilio, teléfono, correo y lo que nos cuentas en la hoja. Si eres menor de edad,
+					también los datos de tu padre, madre o representante.
+				</li>
+				<li>
 					<strong>Datos técnicos de la app y la web:</strong> dirección IP, peticiones técnicas al
 					servidor y, en la app móvil, identificador técnico de actualizaciones (Expo EAS Update) y
 					datos técnicos mínimos para entregar actualizaciones y detectar fallas de arranque.
@@ -291,7 +296,10 @@ export function PrivacyText() {
 						<td>
 							<strong>Resend (Plus Five Five, Inc.)</strong>
 						</td>
-						<td>Envío de correos transaccionales (código de acceso de 6 dígitos)</td>
+						<td>
+							Envío de correos transaccionales (código de acceso de 6 dígitos y correos del Libro de
+							Reclamaciones)
+						</td>
 						<td>Correo electrónico, contenido del correo y registro técnico de envío</td>
 						<td>Estados Unidos</td>
 					</tr>
@@ -403,6 +411,13 @@ export function PrivacyText() {
 					<tr>
 						<td>Hojas del Libro de Reclamaciones</td>
 						<td>Según el plazo legal exigido por la normativa de protección al consumidor.</td>
+					</tr>
+					<tr>
+						<td>Copias de los correos que te enviamos</td>
+						<td>
+							Hasta 7 días en nuestra base de datos y hasta 30 días en Resend, también si eliminas
+							tu cuenta.
+						</td>
 					</tr>
 					<tr>
 						<td>Datos locales en tu teléfono (bancos elegidos y avisos por confirmar)</td>

@@ -115,6 +115,10 @@ export function AccountDeletionText() {
 					<strong>Reclamos:</strong> si presentaste una hoja en el Libro de Reclamaciones, por el
 					plazo que exige la ley peruana.
 				</li>
+				<li>
+					<strong>Copias de los correos que te enviamos:</strong> hasta 7 días en nuestra base de
+					datos y hasta 30 días en Resend, el servicio que los envía.
+				</li>
 			</ul>
 			<hr />
 			<h2>4. Cómo exportar tus datos antes de irte</h2>
