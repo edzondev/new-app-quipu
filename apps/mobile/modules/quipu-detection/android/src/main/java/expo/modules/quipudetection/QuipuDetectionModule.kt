@@ -49,6 +49,13 @@ class QuipuDetectionModule : Module() {
     }
 
     AsyncFunction("forgetDetection") { id: String -> Prefs.forgetDetection(context(), id) }
+
+    AsyncFunction("setPaused") { paused: Boolean -> Prefs.savePaused(context(), paused) }
+
+    AsyncFunction("forgetEverything") {
+      Prefs.clear(context())
+      Notices.clear(context())
+    }
   }
 
   private fun context(): Context =

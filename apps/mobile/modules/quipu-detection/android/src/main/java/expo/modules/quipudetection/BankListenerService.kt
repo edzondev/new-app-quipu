@@ -33,6 +33,8 @@ class BankListenerService : NotificationListenerService() {
     val pkg = sbn.packageName ?: return
     if (pkg == packageName || !Banks.contains(pkg) || pkg !in Prefs.readBanks(this)) return
     Prefs.saveLastRead(this, sbn.postTime)
+    // Nadie ha entrado a Quipu. Ya cuenta como leído: tampoco se recupera cuando la persona vuelve.
+    if (Prefs.isPaused(this)) return
     val notification = sbn.notification ?: return
     if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
     val text = readText(notification.extras) ?: return

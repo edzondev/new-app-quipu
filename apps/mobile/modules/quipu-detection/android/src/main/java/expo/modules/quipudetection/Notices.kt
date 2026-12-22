@@ -40,6 +40,11 @@ internal object Notices {
       logFail("notify", e)
     }
   }
+
+  /** Takes down Quipu's own notices, never the bank's. */
+  fun clear(context: Context) {
+    context.getSystemService(NotificationManager::class.java)?.cancelAll()
+  }
 }
 
 internal fun noticeTitle(kind: Kind): String =

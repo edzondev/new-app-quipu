@@ -406,8 +406,11 @@ export function PrivacyText() {
 						<td>Según el plazo legal exigido por la normativa de protección al consumidor.</td>
 					</tr>
 					<tr>
-						<td>Datos locales en tu teléfono (preferencias, bancos elegidos)</td>
-						<td>Hasta que cierres sesión, borres los datos de la app o la desinstales.</td>
+						<td>Datos locales en tu teléfono (bancos elegidos y avisos por confirmar)</td>
+						<td>
+							Hasta que elimines tu cuenta desde la app, borres los datos de la app o la
+							desinstales.
+						</td>
 					</tr>
 				</tbody>
 			</table>
