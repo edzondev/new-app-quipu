@@ -55,9 +55,8 @@ export function PrivacyText() {
 			<h2>2. Banco de datos personales</h2>
 			<p>
 				Tus datos forman parte del banco de datos personales denominado{" "}
-				<strong>«Usuarios de Quipu»</strong>, cuya inscripción y flujo transfronterizo ante la
-				Autoridad Nacional de Protección de Datos Personales (ANPD) corresponden al código{" "}
-				<strong>{RNPDP_CODE}</strong>.
+				<strong>«Usuarios de Quipu»</strong>, cuya inscripción ante la Autoridad Nacional de
+				Protección de Datos Personales (ANPD) corresponde al código <strong>{RNPDP_CODE}</strong>.
 			</p>
 			<h2>3. Qué datos personales recogemos</h2>
 			<p>Recogemos únicamente los datos necesarios para que Quipu funcione:</p>
@@ -239,8 +238,7 @@ export function PrivacyText() {
 				<strong>flujo transfronterizo de datos personales</strong> fuera del Perú. Realizamos estas
 				transferencias porque son necesarias para ejecutar la relación contractual contigo (Ley N.º
 				29733, art. 15, num. 4), con acuerdos de tratamiento de datos (DPA) y medidas de seguridad y
-				confidencialidad. Estas transferencias se declaran ante la ANPD bajo el código{" "}
-				<strong>{RNPDP_CODE}</strong>.
+				confidencialidad.
 			</p>
 			<table>
 				<thead>
