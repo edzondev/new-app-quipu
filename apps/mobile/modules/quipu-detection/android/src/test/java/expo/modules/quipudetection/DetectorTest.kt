@@ -59,6 +59,28 @@ class DetectorTest {
     assertEquals(Movement(19_840, "BOTEJON TABERNA LIMEA", Kind.EXPENSE), movement)
   }
 
+  // Texto real de Yape al pagar en una web, con otro comercio. El comercio va antes del monto.
+  @Test
+  fun yapeOnlinePurchase() {
+    val body = "Tu pago en PAYU*TIENDA por S/99.0 fue exitoso."
+    val expected = Movement(9900, "PAYU*TIENDA", Kind.EXPENSE)
+    assertEquals(expected, Detector.detect("¡Yapeo aprobado!\n$body"))
+    // Android puede traer el mismo texto dos veces: corto y expandido.
+    assertEquals(expected, Detector.detect("¡Yapeo aprobado!\n$body\n$body"))
+  }
+
+  @Test
+  fun yapeOnlinePurchaseKeepsPorInsideTheName() {
+    val movement = Detector.detect("¡Yapeo aprobado!\nTu pago en Ventas por Mayor por S/ 1,250.50 fue exitoso.")
+    assertEquals(Movement(125_050, "Ventas por Mayor", Kind.EXPENSE), movement)
+  }
+
+  @Test
+  fun rejectedYapePurchaseIsNotAMovement() {
+    assertNull(Detector.detect("¡Yapeo rechazado!\nTu pago en PAYU*TIENDA por S/99.0 no fue exitoso."))
+    assertNull(Detector.detect("Yapeo no aprobado\nTu pago en PAYU*TIENDA por S/99.0 no se pudo realizar."))
+  }
+
   // Compras en línea: el monto viene en palabras, «20 soles».
   @Test
   fun onlinePurchaseWithSolesInWords() {
@@ -131,6 +153,7 @@ class DetectorTest {
     assertNull(Detector.detect("Compra desde S/500 con Interbank en Jockey Plaza del 18 al 20 de dic. y participa por TV's, viajes y más. Aplican TyC."))
     assertNull(Detector.detect("Disfruta de una hamburguesa + papas en Bembos a S/4.90 solo con Samsung Wallet. Aplican TyC."))
     assertNull(Detector.detect("Juan, tienes hasta S/600 preaprobado para pagar en cuotas. ¡Pide tu crédito aquí al toque!"))
+    assertNull(Detector.detect("Juan, ¡tu Crédito Yape en cuotas!\nPara eso que necesitas hoy, antes de buscar en otro lado, pide hasta S/600 en Créditos Yape. Sujeto a evaluación crediticia."))
   }
 
   @Test

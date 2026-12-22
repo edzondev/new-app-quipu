@@ -22,6 +22,8 @@ internal object Detector {
     "te envio" to Kind.INCOME,
     "consumo" to Kind.EXPENSE,
     "pagaste" to Kind.EXPENSE,
+    // Yape, al pagar en una web: «¡Yapeo aprobado! Tu pago en PAYU*TIENDA por S/99.0 fue exitoso».
+    "yapeo aprobado" to Kind.EXPENSE,
   )
 
   // Primero los miles (5,000). Si no, "40,50" se leería como 40 y sobraría la coma.
@@ -38,6 +40,8 @@ internal object Detector {
   // "Saldo disponible: S/ 1,250.00" es el saldo de la cuenta, no el monto del movimiento.
   private val BALANCE = Regex("(?i)saldo\\D{0,20}\$")
   private val MERCHANT = Regex("(?i)\\ben\\s+(.+?)(?=\\s+con\\s|\\s+por\\s|[\\n;]|[.!?](?:\\s|\$)|\$)")
+  // Ahí el comercio va justo antes del monto.
+  private val MERCHANT_BEFORE = Regex("(?i)\\bpago\\s+en\\s+(.+?)\\s+por\\s*\$")
   // Quien te yapeó o te plineó, al inicio de su línea: «Yape! Juan Pérez te envió un pago…».
   private val PAYER = Regex("(?im)^(?:yape!\\s*)?(.+?)\\s+te\\s+(?:envi[oó]|ha\\s+plineado|pline[oó])")
   // Una promo puede decir «consumo» y traer un monto. Un aviso de un movimiento no dice esto.
@@ -103,7 +107,8 @@ internal object Detector {
   private fun merchantOf(text: String): String? {
     val amount = amountsIn(text).firstOrNull() ?: return null
     val rest = text.substring(amount.range.last + 1)
-    val raw = MERCHANT.find(rest)?.groupValues?.get(1)?.trim() ?: return null
+    val match = MERCHANT_BEFORE.find(text.substring(0, amount.range.first)) ?: MERCHANT.find(rest)
+    val raw = match?.groupValues?.get(1)?.trim() ?: return null
     val name = raw.trimEnd('.', ',', ';', ':', '!', '?').trim()
     if (name.isEmpty()) return null
     return name.take(80)
