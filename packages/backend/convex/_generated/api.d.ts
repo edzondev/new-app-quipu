@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as balances from "../balances.js";
 import type * as claims from "../claims.js";
 import type * as clientErrors from "../clientErrors.js";
+import type * as crons from "../crons.js";
 import type * as cycles from "../cycles.js";
 import type * as emails_claim from "../emails/claim.js";
 import type * as emails_layout from "../emails/layout.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   balances: typeof balances;
   claims: typeof claims;
   clientErrors: typeof clientErrors;
+  crons: typeof crons;
   cycles: typeof cycles;
   "emails/claim": typeof emails_claim;
   "emails/layout": typeof emails_layout;
