@@ -22,3 +22,9 @@ export function yearlySaving(monthly: number, yearly: number) {
 	const percent = Math.round((1 - yearly / (monthly * 12)) * 100);
 	return percent > 0 ? percent : null;
 }
+
+/** The days of a free trial; Google Play may tell 14 days as 2 weeks. Null for any other length. */
+export function trialDays({ unit, value }: { unit: string; value: number }) {
+	if (unit === "DAY") return value;
+	return unit === "WEEK" ? value * 7 : null;
+}

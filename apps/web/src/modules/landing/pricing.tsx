@@ -71,7 +71,7 @@ export function Pricing() {
 						<a className="btn btn-primary" href="/sign-in">
 							Probar Quipu Plus
 						</a>
-						<p className="small">14 días gratis, sin tarjeta.</p>
+						<p className="small">14 días gratis.</p>
 					</article>
 				</div>
 			</div>

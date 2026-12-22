@@ -19,7 +19,7 @@ import {
 	TextButton,
 	TopBar,
 } from "@/lib/ui";
-import { planLine, yearlySaving } from "./plus-rules";
+import { planLine, trialDays, yearlySaving } from "./plus-rules";
 import { buy, loadPlans, type Plans, restore, SELLS_PLUS } from "./purchases";
 
 const FEATURES: { icon: IconName; label: string }[] = [
@@ -99,6 +99,9 @@ function Paywall({ userId }: { userId: string }) {
 	const monthly = plans?.monthly?.product;
 	const saving = yearly && monthly ? yearlySaving(monthly.price, yearly.price) : null;
 	const plan = plans?.[picked] ?? null;
+	// Google Play leaves the trial out for someone who already used it.
+	const trial = plan?.product.defaultOption?.freePhase?.billingPeriod;
+	const freeDays = trial ? trialDays(trial) : null;
 
 	async function purchase() {
 		if (!plan) return;
@@ -172,7 +175,10 @@ function Paywall({ userId }: { userId: string }) {
 				{step === "waiting" ? (
 					<Fine>Google Play confirmó tu pago. Esto toma unos segundos.</Fine>
 				) : error ? null : (
-					<Fine>Renovación automática. Cancela cuando quieras en Google Play.</Fine>
+					<>
+						{freeDays ? <Fine>{`${freeDays} días gratis.`}</Fine> : null}
+						<Fine>Renovación automática. Cancela cuando quieras en Google Play.</Fine>
+					</>
 				)}
 				{SELLS_PLUS ? (
 					<TextButton

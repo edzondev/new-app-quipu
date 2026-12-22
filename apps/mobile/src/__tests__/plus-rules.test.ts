@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { longDate, planLine, yearlySaving } from "@/features/plus/plus-rules";
+import { longDate, planLine, trialDays, yearlySaving } from "@/features/plus/plus-rules";
 
 const DEC_19_2027 = Date.parse("2027-12-19T17:00:00Z");
 
@@ -28,4 +28,10 @@ test("the yearly saving is rounded, and nothing when there is none", () => {
 	expect(yearlySaving(10, 120)).toBeNull();
 	expect(yearlySaving(10, 130)).toBeNull();
 	expect(yearlySaving(0, 89.9)).toBeNull();
+});
+
+test("a trial reads in days, whether Google Play counts days or weeks", () => {
+	expect(trialDays({ unit: "DAY", value: 14 })).toBe(14);
+	expect(trialDays({ unit: "WEEK", value: 2 })).toBe(14);
+	expect(trialDays({ unit: "MONTH", value: 1 })).toBeNull();
 });
