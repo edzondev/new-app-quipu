@@ -1,5 +1,11 @@
 // Generated from Edzon's terminos.md (v2.1). Edit the text here.
-import { TERMS_VERSION } from "@quipu/backend/shared/terms";
+import {
+	EFFECTIVE_DATE,
+	PLUS_PRICE,
+	PROVIDER,
+	SITE_DOMAIN,
+	TERMS_VERSION,
+} from "@quipu/backend/shared/legal";
 
 export function TermsText() {
 	return (
@@ -8,27 +14,25 @@ export function TermsText() {
 			<p>
 				<strong>Versión:</strong> {TERMS_VERSION} (MVP)
 				<br />
-				<strong>Vigentes desde:</strong> [FECHA DE VIGENCIA]
+				<strong>Vigentes desde:</strong> {EFFECTIVE_DATE}
 			</p>
 			<h2>1. Quién presta el servicio</h2>
 			<p>
-				Quipu es un servicio prestado por <strong>Edzon Perez [APELLIDOS COMPLETOS]</strong>,
-				persona natural:
+				Quipu es un servicio prestado por <strong>{PROVIDER.name}</strong>, persona natural:
 			</p>
 			<ul>
 				<li>
-					<strong>RUC:</strong> 10748248621
+					<strong>RUC:</strong> {PROVIDER.ruc}
 				</li>
 				<li>
-					<strong>Domicilio:</strong> Av. San Martín Mz. 41 Lt. 6, San Juan de Lurigancho, Lima,
-					Lima
+					<strong>Domicilio:</strong> {PROVIDER.address}
 				</li>
 				<li>
-					<strong>Correo de atención y reclamos:</strong> soportequipu@gmail.com
+					<strong>Correo de atención y reclamos:</strong> {PROVIDER.email}
 				</li>
 				<li>
 					<strong>Libro de Reclamaciones virtual:</strong>{" "}
-					<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>
+					<a href="/libro-de-reclamaciones">{SITE_DOMAIN}/libro-de-reclamaciones</a>
 				</li>
 			</ul>
 			<p>En estos Términos, «nosotros» se refiere al proveedor y «tú» a la persona usuaria.</p>
@@ -130,7 +134,7 @@ export function TermsText() {
 				</li>
 				<li>
 					Si sospechas de un acceso no autorizado a tu cuenta, avísanos de inmediato a{" "}
-					<strong>soportequipu@gmail.com</strong>.
+					<strong>{PROVIDER.email}</strong>.
 				</li>
 			</ul>
 			<h2>7. Planes y precios</h2>
@@ -165,8 +169,8 @@ export function TermsText() {
 						</td>
 						<td>
 							<strong>
-								[S/ 12.90 al mes o S/ 89.90 al año, IGV incluido — el precio vigente siempre se
-								muestra antes de pagar]
+								[{PLUS_PRICE.month} al mes o {PLUS_PRICE.year} al año, IGV incluido — el precio
+								vigente siempre se muestra antes de pagar]
 							</strong>
 						</td>
 						<td>
@@ -351,9 +355,9 @@ export function TermsText() {
 				<li>
 					Puedes presentar un <strong>reclamo o queja</strong> en nuestro{" "}
 					<strong>Libro de Reclamaciones virtual</strong>:{" "}
-					<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>. El enlace
-					está disponible de forma permanente en la web y en la app, y recibirás una copia de tu
-					hoja de reclamación por correo electrónico.
+					<a href="/libro-de-reclamaciones">{SITE_DOMAIN}/libro-de-reclamaciones</a>. El enlace está
+					disponible de forma permanente en la web y en la app, y recibirás una copia de tu hoja de
+					reclamación por correo electrónico.
 				</li>
 				<li>
 					<strong>
@@ -362,8 +366,7 @@ export function TermsText() {
 					, conforme a la Ley N.º 29571 y sus modificatorias.
 				</li>
 				<li>
-					También puedes escribirnos a <strong>soportequipu@gmail.com</strong> para consultas o
-					soporte.
+					También puedes escribirnos a <strong>{PROVIDER.email}</strong> para consultas o soporte.
 				</li>
 				<li>
 					Presentar un reclamo en nuestro Libro no te impide acudir al <strong>Indecopi</strong>{" "}
@@ -373,10 +376,9 @@ export function TermsText() {
 			<h2>13. Propiedad intelectual</h2>
 			<ul>
 				<li>
-					El software, la marca Quipu, el diseño y los contenidos propios del servicio pertenecen a
-					Edzon Perez [APELLIDOS COMPLETOS] o se usan bajo licencia. Te otorgamos una licencia
-					personal, no exclusiva, revocable e intransferible para usar Quipu mientras mantengas una
-					cuenta activa.
+					El software, la marca Quipu, el diseño y los contenidos propios del servicio pertenecen a{" "}
+					{PROVIDER.name} o se usan bajo licencia. Te otorgamos una licencia personal, no exclusiva,
+					revocable e intransferible para usar Quipu mientras mantengas una cuenta activa.
 				</li>
 				<li>
 					Los datos financieros y registros que ingresas son tuyos. Los tratamos únicamente según
@@ -417,16 +419,16 @@ export function TermsText() {
 			</ul>
 			<h2>16. Contacto</h2>
 			<p>
-				<strong>Edzon Perez [APELLIDOS COMPLETOS]</strong>
+				<strong>{PROVIDER.name}</strong>
 				<br />
-				RUC: 10748248621
+				RUC: {PROVIDER.ruc}
 				<br />
-				Domicilio: Av. San Martín Mz. 41 Lt. 6, San Juan de Lurigancho, Lima, Lima
+				Domicilio: {PROVIDER.address}
 				<br />
-				Correo: soportequipu@gmail.com
+				Correo: {PROVIDER.email}
 				<br />
 				Libro de Reclamaciones:{" "}
-				<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>
+				<a href="/libro-de-reclamaciones">{SITE_DOMAIN}/libro-de-reclamaciones</a>
 			</p>
 		</>
 	);

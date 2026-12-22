@@ -1,11 +1,3 @@
-/** Who answers for Quipu before the law: the sheet of the Libro de Reclamaciones and its emails say it. */
-export const PROVIDER = {
-	name: "Edzon Perez [APELLIDOS COMPLETOS]",
-	ruc: "10748248621",
-	address: "Av. San Martín Mz. 41 Lt. 6, San Juan de Lurigancho, Lima, Lima",
-	email: "soportequipu@gmail.com",
-};
-
 /** Both as the official sheet defines them (Anexo I, DS 101-2022-PCM). */
 export const CLAIM_KINDS = {
 	reclamo: {

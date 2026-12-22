@@ -1,14 +1,16 @@
 // Generated from Edzon's eliminacion-datos.md (v2.1). Edit the text here.
+import { DELETE_ACCOUNT_URL, EFFECTIVE_DATE, PROVIDER } from "@quipu/backend/shared/legal";
+
 export function AccountDeletionText() {
 	return (
 		<>
 			<h1>Privacidad y Eliminación de Cuenta y Datos — Quipu</h1>
 			<p>
-				<strong>Última actualización:</strong> [FECHA DE VIGENCIA]
+				<strong>Última actualización:</strong> {EFFECTIVE_DATE}
 				<br />
-				<strong>Titular del servicio:</strong> Edzon Perez [APELLIDOS COMPLETOS] (RUC: 10748248621)
+				<strong>Titular del servicio:</strong> {PROVIDER.name} (RUC: {PROVIDER.ruc})
 				<br />
-				<strong>Contacto de privacidad:</strong> soportequipu@gmail.com
+				<strong>Contacto de privacidad:</strong> {PROVIDER.email}
 			</p>
 			<p>
 				En Quipu tienes el control total sobre tus datos personales y financieros. Aquí te
@@ -32,16 +34,15 @@ export function AccountDeletionText() {
 				<li>
 					<strong>Desde la web (sin tener que instalar la app):</strong>
 					<br />
-					Inicia sesión en{" "}
-					<strong>[URL APP WEB, p. ej. https://app.quipu-finance.app/eliminar-cuenta]</strong> y
-					confirma en el botón <strong>«Eliminar cuenta»</strong>.
+					Inicia sesión en <strong>{DELETE_ACCOUNT_URL}</strong> y confirma en el botón{" "}
+					<strong>«Eliminar cuenta»</strong>.
 				</li>
 				<li>
 					<strong>Por correo electrónico (si no puedes entrar a tu cuenta):</strong>
 					<br />
-					Escríbenos a <strong>soportequipu@gmail.com</strong> desde el correo asociado a tu cuenta
-					con el asunto <em>«Solicitud de eliminación de cuenta»</em>. Atenderemos tu pedido en un
-					plazo máximo de <strong>10 días hábiles</strong> (conforme a la Ley N.º 29733).
+					Escríbenos a <strong>{PROVIDER.email}</strong> desde el correo asociado a tu cuenta con el
+					asunto <em>«Solicitud de eliminación de cuenta»</em>. Atenderemos tu pedido en un plazo
+					máximo de <strong>10 días hábiles</strong> (conforme a la Ley N.º 29733).
 				</li>
 			</ol>
 			<blockquote>
@@ -130,8 +131,8 @@ export function AccountDeletionText() {
 				</li>
 				<li>
 					También puedes solicitar la exportación completa de tus datos (derecho de acceso y
-					portabilidad) escribiendo a <strong>soportequipu@gmail.com</strong>; respondemos en un
-					plazo máximo de <strong>20 días hábiles</strong>.
+					portabilidad) escribiendo a <strong>{PROVIDER.email}</strong>; respondemos en un plazo
+					máximo de <strong>20 días hábiles</strong>.
 				</li>
 			</ul>
 			<hr />

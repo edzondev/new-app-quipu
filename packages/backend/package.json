@@ -14,9 +14,9 @@
 		"./convex/*": "./convex/*",
 		"./shared/claim": "./shared/claim.ts",
 		"./shared/format": "./shared/format.ts",
+		"./shared/legal": "./shared/legal.ts",
 		"./shared/messages": "./shared/messages.ts",
-		"./shared/rules": "./shared/rules.ts",
-		"./shared/terms": "./shared/terms.ts"
+		"./shared/rules": "./shared/rules.ts"
 	},
 	"scripts": {
 		"dev": "convex dev",

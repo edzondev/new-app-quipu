@@ -1,5 +1,13 @@
 // Generated from Edzon's politica-privacidad.md (v2.1). Edit the text here.
-import { TERMS_VERSION } from "@quipu/backend/shared/terms";
+import {
+	CONVEX_REGION,
+	EFFECTIVE_DATE,
+	HISTORY_URL,
+	PROVIDER,
+	RNPDP_CODE,
+	SITE_DOMAIN,
+	TERMS_VERSION,
+} from "@quipu/backend/shared/legal";
 
 export function PrivacyText() {
 	return (
@@ -8,7 +16,7 @@ export function PrivacyText() {
 			<p>
 				<strong>Versión:</strong> {TERMS_VERSION} (MVP)
 				<br />
-				<strong>Vigente desde:</strong> [FECHA DE VIGENCIA]
+				<strong>Vigente desde:</strong> {EFFECTIVE_DATE}
 				<br />
 				<strong>Versión anterior:</strong> 1.x (deja de aplicarse en esa fecha)
 			</p>
@@ -26,21 +34,20 @@ export function PrivacyText() {
 			<p>El titular del banco de datos personales y responsable del tratamiento es:</p>
 			<ul>
 				<li>
-					<strong>Nombre:</strong> Edzon Perez [APELLIDOS COMPLETOS], persona natural.
+					<strong>Nombre:</strong> {PROVIDER.name}, persona natural.
 				</li>
 				<li>
-					<strong>RUC:</strong> 10748248621
+					<strong>RUC:</strong> {PROVIDER.ruc}
 				</li>
 				<li>
-					<strong>Domicilio:</strong> Av. San Martín Mz. 41 Lt. 6, San Juan de Lurigancho, Lima,
-					Lima
+					<strong>Domicilio:</strong> {PROVIDER.address}
 				</li>
 				<li>
-					<strong>Correo de contacto, privacidad y derechos ARCO:</strong> soportequipu@gmail.com
+					<strong>Correo de contacto, privacidad y derechos ARCO:</strong> {PROVIDER.email}
 				</li>
 				<li>
 					<strong>Servicio:</strong> Quipu, aplicación de finanzas personales por sobres disponible
-					en la web (<code>quipu-finance.app</code> y sus subdominios) y en la aplicación móvil{" "}
+					en la web (<code>{SITE_DOMAIN}</code> y sus subdominios) y en la aplicación móvil{" "}
 					<code>com.quipu.finance</code>.
 				</li>
 			</ul>
@@ -53,7 +60,7 @@ export function PrivacyText() {
 				Tus datos forman parte del banco de datos personales denominado{" "}
 				<strong>«Usuarios de Quipu»</strong>, cuya inscripción y flujo transfronterizo ante la
 				Autoridad Nacional de Protección de Datos Personales (ANPD) corresponden al código{" "}
-				<strong>[CÓDIGO RNPDP]</strong>.
+				<strong>{RNPDP_CODE}</strong>.
 			</p>
 			<h2>3. Qué datos personales recogemos</h2>
 			<p>Recogemos únicamente los datos necesarios para que Quipu funcione:</p>
@@ -236,7 +243,7 @@ export function PrivacyText() {
 				transferencias porque son necesarias para ejecutar la relación contractual contigo (Ley N.º
 				29733, art. 15, num. 4), con acuerdos de tratamiento de datos (DPA) y medidas de seguridad y
 				confidencialidad. Estas transferencias se declaran ante la ANPD bajo el código{" "}
-				<strong>[CÓDIGO RNPDP]</strong>.
+				<strong>{RNPDP_CODE}</strong>.
 			</p>
 			<table>
 				<thead>
@@ -260,7 +267,7 @@ export function PrivacyText() {
 							Nombre, correo, perfil, ciclos, movimientos, conceptos, vectores (<em>embeddings</em>
 							), metas, reglas, estado de Plus, sesiones (IP y <em>user-agent</em>)
 						</td>
-						<td>[REGIÓN CONVEX — confirmar en dashboard: p. ej. Estados Unidos (AWS us-east-1)]</td>
+						<td>{CONVEX_REGION}</td>
 					</tr>
 					<tr>
 						<td>
@@ -449,7 +456,7 @@ export function PrivacyText() {
 					<strong>Eliminar tu cuenta y datos al instante:</strong> desde la app móvil (
 					<em>Ajustes {">"} Eliminar cuenta</em>), desde la web (
 					<em>Ajustes {">"} Eliminar cuenta</em>) o directamente en{" "}
-					<code>https://quipu-finance.app/eliminar-cuenta</code>.
+					<code>https://{SITE_DOMAIN}/eliminar-cuenta</code>.
 				</li>
 			</ul>
 			<p>
@@ -457,7 +464,7 @@ export function PrivacyText() {
 			</p>
 			<ul>
 				<li>
-					Escribe a <strong>soportequipu@gmail.com</strong> desde el correo registrado en tu cuenta
+					Escribe a <strong>{PROVIDER.email}</strong> desde el correo registrado en tu cuenta
 					indicando tu nombre, el derecho que deseas ejercer y tu solicitud concreta. Si actúas en
 					representación de otra persona, adjunta la acreditación correspondiente.
 				</li>
@@ -554,7 +561,7 @@ export function PrivacyText() {
 			<p>
 				Quipu es exclusivo para mayores de 18 años. No recogemos intencionalmente datos de menores
 				de edad. Si eres padre, madre o tutor y crees que un menor creó una cuenta, escríbenos a{" "}
-				<strong>soportequipu@gmail.com</strong> para eliminarla de inmediato.
+				<strong>{PROVIDER.email}</strong> para eliminarla de inmediato.
 			</p>
 			<h2>13. Cambios a esta Política de Privacidad</h2>
 			<ul>
@@ -568,17 +575,17 @@ export function PrivacyText() {
 					Cuando la ley lo requiera, te pediremos un nuevo consentimiento expreso. Seguir usando
 					Quipu no se considera aceptación tácita.
 				</li>
-				<li>Versiones anteriores: [ENLACE AL HISTORIAL].</li>
+				<li>Versiones anteriores: {HISTORY_URL}.</li>
 			</ul>
 			<h2>14. Contacto</h2>
 			<p>
-				<strong>Edzon Perez [APELLIDOS COMPLETOS]</strong>
+				<strong>{PROVIDER.name}</strong>
 				<br />
-				RUC: 10748248621
+				RUC: {PROVIDER.ruc}
 				<br />
-				Domicilio: Av. San Martín Mz. 41 Lt. 6, San Juan de Lurigancho, Lima, Lima
+				Domicilio: {PROVIDER.address}
 				<br />
-				Correo: soportequipu@gmail.com
+				Correo: {PROVIDER.email}
 			</p>
 		</>
 	);

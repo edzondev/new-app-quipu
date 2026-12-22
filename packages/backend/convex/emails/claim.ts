@@ -1,5 +1,6 @@
-import { CLAIM_KINDS, DEADLINE_NOTE, OTHER_WAYS_NOTE, PROVIDER } from "../../shared/claim";
+import { CLAIM_KINDS, DEADLINE_NOTE, OTHER_WAYS_NOTE } from "../../shared/claim";
 import { DAY_MS, formatCents, getLimaDate } from "../../shared/format";
+import { PROVIDER } from "../../shared/legal";
 import type { Doc } from "../_generated/dataModel";
 import { emailLayout, escapeHtml, SANS } from "./layout";
 

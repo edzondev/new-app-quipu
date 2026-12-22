@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { TERMS_VERSION } from "../shared/terms";
+import { TERMS_VERSION } from "../shared/legal";
 import { enter, goTo, type Harness, harness, onboardUser, START } from "./harness";
 import { languageModel, modelSays } from "./openai-mock";
 
