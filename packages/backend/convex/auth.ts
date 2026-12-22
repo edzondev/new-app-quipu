@@ -93,7 +93,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 				}
 				if (!("runMutation" in ctx)) throw new Error("OTP solo se envía desde una acción");
 				const email = normalizeEmail(String(authCtx.body?.email ?? ""));
-				const { ok } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
+				const ok = await ctx.runMutation(internal.rateLimits.reserveCodeSend, {
+					email,
+					sendsEmail: !isReviewerEmail(email),
+				});
 				if (!ok) throw new APIError("TOO_MANY_REQUESTS");
 			}),
 		},
