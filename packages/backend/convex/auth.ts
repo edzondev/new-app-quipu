@@ -27,6 +27,9 @@ if (polarServer) {
 	}
 }
 
+/** Wrong tries a code takes before it stops working. */
+const OTP_ATTEMPTS = 3;
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** Google Play's review account, only while both variables are set and the code has 6 digits. */
@@ -93,8 +96,18 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 				}
 				if (!("runMutation" in ctx)) throw new Error("OTP solo se envía desde una acción");
 				const email = normalizeEmail(String(authCtx.body?.email ?? ""));
-				const { ok } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
-				if (!ok) throw new APIError("TOO_MANY_REQUESTS");
+				const { ok, limit } = await ctx.runMutation(internal.rateLimits.reserveCodeSend, { email });
+				if (ok) return;
+				// They asked again for a code they already have. If it still works, no other is sent and the
+				// app goes on to where it is typed. Under 90 s it has not expired, and once used it is gone.
+				if (limit === "90s") {
+					const { internalAdapter } = authCtx.context;
+					const sent = await internalAdapter.findVerificationValue(`sign-in-otp-${email}`);
+					// Better Auth writes the wrong tries at the end: «hash:2».
+					if (sent && !sent.value.endsWith(`:${OTP_ATTEMPTS}`))
+						return authCtx.json({ success: true });
+				}
+				throw new APIError("TOO_MANY_REQUESTS");
 			}),
 		},
 		plugins: [
@@ -112,7 +125,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 			emailOTP({
 				otpLength: 6,
 				expiresIn: OTP_EXPIRES_IN_MINUTES * 60,
-				allowedAttempts: 3,
+				allowedAttempts: OTP_ATTEMPTS,
 				storeOTP: "hashed",
 				// Undefined lets Better Auth make its random code.
 				generateOTP: ({ email }) => (isReviewerEmail(email) ? env.REVIEWER_OTP : undefined),

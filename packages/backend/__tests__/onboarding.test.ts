@@ -2,10 +2,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { splitIncome } from "../shared/format";
 
-import { enter, type Harness, harness, post, sendCode, signIn } from "./harness";
+import { enter, type Harness, harness, post, sendCode, signIn, START } from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 
 function findUser(t: Harness, email: string) {
@@ -275,12 +276,53 @@ test("onboarding saves the trimmed name with the plan, and refuses a blank or to
 	});
 });
 
-test("a second code within 90 s is refused", async () => {
+const askCode = async (t: Harness) =>
+	(await post(t, "/email-otp/send-verification-otp", { email: "ana@correo.com", type: "sign-in" }))
+		.status;
+const enterCode = async (t: Harness, otp?: string) =>
+	(await post(t, "/sign-in/email-otp", { email: "ana@correo.com", otp, name: "Ana" })).status;
+const wrong = (otp?: string) => (otp === "000000" ? "111111" : "000000");
+
+test("asked again within 90 s, no other code is sent and the first one works", async () => {
+	vi.useFakeTimers({ now: new Date(START) });
 	const t = harness();
-	await sendCode(t, "ana@correo.com");
-	const again = await post(t, "/email-otp/send-verification-otp", {
-		email: "ana@correo.com",
-		type: "sign-in",
-	});
-	expect(again.status).toBe(429);
+	const code = await sendCode(t, "ana@correo.com");
+	expect(code).toMatch(/^\d{6}$/);
+	// Two wrong tries leave one more.
+	expect([await enterCode(t, wrong(code)), await enterCode(t, wrong(code))]).toEqual([400, 400]);
+	vi.advanceTimersByTime(89_000);
+	expect(await sendCode(t, "ana@correo.com")).toBeUndefined();
+	expect(await enterCode(t, code)).toBe(200);
+});
+
+test("asked again within 90 s, a used code says to wait, and then another one works", async () => {
+	vi.useFakeTimers({ now: new Date(START) });
+	const t = harness();
+	expect(await enterCode(t, await sendCode(t, "ana@correo.com"))).toBe(200);
+	expect(await askCode(t)).toBe(429);
+	vi.advanceTimersByTime(90_000);
+	expect(await enterCode(t, await sendCode(t, "ana@correo.com"))).toBe(200);
+});
+
+test("asked again within 90 s, a code with no tries left says to wait", async () => {
+	vi.useFakeTimers({ now: new Date(START) });
+	const t = harness();
+	const code = await sendCode(t, "ana@correo.com");
+	for (let tries = 1; tries <= 3; tries++) expect(await enterCode(t, wrong(code))).toBe(400);
+	expect(await askCode(t)).toBe(429);
+	// The right one no longer works either.
+	expect(await enterCode(t, code)).toBe(403);
+	expect(await askCode(t)).toBe(429);
+});
+
+test("past 6 codes in an hour it says to wait: «Reenviar» does not pretend it sent another", async () => {
+	vi.useFakeTimers({ now: new Date(START) });
+	// The hour starts with the first code, not at a random minute.
+	vi.spyOn(Math, "random").mockReturnValue(0);
+	const t = harness();
+	for (let sent = 1; sent <= 6; sent++) {
+		expect(await sendCode(t, "ana@correo.com")).toMatch(/^\d{6}$/);
+		vi.advanceTimersByTime(91_000);
+	}
+	expect(await askCode(t)).toBe(429);
 });

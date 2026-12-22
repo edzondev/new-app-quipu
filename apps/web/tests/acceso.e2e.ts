@@ -72,6 +72,21 @@ test.describe("acceso", () => {
 		await expect(screen.getByLabel("Correo")).toHaveValue(email);
 	});
 
+	test("pedir otra vez el código lleva a escribir el que ya llegó", async ({
+		app,
+		browser,
+		screen,
+	}) => {
+		const { code } = await sendCode({ app, browser, screen });
+		await screen.getByRole("button", "Cambiar").tap();
+
+		await screen.getByRole("button", "Enviar código").tap();
+		await screen.getByRole("heading", "Revisa tu correo").waitFor();
+		await enterCode(screen, code);
+
+		await expect(screen.getByRole("button", "Ahora no")).toBeVisible();
+	});
+
 	test("un enlace con destino externo no saca de Quipu", async ({ app, browser, screen }) => {
 		await enter({ app, browser, screen }, "/sign-in?redirect=//example.com/robo");
 
