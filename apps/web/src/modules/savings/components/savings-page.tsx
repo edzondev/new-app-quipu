@@ -17,16 +17,20 @@ export function SavingsPage() {
 	const open = useEnsureOpenCycle(today);
 
 	const list = useQuery(convexQuery(api.goals.list, {}));
+	const home = useQuery(convexQuery(api.balances.getHome, open.isSuccess ? { today } : "skip"));
 	const [editing, edit] = useState<Goal["id"] | "new">();
 	const [selected, select] = useState<Goal["id"]>();
-	if (open.isError || list.isError) return <ReloadError message="No pudimos cargar tus ahorros." />;
-	if (!open.isSuccess || !list.data) return null;
+	if (open.isError || list.isError || home.isError)
+		return <ReloadError message="No pudimos cargar tus ahorros." />;
+	if (!list.data || !home.data) return null;
 	const { goals, freeCents } = list.data;
 	const goal = goals.find((g) => g.id === selected);
+	// What is set aside this cycle and what was saved before without a goal: all of it can go to a goal.
+	const generalCents = home.data.savingsCents + freeCents;
 	return (
 		<section>
 			<h1 className="font-heading text-3xl">Ahorros</h1>
-			<p>Ahorro libre · S/ {formatCents(freeCents)}</p>
+			<p>Ahorro general · S/ {formatCents(generalCents)}</p>
 			<GoalsSection goals={goals} onNew={() => edit("new")} onEdit={edit} onContribute={select} />
 			<GoalFormDialog
 				open={Boolean(editing)}
