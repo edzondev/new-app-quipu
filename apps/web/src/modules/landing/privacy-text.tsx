@@ -2,7 +2,6 @@
 import {
 	CONVEX_REGION,
 	EFFECTIVE_DATE,
-	HISTORY_URL,
 	PROVIDER,
 	RNPDP_CODE,
 	SITE_DOMAIN,
@@ -17,8 +16,6 @@ export function PrivacyText() {
 				<strong>Versión:</strong> {TERMS_VERSION} (MVP)
 				<br />
 				<strong>Vigente desde:</strong> {EFFECTIVE_DATE}
-				<br />
-				<strong>Versión anterior:</strong> 1.x (deja de aplicarse en esa fecha)
 			</p>
 			<blockquote>
 				<p>
@@ -378,8 +375,8 @@ export function PrivacyText() {
 				<tbody>
 					<tr>
 						<td>
-							Cuenta, perfil, ciclos, movimientos, vectores (<em>embeddings</em>), metas, reglas,
-							passkeys y sesiones
+							Cuenta, perfil, ciclos, movimientos, vectores (<em>embeddings</em>
+							), metas, reglas, passkeys y sesiones
 						</td>
 						<td>
 							Mientras tu cuenta permanezca activa. Cuando eliminas tu cuenta desde la app o la web,{" "}
@@ -575,7 +572,6 @@ export function PrivacyText() {
 					Cuando la ley lo requiera, te pediremos un nuevo consentimiento expreso. Seguir usando
 					Quipu no se considera aceptación tácita.
 				</li>
-				<li>Versiones anteriores: {HISTORY_URL}.</li>
 			</ul>
 			<h2>14. Contacto</h2>
 			<p>
