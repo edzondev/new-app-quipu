@@ -52,6 +52,7 @@ import { getAuthErrorMessage } from "./sign-in-rules";
 
 export const TERMS_URL = "https://quipu-finance.app/terminos";
 export const PRIVACY_URL = "https://quipu-finance.app/privacidad";
+const CLAIMS_URL = "https://quipu-finance.app/libro-de-reclamaciones";
 
 /** The error message for closing the session, or "" when it closed. */
 export async function signOut() {
@@ -247,7 +248,7 @@ export function SettingsScreen() {
 					<Text className="font-sans text-xs text-muted-foreground">·</Text>
 					<Legal label="Privacidad" onPress={() => void Linking.openURL(PRIVACY_URL)} />
 					<Text className="font-sans text-xs text-muted-foreground">·</Text>
-					<Legal label="Libro de Reclamaciones" />
+					<Legal label="Libro de Reclamaciones" onPress={() => void Linking.openURL(CLAIMS_URL)} />
 				</View>
 			</ScrollView>
 
@@ -379,7 +380,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function Legal({ label, onPress }: { label: string; onPress?: () => void }) {
+function Legal({ label, onPress }: { label: string; onPress: () => void }) {
 	return (
 		<Pressable className="min-h-8 justify-center" accessibilityRole="link" onPress={onPress}>
 			<Text className="font-sans text-xs text-muted-foreground">{label}</Text>

@@ -14,7 +14,7 @@ export function getLimaDate(now = new Date()): string {
 }
 
 type Cadence = "weekly" | "monthly" | "biweekly";
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function toUtc(date: string): number {
 	return Date.parse(`${date}T00:00:00Z`);

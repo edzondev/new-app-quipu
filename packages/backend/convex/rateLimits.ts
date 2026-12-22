@@ -1,5 +1,6 @@
 import { DAY, HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
 import { ConvexError, type Infer, v } from "convex/values";
+import { PROVIDER } from "../shared/claim";
 import { DAILY_LIMIT, MONTHLY_QUESTIONS } from "../shared/messages";
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
@@ -13,6 +14,9 @@ const limiter = new RateLimiter(components.rateLimiter, {
 
 	// For everyone together: whoever reports may have no session. It bounds what a stranger can write.
 	clientErrors: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
+
+	// For everyone together, as whoever claims may have no session: each sheet sends emails.
+	claims: { kind: "token bucket", rate: 20, period: HOUR, capacity: 20 },
 
 	writes: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 60 },
 
@@ -52,6 +56,15 @@ export async function limitWrites(ctx: MutationCtx, userId: string, count = 1) {
 /** Whether one more error of the app fits in the logs. */
 export async function acceptClientError(ctx: MutationCtx) {
 	return (await limiter.limit(ctx, "clientErrors")).ok;
+}
+
+export async function limitClaims(ctx: MutationCtx) {
+	const { ok } = await limiter.limit(ctx, "claims");
+	if (!ok) {
+		throw new ConvexError(
+			`No pudimos recibirlo ahora. Inténtalo más tarde o escríbenos a ${PROVIDER.email}.`,
+		);
+	}
 }
 
 /** One for every call that OpenAI charges for. Rejecting undoes both counts: the mutation fails whole. */
