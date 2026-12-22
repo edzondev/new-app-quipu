@@ -27,7 +27,8 @@ export function TermsText() {
 					<strong>Correo de atención y reclamos:</strong> soportequipu@gmail.com
 				</li>
 				<li>
-					<strong>Libro de Reclamaciones virtual:</strong> [URL LIBRO DE RECLAMACIONES]
+					<strong>Libro de Reclamaciones virtual:</strong>{" "}
+					<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>
 				</li>
 			</ul>
 			<p>En estos Términos, «nosotros» se refiere al proveedor y «tú» a la persona usuaria.</p>
@@ -349,7 +350,8 @@ export function TermsText() {
 			<ul>
 				<li>
 					Puedes presentar un <strong>reclamo o queja</strong> en nuestro{" "}
-					<strong>Libro de Reclamaciones virtual</strong>: [URL LIBRO DE RECLAMACIONES]. El enlace
+					<strong>Libro de Reclamaciones virtual</strong>:{" "}
+					<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>. El enlace
 					está disponible de forma permanente en la web y en la app, y recibirás una copia de tu
 					hoja de reclamación por correo electrónico.
 				</li>
@@ -423,7 +425,8 @@ export function TermsText() {
 				<br />
 				Correo: soportequipu@gmail.com
 				<br />
-				Libro de Reclamaciones: [URL LIBRO DE RECLAMACIONES]
+				Libro de Reclamaciones:{" "}
+				<a href="/libro-de-reclamaciones">quipu-finance.app/libro-de-reclamaciones</a>
 			</p>
 		</>
 	);

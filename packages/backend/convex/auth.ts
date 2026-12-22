@@ -38,7 +38,7 @@ export function reviewerEmail() {
 
 export const isReviewerEmail = (email: string) => normalizeEmail(email) === reviewerEmail();
 
-const resend = new Resend(components.resend, { testMode: false });
+export const resend = new Resend(components.resend, { testMode: false });
 
 const authFunctions: AuthFunctions = internal.auth;
 

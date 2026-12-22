@@ -69,6 +69,19 @@ export function SettingsPage() {
 						</a>
 					}
 				/>
+				<SettingsRow
+					title="Libro de Reclamaciones"
+					action={
+						<a
+							href="https://quipu-finance.app/libro-de-reclamaciones"
+							target="_blank"
+							rel="noopener noreferrer"
+							className={ACTION}
+						>
+							Abrir ↗
+						</a>
+					}
+				/>
 			</SettingsGroup>
 
 			<div className="mt-8 flex flex-wrap items-center gap-5">

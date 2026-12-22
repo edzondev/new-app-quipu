@@ -35,6 +35,28 @@ export const extraType = v.union(
 
 export const movementKind = v.union(v.literal("expense"), v.literal("income"), v.literal("saving"));
 
+const contact = {
+	name: v.string(),
+	address: v.optional(v.string()),
+	phone: v.optional(v.string()),
+	email: v.optional(v.string()),
+};
+
+/** What a person fills in the Libro de Reclamaciones. */
+export const claim = {
+	...contact,
+	/** DNI or CE. */
+	document: v.string(),
+	replyBy: v.union(v.literal("email"), v.literal("letter")),
+	/** Their father, mother or representative, when who claims is under 18. */
+	guardian: v.optional(v.object(contact)),
+	service: v.union(v.literal("free"), v.literal("plus")),
+	amountCents: v.optional(v.number()),
+	kind: v.union(v.literal("reclamo"), v.literal("queja")),
+	detail: v.string(),
+	request: v.optional(v.string()),
+};
+
 const movement = {
 	cycleId: v.id("cycles"),
 	userId: v.string(),
@@ -133,4 +155,13 @@ export default defineSchema({
 		/** When RevenueCat made the event written here: an older one that arrives later is skipped. */
 		eventAt: v.number(),
 	}).index("by_userId", ["userId"]),
+
+	// The Libro de Reclamaciones. A sheet is of no account: the law asks to keep it 2 years, also when
+	// the person deletes theirs or never had one.
+	claims: defineTable({
+		...claim,
+		/** 1 for the first sheet, one more for each. */
+		number: v.number(),
+		answer: v.optional(v.object({ text: v.string(), sentAt: v.number() })),
+	}).index("by_number", ["number"]),
 });

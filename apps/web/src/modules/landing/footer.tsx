@@ -61,6 +61,15 @@ export function Footer() {
 					<a href="/privacidad">Privacidad</a>
 					<a href="/eliminar-cuenta">Eliminar cuenta</a>
 				</nav>
+				{/* The official notice (Anexo III, DS 006-2014-PCM): the law wants it on the home page. */}
+				<a className="claims" href="/libro-de-reclamaciones">
+					<img src="/libro-de-reclamaciones.png" alt="" width="92" height="56" />
+					<span>
+						Libro de
+						<br />
+						Reclamaciones
+					</span>
+				</a>
 			</div>
 		</footer>
 	);

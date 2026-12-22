@@ -1481,6 +1481,20 @@ footer nav a {
 	align-items: center;
 	transition: color 0.2s ease;
 }
+footer .claims {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 16px 8px 10px;
+	border-radius: 12px;
+	background: #fff;
+	color: #2b231d;
+	box-shadow: 0 0 0 1px rgba(43, 35, 29, 0.12);
+	font-weight: 500;
+	line-height: 1.3;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
 @media (hover: hover) and (pointer: fine) {
 	footer nav a:hover {
 		color: var(--ink);
