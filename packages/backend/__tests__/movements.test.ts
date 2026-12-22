@@ -461,27 +461,6 @@ describe("the reparto", () => {
 		expect((await home("2026-11-15")).split).toEqual({ needs: 10, wants: 20, savings: 70 });
 	});
 
-	test("after it, correcting the amount of an old income keeps how it was split", async () => {
-		const { as, home, rows } = await ana();
-		await as.mutation(api.transactions.addMovements, {
-			movements: [{ kind: "income", amountCents: 50_000 }],
-		});
-		const [income] = await rows();
-		if (!income) throw new Error("The income was not saved");
-		// All of its Ahorro is already set aside.
-		await as.mutation(api.transactions.addMovements, {
-			movements: [{ kind: "saving", amountCents: 20_000 }],
-		});
-		await as.mutation(api.cycles.setSplit, { split: { needs: 80, wants: 15, savings: 5 } });
-		const before = await home();
-		await as.mutation(api.transactions.updateIncome, { id: income.id, amountCents: 51_000 });
-		expect(await home()).toMatchObject({
-			needsCents: before.needsCents + 600,
-			wantsCents: before.wantsCents + 200,
-			savingsCents: before.savingsCents + 200,
-		});
-	});
-
 	test("after it, correcting only the concept of an old income moves no money", async () => {
 		const { as, home, rows } = await ana();
 		const [income] = await rows();

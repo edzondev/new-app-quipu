@@ -201,6 +201,7 @@ test("rejects invalid values", async () => {
 		{ ...good, cadence: "biweekly" as const, cycleStartDay: 1.5 },
 		{ ...good, split: { needs: 50, wants: 30, savings: 30 } },
 		{ ...good, split: { needs: 120, wants: -20, savings: 0 } },
+		{ ...good, split: { needs: 33.33, wants: 33.33, savings: 33.34 } },
 	];
 	for (const args of bad) {
 		await expect(
@@ -210,7 +211,7 @@ test("rejects invalid values", async () => {
 	}
 	await ana.mutation(api.profiles.completeOnboarding, {
 		...good,
-		split: { needs: 33.33, wants: 33.33, savings: 33.34 },
+		split: { needs: 33, wants: 33, savings: 34 },
 	});
 	await ana.mutation(api.profiles.completeOnboarding, {
 		...good,
