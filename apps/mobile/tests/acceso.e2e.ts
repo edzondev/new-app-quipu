@@ -1,7 +1,9 @@
 import { test } from "@e2e-dev/mobile";
-import { look, openFresh, sendCode, top } from "./support";
+import { expect } from "e2e";
+import { enter, look, openFresh, sendCode, top } from "./support";
 
-// Pantallas «01 · Acceso» del diseño: Bienvenida, Crear cuenta, Código y Entrar.
+// Pantallas «01 · Acceso» del diseño: Bienvenida, Crear cuenta, Código y Entrar. Y «Antes de seguir»,
+// del artifact «Quipu · Antes de seguir».
 test.describe("Acceso", { tags: ["acceso"] }, () => {
 	test("Bienvenida se ve como el diseño", async ({ app, agent, screen }) => {
 		await openFresh({ app });
@@ -19,19 +21,7 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 		await screen.getByText("Crea tu cuenta").waitFor();
 
 		await agent.assert(
-			`${top.back} Título «Crea tu cuenta» y el texto «Sin contraseña: te enviamos un código a tu correo.». Campos «Nombre» y «Correo». Abajo, una casilla sin marcar con «Tengo 18+ años, acepto los Términos y la Privacidad, y autorizo tratar mis datos económicos en Quipu.» y el botón principal «Continuar» pegado abajo, no arriba.`,
-			look,
-		);
-	});
-
-	test("Crear cuenta avisa en ámbar sin la casilla", async ({ app, agent, screen }) => {
-		await openFresh({ app });
-		await screen.getByText("Empezar").tap();
-
-		await screen.getByText("Continuar").tap();
-
-		await agent.assert(
-			"Sobre el botón «Continuar» aparece el texto «Marca la casilla para continuar.» en color ámbar (naranja oscuro), nunca en rojo, y sin ningún aviso flotante ni diálogo.",
+			`${top.back} Título «Crea tu cuenta» y el texto «Sin contraseña: te enviamos un código a tu correo.». Campos «Nombre» y «Correo». El botón principal «Continuar» pegado abajo, no arriba, y ninguna casilla.`,
 			look,
 		);
 	});
@@ -57,6 +47,34 @@ test.describe("Acceso", { tags: ["acceso"] }, () => {
 			"Debajo de las seis casillas aparece el aviso «Código incorrecto.» en color ámbar (naranja oscuro), nunca en rojo, y sin ningún aviso flotante ni diálogo.",
 			look,
 		);
+	});
+
+	test("Antes de seguir se ve como el diseño", async ({ app, agent, screen }) => {
+		await enter({ app, screen });
+
+		await agent.assert(
+			`${top.none} Una ilustración redonda con una cuerda sin nudos, el título centrado «Antes de seguir» y el texto «Quipu trabaja con tus ingresos y gastos. Para eso necesita tu permiso.». Abajo, una casilla sin marcar con «Tengo 18+ años, acepto los Términos y la Privacidad, y autorizo tratar mis datos económicos en Quipu.», el botón principal «Continuar» y debajo el botón de texto «Cerrar sesión». No hay pestañas.`,
+			look,
+		);
+	});
+
+	test("Antes de seguir avisa en ámbar sin la casilla", async ({ app, agent, screen }) => {
+		await enter({ app, screen });
+
+		await screen.getByText("Continuar").tap();
+
+		await agent.assert(
+			"Sobre el botón «Continuar» aparece el texto «Marca la casilla para continuar.» en color ámbar (naranja oscuro), nunca en rojo, y sin ningún aviso flotante ni diálogo.",
+			look,
+		);
+	});
+
+	test("Cerrar sesión en Antes de seguir vuelve a Bienvenida", async ({ app, screen }) => {
+		await enter({ app, screen });
+
+		await screen.getByText("Cerrar sesión").tap();
+
+		await expect(screen.getByText("Dilo y queda anotado.")).toBeVisible();
 	});
 
 	test("Entrar se ve como el diseño", async ({ app, agent, screen }) => {

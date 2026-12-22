@@ -72,7 +72,10 @@ export function AccountDeletionText() {
 					Tu cuenta de usuario (nombre, correo electrónico, sesiones activas, passkeys y códigos de
 					verificación).
 				</li>
-				<li>Tu perfil y configuración de ciclo de pago y sobres.</li>
+				<li>
+					Tu perfil, la constancia de los Términos y la Política de Privacidad que aceptaste, y tu
+					configuración de ciclo de pago y sobres.
+				</li>
 				<li>
 					Todos tus ciclos y movimientos registrados (ingresos, gastos, ahorros y sus
 					notas/conceptos).
@@ -109,9 +112,8 @@ export function AccountDeletionText() {
 					del proveedor de base de datos, que expiran automáticamente sin uso activo.
 				</li>
 				<li>
-					<strong>Reclamos y pruebas de consentimiento:</strong> si presentaste una hoja en el Libro
-					de Reclamaciones o para acreditar cumplimiento ante la autoridad, por el plazo que exige
-					la ley peruana.
+					<strong>Reclamos:</strong> si presentaste una hoja en el Libro de Reclamaciones, por el
+					plazo que exige la ley peruana.
 				</li>
 			</ul>
 			<hr />

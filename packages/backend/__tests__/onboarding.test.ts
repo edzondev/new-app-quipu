@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api, components } from "../convex/_generated/api";
 import { splitIncome } from "../shared/format";
 
-import { type Harness, harness, post, sendCode, signIn } from "./harness";
+import { enter, type Harness, harness, post, sendCode, signIn } from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -32,7 +32,7 @@ const planOnly = {
 
 test("an existing auth user without a profile can finish onboarding exactly once", async () => {
 	const t = harness();
-	const ana = await signIn(t, "ana@correo.com", "Ana");
+	const ana = await enter(t, "ana@correo.com", "Ana");
 	await t.run(async (ctx) => {
 		const profile = await ctx.db.query("profiles").unique();
 		if (!profile) throw new Error("Expected profile on sign-up");
@@ -43,7 +43,12 @@ test("an existing auth user without a profile can finish onboarding exactly once
 		name: "Ana",
 		email: "ana@correo.com",
 		plan: null,
+		termsAccepted: false,
 	});
+	await expect(ana.mutation(api.profiles.completeOnboarding, good)).rejects.toThrow(
+		"Actualiza Quipu",
+	);
+	await ana.mutation(api.profiles.acceptTerms, {});
 	await ana.mutation(api.profiles.completeOnboarding, good);
 	await ana.mutation(api.profiles.completeOnboarding, good);
 	expect(await ana.query(api.profiles.myProfile, {})).toEqual({
@@ -51,6 +56,7 @@ test("an existing auth user without a profile can finish onboarding exactly once
 		name: "Ana",
 		email: "ana@correo.com",
 		plan: planOnly,
+		termsAccepted: true,
 	});
 	for (const table of ["profiles", "cycles", "transactions"] as const) {
 		expect(await t.run((ctx) => ctx.db.query(table).take(2))).toHaveLength(1);
@@ -246,6 +252,7 @@ test("onboarding saves the trimmed name with the plan, and refuses a blank or to
 	});
 	const eva = t.withIdentity({ subject: user._id, sessionId: session._id });
 	expect((await eva.query(api.profiles.myProfile, {}))?.name).toBe("");
+	await eva.mutation(api.profiles.acceptTerms, {});
 
 	for (const name of ["", "   ", "x".repeat(41)]) {
 		await expect(

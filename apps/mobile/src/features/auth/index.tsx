@@ -1,10 +1,11 @@
-// Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email.
+// Acceso: Bienvenida, Crear cuenta, Código and Entrar. Both ways in are a code sent by email. Then
+// comes «Antes de seguir», in terms-screen.tsx.
 import { useStore } from "@tanstack/react-form";
 import { useNetworkState } from "expo-network";
 import { ObserveInteractiveMarker } from "expo-observe";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { authClient, sendSignInCode } from "@/lib/auth-client";
 import { showFieldError, useAppForm } from "@/lib/form";
@@ -12,8 +13,6 @@ import { Logo } from "@/lib/icons";
 import { report } from "@/lib/report";
 import {
 	Button,
-	CheckBox,
-	EASE_OUT,
 	easeOut,
 	Help,
 	KeyboardAvoidingView,
@@ -27,7 +26,6 @@ import {
 	TopBar,
 } from "@/lib/ui";
 import { WelcomeArt } from "./art";
-import { PRIVACY_URL, TERMS_URL } from "./settings-screen";
 import {
 	type AuthError,
 	emailSchema,
@@ -44,6 +42,7 @@ export {
 	SettingsScreen,
 } from "./settings-screen";
 export { nameSchema } from "./sign-in-rules";
+export { TermsScreen } from "./terms-screen";
 
 const RESEND_WAIT_MS = 90_000;
 
@@ -101,14 +100,6 @@ export function WelcomeScreen() {
 	);
 }
 
-const SHAKE = {
-	from: { transform: [{ translateX: 0 }] },
-	"25%": { transform: [{ translateX: -5 }] },
-	"50%": { transform: [{ translateX: 4 }] },
-	"75%": { transform: [{ translateX: -2 }] },
-	to: { transform: [{ translateX: 0 }] },
-};
-
 const EMAIL_INPUT = {
 	keyboardType: "email-address",
 	autoComplete: "email",
@@ -117,7 +108,7 @@ const EMAIL_INPUT = {
 	autoCorrect: false,
 } as const;
 
-/** Crear cuenta: name, email and the consent, which shakes if «Continuar» comes first. */
+/** Crear cuenta: name and email. The consent comes after the code, in «Antes de seguir». */
 export function SignUpScreen() {
 	const form = useAppForm({
 		defaultValues: { name: "", email: "" },
@@ -128,10 +119,6 @@ export function SignUpScreen() {
 			else router.push({ pathname: "/code", params: { email, name: value.name.trim() } });
 		},
 	});
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	const [consent, setConsent] = useState(false);
-	const [warn, setWarn] = useState(false);
-	const [shakes, setShakes] = useState(0);
 	return (
 		<KeyboardAvoidingView behavior="padding" className="flex-1 bg-background pt-safe">
 			<TopBar onBack={router.back} />
@@ -156,64 +143,12 @@ export function SignUpScreen() {
 					{(field) => <field.TextField label="Correo" {...EMAIL_INPUT} />}
 				</form.AppField>
 			</ScrollView>
-			<View className="gap-1.5 px-6 pb-safe-or-[34px]">
-				<Animated.View
-					key={shakes}
-					style={
-						shakes
-							? { animationName: SHAKE, animationDuration: 320, animationTimingFunction: EASE_OUT }
-							: undefined
-					}
-				>
-					<Pressable
-						className="min-h-11 flex-row items-start gap-3 py-0.5"
-						accessibilityRole="checkbox"
-						accessibilityState={{ checked: consent }}
-						onPress={() => {
-							setConsent(!consent);
-							setWarn(false);
-						}}
-					>
-						<CheckBox on={consent} />
-						<Text className="flex-1 font-sans text-sm leading-[21px] text-foreground-soft">
-							Tengo 18+ años, acepto los <LegalLink label="Términos" url={TERMS_URL} /> y la{" "}
-							<LegalLink label="Privacidad" url={PRIVACY_URL} />, y autorizo tratar mis datos
-							económicos en Quipu.
-						</Text>
-					</Pressable>
-				</Animated.View>
-				{warn ? (
-					<View className="mb-1.5 ml-9">
-						<Help warn>Marca la casilla para continuar.</Help>
-					</View>
-				) : null}
-				<Button
-					label="Continuar"
-					waiting={isSubmitting}
-					onPress={() => {
-						if (!consent) {
-							setWarn(true);
-							setShakes(shakes + 1);
-							return;
-						}
-						void form.handleSubmit();
-					}}
-				/>
+			<View className="px-6 pb-safe-or-[34px]">
+				<form.AppForm>
+					<form.SubmitButton label="Continuar" />
+				</form.AppForm>
 			</View>
 		</KeyboardAvoidingView>
-	);
-}
-
-/** Opens a legal text; touching it does not touch the checkbox around it. */
-function LegalLink({ label, url }: { label: string; url: string }) {
-	return (
-		<Text
-			className="font-sans-semibold text-primary-strong"
-			accessibilityRole="link"
-			onPress={() => void Linking.openURL(url)}
-		>
-			{label}
-		</Text>
 	);
 }
 

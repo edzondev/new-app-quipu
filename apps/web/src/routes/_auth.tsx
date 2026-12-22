@@ -1,5 +1,5 @@
 import { safeRedirect } from "#/lib/safe-redirect";
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { QuipuHeader } from "#/components/quipu-header";
 import { ThemeToggle } from "#/components/theme-toggle";
 import { Cords } from "#/components/cords";
@@ -8,9 +8,6 @@ export const Route = createFileRoute("/_auth")({
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
 		redirect: safeRedirect(search.redirect),
 	}),
-	beforeLoad: ({ context, search }) => {
-		if (context.isAuthenticated) throw redirect({ to: safeRedirect(search.redirect) });
-	},
 	component: RouteComponent,
 });
 

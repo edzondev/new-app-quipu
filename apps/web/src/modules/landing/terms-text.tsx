@@ -1,10 +1,12 @@
 // Generated from Edzon's terminos.md (v2.1). Edit the text here.
+import { TERMS_VERSION } from "@quipu/backend/shared/terms";
+
 export function TermsText() {
 	return (
 		<>
 			<h1>Términos y Condiciones de Uso de Quipu</h1>
 			<p>
-				<strong>Versión:</strong> 2.1 (MVP)
+				<strong>Versión:</strong> {TERMS_VERSION} (MVP)
 				<br />
 				<strong>Vigentes desde:</strong> [FECHA DE VIGENCIA]
 			</p>
@@ -32,10 +34,10 @@ export function TermsText() {
 			<h2>2. Aceptación</h2>
 			<ul>
 				<li>
-					Para crear una cuenta en Quipu,{" "}
-					<strong>debes marcar expresamente la casilla de aceptación</strong> de estos Términos y
-					Condiciones y de la Política de Privacidad. <strong>No existe aceptación tácita</strong>:
-					navegar por la web o abrir la app sin marcar la casilla no equivale a aceptar.
+					Para usar Quipu, <strong>debes marcar expresamente la casilla de aceptación</strong> de
+					estos Términos y Condiciones y de la Política de Privacidad.{" "}
+					<strong>No existe aceptación tácita</strong>: navegar por la web o abrir la app sin marcar
+					la casilla no equivale a aceptar.
 				</li>
 				<li>
 					Antes de marcar la casilla, tendrás acceso visible a estos Términos y a la Política de

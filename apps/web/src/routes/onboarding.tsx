@@ -30,9 +30,10 @@ export const Route = createFileRoute("/onboarding")({
 	beforeLoad: async ({ context, search }) => {
 		if (!context.isAuthenticated) throw redirect({ to: "/sign-in" });
 		const profile = await context.queryClient.query(convexQuery(api.profiles.myProfile, {}));
-		if (profile?.plan) throw redirect({ to: search.redirect ?? "/home" });
+		if (!profile?.termsAccepted) throw redirect({ to: "/aceptar" });
+		if (profile.plan) throw redirect({ to: search.redirect ?? "/home" });
 		// An account made before the name moved here already has one.
-		return { profileName: profile?.name ?? "" };
+		return { profileName: profile.name };
 	},
 	component: OnboardingPage,
 });

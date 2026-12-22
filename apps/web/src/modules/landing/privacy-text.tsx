@@ -1,10 +1,12 @@
 // Generated from Edzon's politica-privacidad.md (v2.1). Edit the text here.
+import { TERMS_VERSION } from "@quipu/backend/shared/terms";
+
 export function PrivacyText() {
 	return (
 		<>
 			<h1>Política de Privacidad de Quipu</h1>
 			<p>
-				<strong>Versión:</strong> 2.1 (MVP)
+				<strong>Versión:</strong> {TERMS_VERSION} (MVP)
 				<br />
 				<strong>Vigente desde:</strong> [FECHA DE VIGENCIA]
 				<br />
@@ -396,10 +398,7 @@ export function PrivacyText() {
 					</tr>
 					<tr>
 						<td>Constancia de tus consentimientos y aceptaciones</td>
-						<td>
-							Mientras tengas cuenta y durante el plazo legal de prescripción aplicable para
-							acreditar el cumplimiento ante la autoridad.
-						</td>
+						<td>Mientras tengas cuenta.</td>
 					</tr>
 					<tr>
 						<td>Hojas del Libro de Reclamaciones</td>

@@ -21,6 +21,7 @@ import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppMovementsRouteImport } from './routes/_app/movements'
 import { Route as AppSavingsRouteImport } from './routes/_app/savings'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AuthAceptarRouteImport } from './routes/_auth/aceptar'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
@@ -82,6 +83,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthAceptarRoute = AuthAceptarRouteImport.update({
+  id: '/aceptar',
+  path: '/aceptar',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthSignInRoute = AuthSignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/movements': typeof AppMovementsRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
+  '/aceptar': typeof AuthAceptarRoute
   '/sign-in': typeof AuthSignInRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/movements': typeof AppMovementsRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
+  '/aceptar': typeof AuthAceptarRoute
   '/sign-in': typeof AuthSignInRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/_app/movements': typeof AppMovementsRoute
   '/_app/savings': typeof AppSavingsRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_auth/aceptar': typeof AuthAceptarRoute
   '/_auth/sign-in': typeof AuthSignInRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/movements'
     | '/savings'
     | '/settings'
+    | '/aceptar'
     | '/sign-in'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/movements'
     | '/savings'
     | '/settings'
+    | '/aceptar'
     | '/sign-in'
     | '/api/auth/$'
   id:
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/_app/movements'
     | '/_app/savings'
     | '/_app/settings'
+    | '/_auth/aceptar'
     | '/_auth/sign-in'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
@@ -283,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_auth/aceptar': {
+      id: '/_auth/aceptar'
+      path: '/aceptar'
+      fullPath: '/aceptar'
+      preLoaderRoute: typeof AuthAceptarRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/_auth/sign-in': {
       id: '/_auth/sign-in'
       path: '/sign-in'
@@ -317,10 +336,12 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface AuthRouteChildren {
+  AuthAceptarRoute: typeof AuthAceptarRoute
   AuthSignInRoute: typeof AuthSignInRoute
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
+  AuthAceptarRoute: AuthAceptarRoute,
   AuthSignInRoute: AuthSignInRoute,
 }
 

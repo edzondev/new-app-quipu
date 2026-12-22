@@ -7,10 +7,12 @@ import { ensureOpenCycle } from "#/lib/ensure-open-cycle";
 import { RegisterProvider } from "#/modules/register/register-dialog";
 
 export const Route = createFileRoute("/_app")({
-	beforeLoad: async ({ context }) => {
+	beforeLoad: async ({ context, location }) => {
 		if (!context.isAuthenticated) throw redirect({ to: "/sign-in" });
 		const profile = await context.queryClient.query(convexQuery(api.profiles.myProfile, {}));
-		if (!profile?.plan) throw redirect({ to: "/onboarding" });
+		if (!profile?.termsAccepted)
+			throw redirect({ to: "/aceptar", search: { redirect: location.href } });
+		if (!profile.plan) throw redirect({ to: "/onboarding" });
 		const today = getLimaDate();
 		await ensureOpenCycle(context.queryClient, context.convexQueryClient, today);
 		return { today };
