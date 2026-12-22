@@ -2,7 +2,6 @@
 // comes «Antes de seguir», in terms-screen.tsx.
 import { useStore } from "@tanstack/react-form";
 import { useNetworkState } from "expo-network";
-import { ObserveInteractiveMarker } from "expo-observe";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
@@ -95,7 +94,6 @@ export function WelcomeScreen() {
 				<TextButton label="Ya tengo cuenta" onPress={() => router.push("/sign-in")} />
 			</View>
 			<Toast place="screen" />
-			<ObserveInteractiveMarker />
 		</View>
 	);
 }

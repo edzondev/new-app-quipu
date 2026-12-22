@@ -3,7 +3,6 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { splitIncome } from "@quipu/backend/shared/format";
 import { useStore } from "@tanstack/react-form";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ObserveInteractiveMarker } from "expo-observe";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -139,7 +138,6 @@ export function OnboardingScreen() {
 	);
 	return (
 		<View className="flex-1 bg-background">
-			<ObserveInteractiveMarker />
 			<ScrollView
 				contentContainerClassName="px-6 pt-safe-offset-3 pb-[210px]"
 				keyboardShouldPersistTaps="handled"

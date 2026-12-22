@@ -2,7 +2,6 @@ import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { useNetworkState } from "expo-network";
-import { Observe, ObserveRoot } from "expo-observe";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -43,34 +42,20 @@ const convex = new ConvexReactClient(convexUrl, {
 
 reportUncaught();
 
-// Expo Observe takes every param of a route unless it is named here: each new param with something of
-// the person (Código and Tu reparto carry them) goes in this list.
-Observe.configure({
-	integrations: {
-		"expo-router": { filteredParams: ["email", "name", "income", "today", "detectado"] },
-	},
-});
-
 export default function RootLayout() {
 	// A new provider hands the session to Convex again.
 	const [attempt, setAttempt] = useState(0);
 	return (
-		<ObserveRoot
-			errorBoundaryFallback={({ resetError }) => (
-				<LoadError message="Algo salió mal. Inténtalo otra vez." retry={resetError} />
-			)}
-		>
-			<GestureRoot className="flex-1">
-				<KeyboardProvider>
-					<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-						<ConvexBetterAuthProvider key={attempt} client={convex} authClient={convexAuthClient}>
-							<RootStack onRetry={() => setAttempt(attempt + 1)} />
-						</ConvexBetterAuthProvider>
-						<AppLock />
-					</SafeAreaListener>
-				</KeyboardProvider>
-			</GestureRoot>
-		</ObserveRoot>
+		<GestureRoot className="flex-1">
+			<KeyboardProvider>
+				<SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
+					<ConvexBetterAuthProvider key={attempt} client={convex} authClient={convexAuthClient}>
+						<RootStack onRetry={() => setAttempt(attempt + 1)} />
+					</ConvexBetterAuthProvider>
+					<AppLock />
+				</SafeAreaListener>
+			</KeyboardProvider>
+		</GestureRoot>
 	);
 }
 

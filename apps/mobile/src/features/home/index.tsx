@@ -4,7 +4,6 @@ import { addDays, daysBetween } from "@quipu/backend/shared/format";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useNetworkState } from "expo-network";
-import { ObserveInteractiveMarker } from "expo-observe";
 import { type ErrorBoundaryProps, router } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { type DimensionValue, ScrollView, Text, View } from "react-native";
@@ -111,7 +110,6 @@ export function HomeScreen() {
 					<Loading />
 				)}
 			</ScrollView>
-			{home && list && savings && today ? <ObserveInteractiveMarker /> : null}
 			<RegisterDock />
 			<Sheet isPresented={sheet.open} onDismiss={sheet.close} tall>
 				{content?.k === "edit" ? (
