@@ -2,6 +2,7 @@
 // version in force sees it, with a new account or an old one.
 import { api } from "@quipu/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
+import { ObserveInteractiveMarker } from "expo-observe";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -26,6 +27,7 @@ export function TermsScreen() {
 	const [shakes, setShakes] = useState(0);
 	return (
 		<View className="flex-1 bg-background pt-safe">
+			<ObserveInteractiveMarker />
 			<ScrollView className="flex-1" contentContainerClassName="px-8 pt-[114px]">
 				<View className="mb-[30px] items-center">
 					<ConsentArt tied={consent} />
