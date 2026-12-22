@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
-import { CLAIM_MAX, PROVIDER } from "../shared/claim";
+import { CLAIM_MAX } from "../shared/claim";
+import { PROVIDER } from "../shared/legal";
 import { MAX_AMOUNT_CENTS } from "../shared/messages";
 import { env, internalMutation, type MutationCtx, mutation } from "./_generated/server";
 import { resend } from "./auth";

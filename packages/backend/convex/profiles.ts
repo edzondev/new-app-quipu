@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
 import { MAX_AMOUNT_CENTS, OVER_MAX_AMOUNT } from "../shared/messages";
-import { TERMS_VERSION } from "../shared/terms";
+import { TERMS_VERSION } from "../shared/legal";
 import {
 	applyIncome,
 	createFirstCycle,

@@ -1,3 +1,4 @@
+import { PLUS_PRICE } from "@quipu/backend/shared/legal";
 import { Check, d } from "./ui";
 
 const FREE = [
@@ -63,10 +64,10 @@ export function Pricing() {
 						<h3>Quipu Plus</h3>
 						<p className="for">Más control, el mismo esfuerzo.</p>
 						<div className="price num">
-							<b>S/ 89.90</b>
+							<b>{PLUS_PRICE.year}</b>
 							<span>al año</span>
 						</div>
-						<div className="price-alt num">o S/ 12.90 al mes</div>
+						<div className="price-alt num">o {PLUS_PRICE.month} al mes</div>
 						<Features items={PLUS} />
 						<a className="btn btn-primary" href="/sign-in">
 							Probar Quipu Plus

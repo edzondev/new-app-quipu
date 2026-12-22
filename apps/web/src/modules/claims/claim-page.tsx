@@ -4,8 +4,8 @@ import {
 	CLAIM_MAX,
 	DEADLINE_NOTE,
 	OTHER_WAYS_NOTE,
-	PROVIDER,
 } from "@quipu/backend/shared/claim";
+import { PROVIDER } from "@quipu/backend/shared/legal";
 import { cn } from "cn";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";

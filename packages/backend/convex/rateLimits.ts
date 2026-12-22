@@ -1,6 +1,6 @@
 import { DAY, HOUR, MINUTE, RateLimiter, SECOND } from "@convex-dev/rate-limiter";
 import { ConvexError, type Infer, v } from "convex/values";
-import { PROVIDER } from "../shared/claim";
+import { PROVIDER } from "../shared/legal";
 import { DAILY_LIMIT, MONTHLY_QUESTIONS } from "../shared/messages";
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
