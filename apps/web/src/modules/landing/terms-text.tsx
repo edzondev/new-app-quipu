@@ -169,8 +169,8 @@ export function TermsText() {
 						</td>
 						<td>
 							<strong>
-								[{PLUS_PRICE.month} al mes o {PLUS_PRICE.year} al año, IGV incluido — el precio
-								vigente siempre se muestra antes de pagar]
+								{PLUS_PRICE.month} al mes o {PLUS_PRICE.year} al año, IGV incluido — el precio
+								vigente siempre se muestra antes de pagar
 							</strong>
 						</td>
 						<td>

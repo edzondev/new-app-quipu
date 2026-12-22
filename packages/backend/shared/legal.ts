@@ -20,7 +20,7 @@ export const SITE_DOMAIN = "quipu-finance.app";
 /** Where the account is deleted on the web, after signing in. */
 export const DELETE_ACCOUNT_URL = "https://quipu-finance.app/eliminar-cuenta";
 
-/** The code of the data bank and its cross-border flow before the ANPD. */
+/** The code of the data bank before the ANPD. */
 export const RNPDP_CODE = "PN-2026-864";
 /** Where Convex keeps the data. */
 export const CONVEX_REGION = "US East (N. Virginia)";

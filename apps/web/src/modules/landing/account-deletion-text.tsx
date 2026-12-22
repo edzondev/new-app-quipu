@@ -58,10 +58,10 @@ export function AccountDeletionText() {
 						<strong>Si contrataste en Google Play (Android):</strong> Quipu no tiene acceso para
 						cancelar suscripciones dentro de tu cuenta de Google.{" "}
 						<strong>
-							Cancela primero tu suscripción en *Google Play {">"} Pagos y suscripciones {">"}{" "}
+							Cancela primero tu suscripción en Google Play {">"} Pagos y suscripciones {">"}{" "}
 							Suscripciones
-						</strong>
-						* antes de eliminar tu cuenta.
+						</strong>{" "}
+						antes de eliminar tu cuenta.
 					</li>
 				</ul>
 			</blockquote>
