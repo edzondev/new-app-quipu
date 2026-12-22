@@ -44,8 +44,7 @@
 				{
 					"faceIDPermission": "Quipu usa Face ID para desbloquearse."
 				}
-			],
-			"expo-observe"
+			]
 		],
 		"experiments": {
 			"typedRoutes": true,
