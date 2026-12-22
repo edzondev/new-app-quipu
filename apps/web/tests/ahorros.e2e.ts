@@ -22,6 +22,19 @@ async function contribute(screen: Screen, name: string, amount: string) {
 	return dialog;
 }
 
+/** Leaves «Laptop» empty and an `amount` in Ahorro general that does not come from the envelope. */
+async function saveWithoutGoal(screen: Screen, amount: string) {
+	await createGoal(screen, "Laptop", "1000");
+	await createGoal(screen, "Viaje", "200");
+	const aporte = await contribute(screen, "Viaje", amount);
+	await aporte.getByRole("button", "Aportar").tap();
+	await aporte.waitFor({ state: "hidden" });
+	await goal(screen, "Viaje").getByRole("button", "Editar meta").tap();
+	await screen.getByRole("dialog", "Editar meta").getByRole("button", "Borrar meta").tap();
+	await screen.getByRole("alertdialog").getByRole("button", "Borrar meta").tap();
+	await goal(screen, "Viaje").waitFor({ state: "hidden" });
+}
+
 test.describe("ahorros", () => {
 	test.beforeEach(async ({ app, browser, screen }) => {
 		await startFirstDay({ app, browser, screen });
@@ -131,19 +144,49 @@ test.describe("ahorros", () => {
 		await expect(goal(screen, "Laptop")).toContainText("de S/ 1,000.00 · 0%");
 	});
 
-	test("borrar una meta pasa su dinero al ahorro libre", async ({ screen }) => {
-		await createGoal(screen, "Laptop", "1000");
-		await createGoal(screen, "Viaje", "200");
-		const aporte = await contribute(screen, "Viaje", "50");
-		await aporte.getByRole("button", "Aportar").tap();
-		await goal(screen, "Viaje").getByText("de S/ 200.00 · 25%").waitFor();
-		await goal(screen, "Viaje").getByRole("button", "Editar meta").tap();
-		await screen.getByRole("dialog", "Editar meta").getByRole("button", "Borrar meta").tap();
-		await screen.getByRole("alertdialog").getByRole("button", "Borrar meta").tap();
+	test("borrar una meta deja su dinero en Ahorro general", async ({ screen }) => {
+		await saveWithoutGoal(screen, "50");
 
-		await expect(screen.getByText("Ahorro libre · S/ 50.00")).toBeVisible();
+		await expect(screen.getByText("Ahorro general · S/ 160.00")).toBeVisible();
 		await expect(goal(screen, "Viaje")).toHaveCount(0);
 		await expect(goal(screen, "Laptop")).toBeVisible();
+	});
+
+	test("el dinero de una meta borrada se puede pasar a otra", async ({ screen }) => {
+		await saveWithoutGoal(screen, "160");
+		const dialog = await contribute(screen, "Laptop", "100");
+		await dialog.getByRole("button", "Aportar").tap();
+
+		await expect(goal(screen, "Laptop")).toContainText("de S/ 1,000.00 · 10%");
+		await expect(screen.getByText("Ahorro general · S/ 60.00")).toBeVisible();
+	});
+
+	test("un aporte junta el sobre de este mes y lo ahorrado antes", async ({
+		app,
+		browser,
+		screen,
+	}) => {
+		await saveWithoutGoal(screen, "50");
+		const dialog = await contribute(screen, "Laptop", "160");
+		await dialog.getByRole("button", "Aportar").tap();
+		await goal(screen, "Laptop").getByText("de S/ 1,000.00 · 16%").waitFor();
+		await screen.getByText("Ahorro general · S/ 0.00").waitFor();
+
+		await open({ app, browser }, "/home");
+
+		await expect(envelope(screen, "Ahorro")).toContainText("S/ 0.00 de S/ 160.00");
+	});
+
+	test("aportar más que Ahorro general no mueve nada", async ({ browser, screen }) => {
+		await saveWithoutGoal(screen, "50");
+		const dialog = await contribute(screen, "Laptop", "160.01");
+		await dialog.getByRole("button", "Aportar").tap();
+		await dialog.getByText("Solo tienes S/ 160.00 para este ahorro. Baja el monto.").waitFor();
+
+		await browser.reload();
+
+		await expect(screen.getByText("Ahorro general · S/ 160.00")).toBeVisible();
+		await expect(goal(screen, "Laptop")).toContainText("de S/ 1,000.00 · 0%");
 	});
 
 	test("eliminar un aporte devuelve el dinero al sobre Ahorro", async ({

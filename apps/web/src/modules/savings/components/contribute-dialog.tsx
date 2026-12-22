@@ -24,7 +24,7 @@ export function ContributeForm({
 	onDone,
 }: ({ goal: Goal; row?: never } | { goal?: never; row: Movement }) & { onDone: () => void }) {
 	const [value, set] = useState(row ? formatCents(row.amountCents) : "");
-	const add = useConvexMutation(api.transactions.addSaving);
+	const fund = useConvexMutation(api.goals.fund);
 	const update = useConvexMutation(api.transactions.updateSaving);
 	const remove = useConvexMutation(api.transactions.deleteSaving);
 	const amountCents = parseCents(value);
@@ -35,7 +35,7 @@ export function ContributeForm({
 			if (!amountCents) return;
 			return row
 				? update({ id: row.id, amountCents, note: row.note ?? undefined })
-				: add({ goalId: goal.id, amountCents });
+				: fund({ id: goal.id, amountCents });
 		},
 		onSuccess: onDone,
 	});

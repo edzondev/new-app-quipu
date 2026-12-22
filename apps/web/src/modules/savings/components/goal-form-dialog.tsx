@@ -178,7 +178,7 @@ function GoalForm({ goal, onClose }: GoalFormProps) {
 							<AlertDialogTitle>¿Borrar la meta?</AlertDialogTitle>
 							<AlertDialogDescription>
 								{goal.savedCents > 0
-									? `Lo que ahorraste en «${goal.name}», S/ ${formatCents(goal.savedCents)}, pasa a tu ahorro libre. No se pierde nada.`
+									? `Lo que ahorraste en «${goal.name}», S/ ${formatCents(goal.savedCents)}, pasa a tu ahorro general. No se pierde nada.`
 									: `«${goal.name}» no tiene dinero ahorrado. Solo se borra la meta.`}
 							</AlertDialogDescription>
 						</AlertDialogHeader>
