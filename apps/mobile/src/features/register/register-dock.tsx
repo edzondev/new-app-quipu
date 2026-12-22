@@ -2,6 +2,7 @@
 import { api } from "@quipu/backend/convex/_generated/api";
 import { CANNOT_ANSWER, DAILY_LIMIT, MONTHLY_QUESTIONS } from "@quipu/backend/shared/messages";
 import { useAction } from "convex/react";
+import { ConvexError } from "convex/values";
 import { router, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Text, View } from "react-native";
@@ -26,7 +27,7 @@ import {
 	TypeSheet,
 } from "./confirm";
 import { DetectedSheet, DetectedSource } from "./detected";
-import type { Movement } from "./movement-rules";
+import { type Movement, problemOf } from "./movement-rules";
 import { useVoice } from "./use-voice";
 
 type Content =
@@ -258,13 +259,22 @@ export function RegisterDock() {
 		}
 	}
 
-	/** A question typed in Escribir. Its other errors stay in Escribir, under the line. */
-	async function ask(quote: string) {
+	/**
+	 * A line typed in Escribir. One spend, or what cannot be saved, goes back there; the rest opens its
+	 * sheet. The other errors stay in Escribir, under the line.
+	 */
+	async function typed(quote: string) {
 		try {
-			open(await interpret({ text: quote }), quote, "type");
+			const reading = await interpret({ text: quote });
+			if (reading.kind === "movements") {
+				const { movements } = reading;
+				if (movements.length <= 1 || problemOf(movements)) return movements;
+			}
+			open(reading, quote, "type");
 		} catch (caught) {
-			if (!gated(errorText(caught), quote)) throw caught;
+			if (!(caught instanceof ConvexError && gated(caught.data, quote))) throw caught;
 		}
+		return undefined;
 	}
 
 	/** What a phrase was read as, in its sheet. */
@@ -359,14 +369,7 @@ export function RegisterDock() {
 								}
 							/>
 						) : (
-							<TypeSheet
-								onClose={close}
-								onMany={(movements, quote) =>
-									sheet.swap({ k: "read", movements, quote, from: "type" })
-								}
-								onAsk={ask}
-								onRule={(rule, quote) => sheet.swap({ k: "rule", rule, quote })}
-							/>
+							<TypeSheet onClose={close} onRead={typed} />
 						)}
 					</Animated.View>
 				) : null}

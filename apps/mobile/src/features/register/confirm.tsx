@@ -4,14 +4,13 @@ import { api } from "@quipu/backend/convex/_generated/api";
 import { getLimaDate, splitIncome } from "@quipu/backend/shared/format";
 import { TOO_MANY_MOVEMENTS } from "@quipu/backend/shared/messages";
 import { useStore } from "@tanstack/react-form";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import * as Haptics from "expo-haptics";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { amountSchema, amountText, parseCents } from "@/lib/amount";
 import { ENVELOPE_CENTS, ENVELOPE_LABELS, ENVELOPES, type Envelope } from "@/lib/budget";
-import { errorText } from "@/lib/errors";
 import { requireConnection, saveForm, useAppForm, useSave } from "@/lib/form";
 import { Icon, type IconName } from "@/lib/icons";
 import { showToast } from "@/lib/toast";
@@ -36,8 +35,6 @@ import {
 	TapRow,
 	TextButton,
 } from "@/lib/ui";
-import { useDebounce } from "@/lib/use-debounce";
-import type { Reading, SaidRule } from "./answer-rules";
 import { type Movement, problemOf, readyToSave, type Spend } from "./movement-rules";
 
 type Income = Extract<Movement, { kind: "income" }>;
@@ -452,101 +449,53 @@ export function OfflineSheet({ onClose }: { onClose: () => void }) {
 }
 
 const EXAMPLES = ["18.50 tambo gustos", "taxi 12", "café 9.50"];
-/** The pause in typing after which the line is read. */
-const PAUSE_MS = 500;
 
 /**
- * Escribir: one line that the AI reads at each pause. With more than one spend in it («taxi 12 y café
- * 9.50») «Guardar» takes them all to the review of several spends. A question is answered only at
- * «Preguntar», so reading it while typing does not use one of the month's; a rule goes to confirm.
+ * Escribir: one line that the AI reads once, at «Continuar». One spend is confirmed here, with
+ * «Guardar»; anything else that was understood opens its own sheet.
  */
 export function TypeSheet({
 	onClose,
-	onMany,
-	onAsk,
-	onRule,
+	onRead,
 }: {
 	onClose: () => void;
-	onMany: (movements: Movement[], quote: string) => void;
-	/** Answers the question, or says why not. What has no sheet of its own is thrown. */
-	onAsk: (quote: string) => Promise<void>;
-	onRule: (rule: SaidRule, quote: string) => void;
+	/** The movements that stay here, or nothing when another sheet opened. */
+	onRead: (line: string) => Promise<Movement[] | undefined>;
 }) {
-	const interpret = useAction(api.interpreter.interpret);
 	const note = useNote();
 	const { save, saving, error, setError } = useSave();
 	const [text, setText] = useState("");
-	const [envelope, setEnvelope] = useState<Envelope | null>(null);
-	const [read, setRead] = useState<{ line: string; reading: Reading } | null>(null);
-	const [asked, setAsked] = useState("");
-	// The line on screen, for the answers that come late.
-	const latest = useRef("");
-	const pause = useDebounce(PAUSE_MS);
+	const [read, setRead] = useState<{ line: string; movements: Movement[] } | null>(null);
 	const line = text.trim();
 	// What was read of another line says nothing about this one: it is neither shown nor saved.
-	const reading = read?.line === line ? read.reading : undefined;
-	const movements = reading?.kind === "movements" ? reading.movements : [];
-	const question = reading?.kind === "question";
-	const rule = reading?.kind === "rule" ? reading.rule : undefined;
-	const waiting = line !== "" && asked === line && read?.line !== line && !error;
-	const understoodNothing = reading?.kind === "movements" && movements.length === 0;
-	const problem = problemOf(movements);
-	const spends = problem ? [] : movements.filter((movement) => movement.kind === "spend");
-	const spend = spends.length === 1 ? spends[0] : undefined;
+	const movements = read?.line === line ? read.movements : undefined;
+	const problem = movements ? problemOf(movements) : "";
+	const first = movements?.[0];
+	const spend = !problem && first?.kind === "spend" ? first : undefined;
+	// Read, with nothing to save: reading the same line again would give the same.
+	const stuck = movements !== undefined && !spend;
 
-	async function readLine(phrase: string) {
+	function write(value: string) {
+		setText(value);
 		setError("");
-		setAsked(phrase);
-		try {
-			await requireConnection();
-			const reading = await interpret({ text: phrase, preview: true });
-			if (latest.current === phrase) setRead({ line: phrase, reading });
-		} catch (caught) {
-			if (latest.current === phrase) setError(errorText(caught));
-		}
 	}
 
-	/** The line goes to the AI once the person stops typing, not at each letter. */
-	function write(value: string) {
-		const next = value.trim();
-		setText(value);
-		// Keyboards add a space after a word: it is the same line, already read or on its way.
-		if (next === latest.current && !error) return;
-		latest.current = next;
-		setEnvelope(null);
-		setError("");
-		pause.cancel();
-		if (next && next !== read?.line) pause.run(() => void readLine(next));
+	function readLine(phrase: string) {
+		void save(async () => {
+			const movements = await onRead(phrase);
+			if (movements) setRead({ line: phrase, movements });
+		});
 	}
 
 	function submit() {
-		if (read?.line !== line) {
-			// It could not be read: «Guardar» asks again. Still in the pause: the keyboard's key skips it.
-			if (error) void readLine(line);
-			else pause.flush();
-			return;
-		}
-		// The keyboard's key does not wait like the button: nothing is saved or asked twice.
-		if (saving) return;
-		if (question) {
-			void save(() => onAsk(line));
-			return;
-		}
-		if (rule) {
-			onRule(rule, line);
-			return;
-		}
-		if (problem) {
-			setError(problem);
-			return;
-		}
+		// The keyboard's key does not wait like the button: nothing is read or saved twice.
+		if (saving || !line || stuck) return;
 		if (!spend) {
-			if (spends.length > 1) onMany(spends, line);
+			readLine(line);
 			return;
 		}
-		const chosen = { ...spend, envelope: envelope ?? spend.envelope };
 		void save(async () => {
-			await note([chosen], spendNotice(chosen.amountCents ?? 0, chosen.envelope));
+			await note([spend], spendNotice(spend.amountCents ?? 0, spend.envelope));
 			onClose();
 		});
 	}
@@ -568,12 +517,12 @@ export function TypeSheet({
 				onChangeText={write}
 				onSubmitEditing={submit}
 			/>
-			{error ? (
+			{error || problem ? (
 				<View className="mt-2">
-					<Help warn>{error}</Help>
+					<Help warn>{error || problem}</Help>
 				</View>
 			) : null}
-			{line && !understoodNothing ? null : (
+			{line && movements?.length !== 0 ? null : (
 				<>
 					<View className="mt-3.5">
 						<Help>Monto, qué fue y, si quieres, el sobre. Prueba:</Help>
@@ -585,24 +534,17 @@ export function TypeSheet({
 								label={example}
 								look="small-soft"
 								onPress={() => {
-									// A whole phrase: there is no typing to wait for.
 									write(example);
-									pause.flush();
+									readLine(example);
 								}}
 							/>
 						))}
 					</View>
 				</>
 			)}
-			{waiting ? (
+			{saving && !spend ? (
 				<View className="mt-[18px]">
 					<Eyebrow>Entendiendo…</Eyebrow>
-				</View>
-			) : null}
-			{question ? (
-				<View className="mt-[18px] gap-2">
-					<Eyebrow>Pregunta</Eyebrow>
-					<Help>Toca «Preguntar» para ver la respuesta.</Help>
 				</View>
 			) : null}
 			{spend ? (
@@ -614,24 +556,16 @@ export function TypeSheet({
 					<Text className="mt-1.5 mb-3.5 font-sans text-base text-foreground-soft">
 						{conceptOf(spend)}
 					</Text>
-					<EnvelopePicker value={envelope ?? spend.envelope} onChange={setEnvelope} />
-				</View>
-			) : null}
-			{spends.length > 1 ? (
-				<View className="mt-[18px]">
-					<Eyebrow>{spends.length} gastos</Eyebrow>
-					{spends.map((s, index) => (
-						<View key={index} className="min-h-11 flex-row items-center justify-between gap-3">
-							<RowName>{conceptOf(s)}</RowName>
-							<RowValue>{money(s.amountCents ?? 0)}</RowValue>
-						</View>
-					))}
+					<EnvelopePicker
+						value={spend.envelope}
+						onChange={(envelope) => setRead({ line, movements: [{ ...spend, envelope }] })}
+					/>
 				</View>
 			) : null}
 			<SheetActions>
 				<Button
-					label={question ? "Preguntar" : "Guardar"}
-					waiting={saving || (movements.length === 0 && !question && !rule && !error)}
+					label={spend ? "Guardar" : "Continuar"}
+					waiting={saving || !line || stuck}
 					onPress={submit}
 				/>
 			</SheetActions>
