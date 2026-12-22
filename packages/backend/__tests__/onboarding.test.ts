@@ -215,6 +215,12 @@ test("rejects invalid values", async () => {
 			JSON.stringify(args),
 		).rejects.toThrow();
 	}
+	// The same limit as a movement: the first income has to be correctable later.
+	for (const over of [{ incomeCents: 100_000_001 }, { todayCents: 100_000_001 }]) {
+		await expect(
+			ana.mutation(api.profiles.completeOnboarding, { ...good, ...over }),
+		).rejects.toThrow("El monto máximo es S/ 1 000 000");
+	}
 	await ana.mutation(api.profiles.completeOnboarding, {
 		...good,
 		split: { needs: 33, wants: 33, savings: 34 },

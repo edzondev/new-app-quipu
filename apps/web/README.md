@@ -30,6 +30,14 @@ If you prefer not to use Tailwind CSS:
 3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
 4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
 
+## Tests e2e
+
+`pnpm --filter web run test:e2e` abre la web en `http://localhost:3000` y la recorre con [e2e](https://e2e.com). Usa el servidor que ya esté en ese puerto o arranca `pnpm dev`. Contra la versión compilada (`pnpm build` y `pnpm preview --port 3000`) corre más rápido.
+
+- Cada test crea su propia cuenta. El deployment de Convex de `packages/backend/.env.local`, el mismo de `VITE_CONVEX_URL`, necesita `OTP_DELIVERY=log` y `SITE_URL=http://localhost:3000`: el código sale en `convex logs`.
+- `principal.e2e.ts` usa tu suscripción de ChatGPT, como en móvil: `pnpm --filter web exec e2e login openai`, una sola vez. Los demás no usan modelo: `pnpm --filter web run test:e2e --exclude-tag agente`.
+- Un solo test: `pnpm --filter web run test:e2e tests/registrar.e2e.ts:13`.
+
 ## Deploy to Cloudflare Workers
 
 Worker settings live in `cloudflare.config.ts`. Run `pnpm build:develop` or `pnpm build:prod`, then check the same build with `pnpm exec cf deploy --prebuilt --dry-run --mode <mode>`. CI builds inside Convex so Vite receives the deployment URL.

@@ -52,7 +52,7 @@ export function EnvelopeCards({ home }: { home: Home }) {
 					const over = cents < 0;
 					return (
 						<li key={envelope} className="border-b border-border/80 py-3.5">
-							<div className="flex items-baseline justify-between gap-3">
+							<div className="flex flex-wrap items-baseline justify-between gap-x-3">
 								<span className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold">
 									<span
 										aria-hidden

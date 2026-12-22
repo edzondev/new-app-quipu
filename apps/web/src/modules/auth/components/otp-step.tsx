@@ -98,7 +98,6 @@ export function OtpStep({ email, onChangeEmail, onVerified }: Props) {
 									name={field.name}
 									inputMode="numeric"
 									autoComplete="one-time-code"
-									maxLength={6}
 									placeholder="000000"
 									value={field.state.value}
 									onBlur={field.handleBlur}

@@ -1,5 +1,6 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "@quipu/backend/convex/_generated/api";
+import { MAX_AMOUNT_CENTS, OVER_MAX_AMOUNT } from "@quipu/backend/shared/messages";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -79,6 +80,10 @@ function OnboardingPage() {
 					const amount = parseCents(first ? income : today);
 					if (amount === null) {
 						setError("Revisa el monto.");
+						return;
+					}
+					if (amount > MAX_AMOUNT_CENTS) {
+						setError(OVER_MAX_AMOUNT);
 						return;
 					}
 					if (first) setFirst(false);

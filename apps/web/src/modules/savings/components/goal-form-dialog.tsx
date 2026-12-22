@@ -30,6 +30,7 @@ import { Field, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { MonthField } from "#/components/month-field";
 import { useLimaDate } from "#/hooks/use-lima-date";
+import { useSingleMutation } from "#/hooks/use-single-mutation";
 import { positiveMoney } from "#/lib/money-schema";
 import { readError } from "#/lib/read-error";
 import { AmountField } from "#/components/amount-field";
@@ -57,7 +58,7 @@ function GoalForm({ goal, onClose }: GoalFormProps) {
 	const remove = useConvexMutation(api.goals.remove);
 	const [confirmingRemove, setConfirmingRemove] = useState(false);
 
-	const save = useMutation({
+	const save = useSingleMutation({
 		mutationFn: (value: GoalValues) => {
 			const fields = {
 				name: value.name,

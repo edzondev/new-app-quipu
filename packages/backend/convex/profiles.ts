@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import * as z from "zod/mini";
 import { getLimaDate } from "../shared/format";
+import { MAX_AMOUNT_CENTS, OVER_MAX_AMOUNT } from "../shared/messages";
 import { TERMS_VERSION } from "../shared/terms";
 import {
 	applyIncome,
@@ -131,6 +132,9 @@ export const completeOnboarding = mutation({
 			!isSplit(splitValue)
 		)
 			throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+		// The same limit as a movement: over it, the first income could not be corrected later.
+		if (Math.max(planValue.incomeCents ?? 0, todayCents) > MAX_AMOUNT_CENTS)
+			throw new ConvexError(OVER_MAX_AMOUNT);
 
 		if (profile?.plan) return null;
 

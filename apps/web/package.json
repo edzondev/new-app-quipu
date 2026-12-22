@@ -15,7 +15,8 @@
 		"build:develop": "vite build --mode develop",
 		"deploy:develop": "pnpm run build:develop && cf deploy --prebuilt --mode develop",
 		"build:prod": "vite build --mode prod",
-		"deploy:prod": "pnpm run build:prod && cf deploy --prebuilt --mode prod"
+		"deploy:prod": "pnpm run build:prod && cf deploy --prebuilt --mode prod",
+		"test:e2e": "e2e run"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
@@ -47,8 +48,11 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@ai-sdk/openai": "^4.0.134",
 		"@babel/core": "8.1.7",
 		"@cloudflare/vite-plugin": "2.0.3",
+		"@e2e-dev/core": "^0.26.1",
+		"@e2e-dev/web": "^0.17.2",
 		"@rolldown/plugin-babel": "0.3.2",
 		"@tanstack/devtools-vite": "0.8.7",
 		"@tanstack/router-cli": "1.168.2",
@@ -57,8 +61,10 @@
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.3.1",
+		"ai": "^7.0.0",
 		"babel-plugin-react-compiler": "1.0.0",
 		"cf": "1.1.0",
+		"e2e": "^0.26.1",
 		"typescript": "7.1.2",
 		"vite": "8.4.2"
 	}

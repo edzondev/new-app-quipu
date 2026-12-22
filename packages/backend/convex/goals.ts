@@ -5,6 +5,7 @@ import { limitWrites } from "./rateLimits";
 import { addAmounts, requireOpenCycle, requireWritableOpenCycle, ZERO_AMOUNTS } from "./cycles";
 import { deleteEmbedding, refreshEmbedding } from "./embeddings";
 import { amountSchema, insertSaving, savingOverAhorro } from "./transactions";
+import { MAX_AMOUNT_CENTS, OVER_MAX_AMOUNT } from "../shared/messages";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 
@@ -15,6 +16,14 @@ const goalFieldsSchema = z.object({
 	targetCents: z.int().check(z.positive()),
 	targetMonth: z.optional(z.string().check(z.regex(/^\d{4}-(0[1-9]|1[0-2])$/))),
 });
+
+/** The goal as it is saved. */
+function checkGoal(goal: { name: string; targetCents: number; targetMonth?: string }) {
+	if (goal.targetCents > MAX_AMOUNT_CENTS) throw new ConvexError(OVER_MAX_AMOUNT);
+	const result = goalFieldsSchema.safeParse(goal);
+	if (!result.success) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
+	return result.data;
+}
 
 async function requireWriter(ctx: MutationCtx, id?: Id<"goals">) {
 	const { _id: userId } = await requireUser(ctx);
@@ -66,9 +75,7 @@ export const add = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const userId = await requireWriter(ctx);
-		const result = goalFieldsSchema.safeParse(args);
-		if (!result.success) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
-		await ctx.db.insert("goals", { userId, ...result.data });
+		await ctx.db.insert("goals", { userId, ...checkGoal(args) });
 		return null;
 	},
 });
@@ -77,12 +84,7 @@ export const update = mutation({
 	returns: v.null(),
 	handler: async (ctx, { id, ...args }) => {
 		await requireWriter(ctx, id);
-		const result = goalFieldsSchema.safeParse(args);
-		if (!result.success) throw new ConvexError("Revisa los datos e inténtalo otra vez.");
-		await ctx.db.patch("goals", id, {
-			...result.data,
-			targetMonth: args.targetMonth,
-		});
+		await ctx.db.patch("goals", id, { ...checkGoal(args), targetMonth: args.targetMonth });
 		return null;
 	},
 });
