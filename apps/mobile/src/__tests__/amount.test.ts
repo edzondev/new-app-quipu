@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCents } from "../lib/amount";
+import { amountText, parseCents } from "../lib/amount";
 
 describe("parseCents", () => {
 	it.each([
@@ -38,5 +38,19 @@ describe("parseCents", () => {
 		"9".repeat(20),
 	])("rejects %j", (raw) => {
 		expect(parseCents(raw)).toBeNull();
+	});
+});
+
+// The amounts heard are shown in a field and read back from it when they are saved.
+describe("amountText", () => {
+	it.each([1, 50, 115, 150, 5000, 150000, 100_000_000])(
+		"keeps %i cents when read back",
+		(cents) => {
+			expect(parseCents(amountText(cents))).toBe(cents);
+		},
+	);
+
+	it("leaves the field empty without an amount", () => {
+		expect(amountText(null)).toBe("");
 	});
 });
