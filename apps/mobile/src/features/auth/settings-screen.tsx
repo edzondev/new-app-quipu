@@ -112,8 +112,7 @@ export function SettingsScreen() {
 	const exporting = useExport();
 	const split = useSplit();
 	const dark = useUniwind().theme === "dark";
-	const sheet = useSheet<"cycle" | "delete">();
-	const [signOutError, setSignOutError] = useState("");
+	const sheet = useSheet<"cycle" | "signOut" | "delete">();
 	const name = profile?.name ?? "";
 	const plan = profile?.plan;
 
@@ -227,7 +226,7 @@ export function SettingsScreen() {
 							icon="logout"
 							name="Cerrar sesión"
 							warning
-							onPress={async () => setSignOutError(await signOut())}
+							onPress={() => sheet.show("signOut")}
 						/>
 						<GroupRow
 							icon="trash"
@@ -236,11 +235,6 @@ export function SettingsScreen() {
 							onPress={() => sheet.show("delete")}
 						/>
 					</Group>
-					{signOutError ? (
-						<View className="mt-2">
-							<Help warn>{signOutError}</Help>
-						</View>
-					) : null}
 				</View>
 
 				<View className="mt-3.5 flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -261,6 +255,8 @@ export function SettingsScreen() {
 						current={typeof plan?.cycleStartDay === "number" ? plan.cycleStartDay : null}
 						onClose={sheet.close}
 					/>
+				) : sheet.content === "signOut" ? (
+					<SignOutSheet key={sheet.key} onClose={sheet.close} />
 				) : sheet.content === "delete" ? (
 					<DeleteAccountSheet key={sheet.key} onClose={sheet.close} />
 				) : null}
@@ -340,6 +336,35 @@ function PaydaySheet({ current, onClose }: { current: number | null; onClose: ()
 						});
 					}}
 				/>
+			</SheetActions>
+		</View>
+	);
+}
+
+/** Asks before closing the session. Nothing is lost, so one tap is enough. */
+function SignOutSheet({ onClose }: { onClose: () => void }) {
+	const { save, saving, error } = useSave();
+	return (
+		<View>
+			<Heading>¿Cerrar sesión?</Heading>
+			<Lead>Tus movimientos quedan guardados. Vuelve a entrar cuando quieras.</Lead>
+			{error ? (
+				<View className="mt-2">
+					<Help warn>{error}</Help>
+				</View>
+			) : null}
+			<SheetActions>
+				<Button
+					label="Cerrar sesión"
+					waiting={saving}
+					onPress={() =>
+						save(async () => {
+							const message = await signOut();
+							if (message) throw new ConvexError(message);
+						})
+					}
+				/>
+				<TextButton label="Cancelar" onPress={onClose} />
 			</SheetActions>
 		</View>
 	);
