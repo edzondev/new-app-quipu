@@ -29,7 +29,6 @@ import {
 	Quote,
 	RowName,
 	RowSub,
-	RowValue,
 	Segmented,
 	SheetActions,
 	TapRow,
@@ -126,8 +125,8 @@ function conceptOf(movement: Movement) {
 }
 
 /**
- * Several movements in one phrase. Touching a spend moves it to the next envelope. An amount the
- * phrase did not say is written in its row.
+ * Several movements in one phrase. Touching a spend moves it to the next envelope. Every amount can
+ * be fixed in its row: with noise, «1.50» can be heard as 50.
  */
 export function MultiSheet({
 	movements: heard,
@@ -141,17 +140,18 @@ export function MultiSheet({
 	onAgain: () => void;
 }) {
 	const note = useNote();
-	const { save, saving, error } = useSave();
+	const { save, saving, error, setError } = useSave();
 	const [chosen, setChosen] = useState(heard);
-	const [typed, setTyped] = useState<Record<number, string>>({});
-	// What would be saved now: the envelopes chosen and the amounts written.
-	const movements = chosen.map((movement, index) =>
-		heard[index]?.amountCents === null
-			? { ...movement, amountCents: parseCents(typed[index] ?? "") }
-			: movement,
+	const [amounts, setAmounts] = useState(() =>
+		heard.map((movement) => amountText(movement.amountCents)),
 	);
+	// What would be saved now: the envelopes chosen and the amounts in the fields.
+	const movements = chosen.map((movement, index) => ({
+		...movement,
+		amountCents: parseCents(amounts[index] ?? ""),
+	}));
 	const spends = movements.filter((movement) => movement.kind === "spend");
-	const missing = movements.find((movement) => movement.amountCents === null);
+	const missing = movements.find((movement) => !movement.amountCents);
 
 	function moveOn(index: number, spend: Spend) {
 		void Haptics.selectionAsync();
@@ -159,76 +159,61 @@ export function MultiSheet({
 		setChosen(chosen.map((other, at) => (at === index ? moved : other)));
 	}
 
+	function write(index: number, text: string) {
+		setAmounts(amounts.map((other, at) => (at === index ? text : other)));
+		setError("");
+	}
+
 	return (
 		<View className="flex-1">
 			<Quote>{quote}</Quote>
 			{movements.map((movement, index) => {
 				const concept = conceptOf(movement);
-				const amount = movement.amountCents === null ? "S/ —" : money(movement.amountCents);
-				const written =
-					heard[index]?.amountCents === null ? (
-						<TextInput
-							className={
-								error && movement.amountCents === null
-									? "h-11 w-[124px] rounded-[14px] border-[1.5px] border-warning-foreground bg-muted px-3.5 text-right font-sans text-base text-foreground tabular-nums"
-									: "h-11 w-[124px] rounded-[14px] border-[1.5px] border-muted bg-muted px-3.5 text-right font-sans text-base text-foreground tabular-nums focus:border-foreground"
-							}
-							placeholder="S/ 0.00"
-							placeholderTextColorClassName="accent-muted-foreground"
-							cursorColorClassName="accent-primary"
-							keyboardType="decimal-pad"
-							accessibilityLabel={`Monto de ${concept}`}
-							value={typed[index] ?? ""}
-							onChangeText={(text) => setTyped({ ...typed, [index]: text })}
-						/>
-					) : null;
-				if (movement.kind === "income") {
-					return (
-						<View
-							key={index}
-							className="min-h-[60px] flex-row items-center justify-between gap-3 py-2.5"
-						>
-							<View className="min-w-0 flex-1 gap-1">
-								<RowName>{concept}</RowName>
-								<RowSub>{movement.extra ? "Ingreso extra" : "Ingreso"}</RowSub>
-							</View>
-							{written ?? <RowValue tone="income">+{amount}</RowValue>}
-						</View>
-					);
-				}
-				const label = ENVELOPE_LABELS[movement.envelope];
-				const envelope = (
-					<View className="min-w-0 flex-1 gap-1">
-						<RowName>{concept}</RowName>
-						<View className="flex-row items-center gap-1.5">
-							<Dot envelope={movement.envelope} />
-							<RowSub>{label}</RowSub>
-							<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
-						</View>
-					</View>
-				);
-				// With an input in the row, only its left part changes the envelope.
-				return written ? (
+				return (
 					<View key={index} className="flex-row items-center gap-3">
 						<View className="min-w-0 flex-1">
-							<TapRow
-								label={`${concept}, sin monto, sobre ${label}. Tocar para cambiar de sobre`}
-								onPress={() => moveOn(index, movement)}
-							>
-								{envelope}
-							</TapRow>
+							{movement.kind === "income" ? (
+								<View className="min-h-[60px] justify-center gap-1 py-2.5">
+									<RowName>{concept}</RowName>
+									<RowSub>{movement.extra ? "Ingreso extra" : "Ingreso"}</RowSub>
+								</View>
+							) : (
+								<TapRow
+									label={`${concept}, sobre ${ENVELOPE_LABELS[movement.envelope]}. Tocar para cambiar de sobre`}
+									onPress={() => moveOn(index, movement)}
+								>
+									<View className="min-w-0 flex-1 gap-1">
+										<RowName>{concept}</RowName>
+										<View className="flex-row items-center gap-1.5">
+											<Dot envelope={movement.envelope} />
+											<RowSub>{ENVELOPE_LABELS[movement.envelope]}</RowSub>
+											<Icon name="upDown" size={14} colorClassName="accent-muted-foreground" />
+										</View>
+									</View>
+								</TapRow>
+							)}
 						</View>
-						{written}
+						<View>
+							<TextInput
+								className={
+									error && !movement.amountCents
+										? "h-11 w-[136px] rounded-[14px] border-[1.5px] border-warning-foreground bg-muted pr-3.5 pl-9 text-right font-sans text-base text-foreground tabular-nums"
+										: "h-11 w-[136px] rounded-[14px] border-[1.5px] border-muted bg-muted pr-3.5 pl-9 text-right font-sans text-base text-foreground tabular-nums focus:border-foreground"
+								}
+								placeholder="0.00"
+								placeholderTextColorClassName="accent-muted-foreground"
+								cursorColorClassName="accent-primary"
+								keyboardType="decimal-pad"
+								selectTextOnFocus
+								accessibilityLabel={`Monto de ${concept}`}
+								value={amounts[index]}
+								onChangeText={(text) => write(index, text)}
+							/>
+							<View className="absolute inset-y-0 left-3.5 justify-center" pointerEvents="none">
+								<Text className="font-sans text-[15px] text-muted-foreground">S/</Text>
+							</View>
+						</View>
 					</View>
-				) : (
-					<TapRow
-						key={index}
-						label={`${concept}, ${amount}, sobre ${label}. Tocar para cambiar de sobre`}
-						onPress={() => moveOn(index, movement)}
-					>
-						{envelope}
-						<RowValue>{amount}</RowValue>
-					</TapRow>
 				);
 			})}
 			<View className="mt-1.5 flex-row justify-between border-t border-border pt-3.5">
@@ -299,17 +284,7 @@ export function IncomeSheet({
 				<Eyebrow>Ingreso</Eyebrow>
 			</View>
 			<form.AppField name="amount" validators={{ onSubmit: amountSchema }}>
-				{(field) =>
-					// Said without an amount, it is written here: without it there is nothing to save.
-					movement.amountCents === null ? (
-						<field.AmountField />
-					) : (
-						<>
-							<Amount cents={movement.amountCents} size="l" />
-							<field.FieldError />
-						</>
-					)
-				}
+				{(field) => <field.AmountField />}
 			</form.AppField>
 			<Text className="mt-1.5 mb-[18px] font-sans text-base text-foreground-soft">
 				{conceptOf(movement)}
