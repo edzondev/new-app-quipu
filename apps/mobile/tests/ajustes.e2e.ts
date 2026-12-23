@@ -1,4 +1,5 @@
 import { test } from "@e2e-dev/mobile";
+import { expect } from "e2e";
 import { look, lookAll, name, startFirstDay, top } from "./support";
 
 // Pantallas «Ajustes» del diseño: Ajustes, Sobres, Ciclo de cobro y Eliminar cuenta.
@@ -47,6 +48,32 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 			`${top.none} Ajustes sin ninguna hoja encima. La fila «Ciclo de cobro» dice «Día 30 ›». Sobre las pestañas flota el aviso «Cobras el día 30», sin botón «Deshacer».`,
 			look,
 		);
+	});
+
+	test("Cerrar sesión pregunta antes y Cancelar vuelve a Ajustes", async ({ agent, screen }) => {
+		await screen.scrollUntilVisible(screen.getByText("Cerrar sesión"));
+		await screen.getByText("Cerrar sesión").tap();
+
+		await screen.getByText("¿Cerrar sesión?").waitFor();
+		await agent.assert(
+			`${top.sheet} El título «¿Cerrar sesión?» y «Tus movimientos quedan guardados. Vuelve a entrar cuando quieras.». Abajo, el botón principal «Cerrar sesión», que no es ámbar ni rojo, y el botón de texto «Cancelar».`,
+			look,
+		);
+
+		await screen.getByText("Cancelar").tap();
+
+		await expect(screen.getByText("¿Cerrar sesión?")).toHaveCount(0);
+		await expect(screen.getByText("Eliminar cuenta")).toBeVisible();
+	});
+
+	test("Confirmar Cerrar sesión vuelve a Bienvenida", async ({ screen }) => {
+		await screen.scrollUntilVisible(screen.getByText("Cerrar sesión"));
+		await screen.getByText("Cerrar sesión").tap();
+		await screen.getByText("¿Cerrar sesión?").waitFor();
+
+		await screen.getByText("Cerrar sesión").tap();
+
+		await expect(screen.getByText("Dilo y queda anotado.")).toBeVisible();
 	});
 
 	test("Eliminar cuenta se ve como el diseño", async ({ agent, screen }) => {
