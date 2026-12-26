@@ -44,6 +44,8 @@ it("gives up, instead of asking forever, when the server keeps failing", async (
 	const result = convexAuthClient.convex.token();
 	await vi.advanceTimersByTimeAsync(60_000);
 	expect((await result).data).toBeNull();
+	// On opening, Convex asks again right away: the person does not wait twice.
+	expect((await convexAuthClient.convex.token()).data).toBeNull();
 	expect(mocks.token).toHaveBeenCalledTimes(10);
 	expect(mocks.report).toHaveBeenCalledOnce();
 });

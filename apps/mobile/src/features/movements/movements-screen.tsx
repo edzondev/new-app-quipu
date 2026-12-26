@@ -63,7 +63,8 @@ export function MovementsScreen() {
 	const list = useQuery(api.transactions.list, today ? { today } : "skip");
 	const [filter, setFilter] = useState<Envelope | "all">("all");
 	const sheet = useSheet<{ k: "edit" | "delete"; row: ListRow }>();
-	const content = sheet.content;
+	// `sheet` is new each time it opens or closes; `show` is not, and the rows only need that.
+	const { content, show } = sheet;
 	const shown = list?.rows.filter((row) => filter === "all" || row.envelope === filter) ?? [];
 
 	return (
@@ -112,8 +113,8 @@ export function MovementsScreen() {
 				renderItem={({ item }) => (
 					<SwipeRow
 						row={item}
-						onEdit={() => sheet.show({ k: "edit", row: item })}
-						onDelete={() => sheet.show({ k: "delete", row: item })}
+						onEdit={() => show({ k: "edit", row: item })}
+						onDelete={() => show({ k: "delete", row: item })}
 					/>
 				)}
 				ListEmptyComponent={

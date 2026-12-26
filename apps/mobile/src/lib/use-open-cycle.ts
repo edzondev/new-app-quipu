@@ -1,19 +1,22 @@
 import { api } from "@quipu/backend/convex/_generated/api";
-import { addDays, getLimaDate } from "@quipu/backend/shared/format";
+import { getLimaDate } from "@quipu/backend/shared/format";
 import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
+import { AppState } from "react-native";
 
 // Lima is UTC-5 with no DST, as on the web.
 function useLimaDate() {
 	const [today, setToday] = useState(() => getLimaDate());
+	// A timer to midnight falls behind while the phone sleeps: the day is read each minute, and on return.
 	useEffect(() => {
-		const midnight = Date.parse(`${addDays(today, 1)}T05:00:00Z`);
-		const timer = setTimeout(
-			() => setToday(getLimaDate()),
-			Math.max(0, midnight - Date.now()) + 50,
-		);
-		return () => clearTimeout(timer);
-	}, [today]);
+		const read = () => setToday(getLimaDate());
+		const timer = setInterval(read, 60_000);
+		const back = AppState.addEventListener("change", read);
+		return () => {
+			clearInterval(timer);
+			back.remove();
+		};
+	}, []);
 	return today;
 }
 

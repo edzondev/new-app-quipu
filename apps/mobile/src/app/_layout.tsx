@@ -25,6 +25,8 @@ const GestureRoot = withUniwind(GestureHandlerRootView);
 
 const convex = new ConvexReactClient(convexUrl, {
 	expectAuth: true,
+	// Without this, every start asks for the token twice.
+	initialAuthTokenReuse: true,
 	unsavedChangesWarning: false,
 	logger: {
 		logVerbose: () => undefined,
@@ -80,7 +82,8 @@ function RootStack({ onRetry }: { onRetry: () => void }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	const { data: account, isRefetching, refetch } = authClient.useSession();
 	const rejected = !isLoading && !isAuthenticated && Boolean(account);
-	const profile = useQuery(api.profiles.myProfile, isAuthenticated ? {} : "skip");
+	// Asked as soon as there is an account: Convex holds it until the token goes, so both travel together.
+	const profile = useQuery(api.profiles.myProfile, account && !rejected ? {} : "skip");
 	const { isConnected, isInternetReachable } = useNetworkState();
 	const [last, setLast] = useState<Session | null>(null);
 	const dark = useUniwind().theme === "dark";

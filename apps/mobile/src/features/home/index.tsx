@@ -47,7 +47,7 @@ export function HomeScreen() {
 	const home = useQuery(api.balances.getHome, args);
 	const list = useQuery(api.transactions.list, args);
 	const savings = useQuery(api.goals.list);
-	const { isConnected } = useNetworkState();
+	const { isConnected, isInternetReachable } = useNetworkState();
 	const [suggest, setSuggest] = useState(true);
 	const sheet = useSheet<Content>();
 	const content = sheet.content;
@@ -62,7 +62,7 @@ export function HomeScreen() {
 						<Text className="font-sans-semibold text-[15px] text-foreground">
 							Hola, {firstName}
 						</Text>
-						{isConnected === false ? (
+						{isConnected === false || isInternetReachable === false ? (
 							<View className="ml-auto">
 								<OfflinePill />
 							</View>
