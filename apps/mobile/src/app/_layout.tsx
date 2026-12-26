@@ -1,7 +1,7 @@
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { api } from "@quipu/backend/convex/_generated/api";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
-import { useNetworkState } from "expo-network";
+import { addNetworkStateListener, useNetworkState } from "expo-network";
 import { type Href, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -22,6 +22,18 @@ if (!convexUrl) throw new Error("Falta EXPO_PUBLIC_CONVEX_URL");
 
 // Swiping a movement needs the gesture root.
 const GestureRoot = withUniwind(GestureHandlerRootView);
+
+// React Native has no «online» event, the one that makes Convex reconnect at once.
+const online = new Set<() => void>();
+let reachable = true;
+addNetworkStateListener(({ isInternetReachable }) => {
+	if (isInternetReachable && !reachable) for (const run of online) run();
+	reachable = isInternetReachable !== false;
+});
+Object.assign(globalThis, {
+	addEventListener: (name: string, run: () => void) => name === "online" && online.add(run),
+	removeEventListener: (name: string, run: () => void) => name === "online" && online.delete(run),
+});
 
 const convex = new ConvexReactClient(convexUrl, {
 	expectAuth: true,
@@ -102,10 +114,13 @@ function RootStack({ onRetry }: { onRetry: () => void }) {
 		else session = profile.plan ? "in" : "setup";
 	}
 	if (session !== last) setLast(session);
-	// With no one in, Quipu does not read the bank's notices. While it loads, nothing changes.
+	const plus = useQuery(api.plus.status, session === "in" ? {} : "skip");
+	// With no one in, or without Plus, Quipu does not read the bank's notices. While it loads, nothing
+	// changes.
 	useEffect(() => {
-		if (session) void setDetectionPaused(session === "out");
-	}, [session]);
+		if (!session || (session === "in" && plus === undefined)) return;
+		void setDetectionPaused(session !== "in" || plus === null);
+	}, [session, plus]);
 	// While Better Auth asks again, the session may turn out to be closed.
 	if (rejected && !isRefetching) {
 		return (

@@ -76,7 +76,9 @@ export function useAppLock() {
 
 	// It asks once on opening; then on coming back.
 	useEffect(() => {
-		if (isLockOn()) unlock();
+		// In the back Android shows no prompt and never answers: it asks on coming to the front.
+		if (AppState.currentState !== "active") leftAt.current = 0;
+		else if (isLockOn()) unlock();
 		const subscription = AppState.addEventListener("change", (state) => {
 			const next = onStateChange(state, {
 				leftAt: leftAt.current,

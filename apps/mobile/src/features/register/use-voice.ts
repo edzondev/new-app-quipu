@@ -32,13 +32,16 @@ export function useVoice(onHeard: (text: string) => void) {
 	const [step, setStep] = useState<VoiceStep | null>(null);
 	const [text, setText] = useState("");
 	const listening = useRef(false);
+	/** Off as soon as the person closes or ends, also while the microphone is getting ready. */
+	const wanted = useRef(false);
 	const finals = useRef<string[]>([]);
 	const latest = useRef("");
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
 	function stop() {
 		clearTimeout(timer.current);
-		setStep("understanding");
+		wanted.current = false;
+		setStep(listening.current ? "understanding" : "failed");
 		ExpoSpeechRecognitionModule.stop();
 	}
 
@@ -52,10 +55,12 @@ export function useVoice(onHeard: (text: string) => void) {
 		clearTimeout(timer.current);
 		if (listening.current) ExpoSpeechRecognitionModule.abort();
 		listening.current = false;
+		wanted.current = false;
 		setStep(null);
 	}
 
 	async function start() {
+		wanted.current = true;
 		finals.current = [];
 		latest.current = "";
 		setText("");
@@ -66,6 +71,7 @@ export function useVoice(onHeard: (text: string) => void) {
 			return;
 		}
 		const { lang, onDevice } = await chooseLocale();
+		if (!wanted.current) return;
 		listening.current = true;
 		ExpoSpeechRecognitionModule.start({
 			lang,
@@ -100,6 +106,7 @@ export function useVoice(onHeard: (text: string) => void) {
 
 	useEffect(
 		() => () => {
+			wanted.current = false;
 			if (listening.current) ExpoSpeechRecognitionModule.abort();
 		},
 		[],

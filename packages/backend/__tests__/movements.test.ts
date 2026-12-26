@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import { NEED_PLUS } from "../shared/messages";
-import { DAY, type Harness, harness, onboardUser, subscribe, TODAY } from "./harness";
+import { DAY, goTo, type Harness, harness, onboardUser, subscribe, TODAY } from "./harness";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -179,6 +179,22 @@ describe("a notice of the bank", () => {
 		expect((await rows())[0]).toMatchObject({ note: "Taxi", amountCents: 1_200 });
 		await subscribe(t, userId, { status: "canceled" });
 		await expect(fromBank(as)).rejects.toThrow(NEED_PLUS);
+	});
+
+	test("a spend of the cycle before is not saved, and says why", async () => {
+		const { t, as, userId, rows } = await ana();
+		await subscribe(t, userId, { currentPeriodEnd: "2027-10-20T00:00:00.000Z" });
+		goTo("2026-11-15");
+		await as.mutation(api.cycles.ensureOpen, {});
+		const notice = (date: string) =>
+			as.mutation(api.transactions.addMovements, {
+				movements: [{ ...taxi, date }],
+				source: "bank",
+			});
+		await expect(notice("2026-11-14")).rejects.toThrow("Este gasto es de tu ciclo anterior.");
+		expect(await rows("2026-11-15")).toHaveLength(0);
+		await notice("2026-11-15");
+		expect(await rows("2026-11-15")).toHaveLength(1);
 	});
 
 	test("another person's Plus does not open it", async () => {

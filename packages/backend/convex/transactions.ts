@@ -25,6 +25,7 @@ const AMOUNT_KEYS = {
 } as const;
 
 const BAD_INPUT = "Revisa los datos e inténtalo otra vez.";
+const PAST_NOTICE = "Este gasto es de tu ciclo anterior. Descártalo o anótalo con la fecha de hoy.";
 export const NOTE_MAX = 40;
 export const amountSchema = z
 	.int(BAD_INPUT)
@@ -239,7 +240,11 @@ export const addMovements = mutation({
 				movement.kind === "income"
 					? isEarlyIncomeWindow("monthly", date, addDays(first.startDate, -1))
 					: date >= first.startDate;
-			if (!inCycle) throw new ConvexError(BAD_INPUT);
+			// A bank's notice can be opened after its cycle ended.
+			if (!inCycle)
+				throw new ConvexError(
+					source === "bank" && movement.kind === "expense" ? PAST_NOTICE : BAD_INPUT,
+				);
 			// The one before changed the envelopes.
 			const cycle = await ctx.db.get("cycles", first._id);
 			if (!cycle) throw new Error("Missing cycle");
