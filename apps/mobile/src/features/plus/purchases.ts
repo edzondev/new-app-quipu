@@ -27,11 +27,12 @@ async function as(userId: string) {
 
 export type Plans = { yearly: PurchasesPackage | null; monthly: PurchasesPackage | null };
 
-/** The yearly and monthly plans of the current offering, with Google Play's prices. */
+/** The yearly and monthly plans of the current offering, with Google Play's prices. Throws without any. */
 export async function loadPlans(userId: string): Promise<Plans> {
 	await as(userId);
 	const offering = (await Purchases.getOfferings()).current;
-	return { yearly: offering?.annual ?? null, monthly: offering?.monthly ?? null };
+	if (!offering?.annual && !offering?.monthly) throw new Error("RevenueCat no tiene planes");
+	return { yearly: offering.annual, monthly: offering.monthly };
 }
 
 /** `owned`: this Google account already pays Plus, maybe from another Quipu account. */

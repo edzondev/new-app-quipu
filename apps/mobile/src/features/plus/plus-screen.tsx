@@ -86,6 +86,7 @@ function Paywall({ userId }: { userId: string }) {
 	const [picked, setPicked] = useState<"yearly" | "monthly">("yearly");
 	const [step, setStep] = useState<Step>("choose");
 	const [error, setError] = useState("");
+	const [tries, setTries] = useState(0);
 
 	useEffect(() => {
 		if (!SELLS_PLUS) return;
@@ -93,7 +94,7 @@ function Paywall({ userId }: { userId: string }) {
 			report("planes de Plus", caught);
 			setError(NO_PLANS);
 		});
-	}, [userId]);
+	}, [userId, tries]);
 
 	const yearly = plans?.yearly?.product;
 	const monthly = plans?.monthly?.product;
@@ -168,8 +169,13 @@ function Paywall({ userId }: { userId: string }) {
 				<View className="mt-1.5">
 					<Button
 						label={step === "waiting" ? "Activando Plus…" : "Continuar"}
-						waiting={step !== "choose" || !plan}
-						onPress={() => void purchase()}
+						waiting={step !== "choose" || (!plan && !error)}
+						onPress={() => {
+							if (plan) return void purchase();
+							// The plans did not load: «Continuar» asks for them again.
+							setError("");
+							setTries(tries + 1);
+						}}
 					/>
 				</View>
 				{step === "waiting" ? (

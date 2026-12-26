@@ -1,8 +1,8 @@
 // Tus bancos: which of the installed bank apps Quipu reads. «Listo» also asks Android 13+ to let
-// Quipu post its own notices.
+// Quipu post its own notices: without that it cannot ask, and it says so.
 import type { ErrorBoundaryProps } from "expo-router";
 import { useEffect, useState } from "react";
-import { PermissionsAndroid, Platform, Text, View } from "react-native";
+import { Linking, PermissionsAndroid, Platform, Text, View } from "react-native";
 import {
 	Button,
 	CheckBox,
@@ -23,11 +23,19 @@ import {
 	setChosenBanks,
 } from "../../../modules/quipu-detection";
 import { bankLook } from "./detection-rules";
-import { backToSettings } from "./use-access";
+import { backToSettings, useAccess } from "./use-access";
+
+/** Whether Android lets Quipu post its own notices. Before Android 13 there is nothing to ask. */
+export async function canNotify(): Promise<boolean> {
+	if (Platform.OS !== "android" || Platform.Version < 33) return true;
+	return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+}
 
 export function BanksScreen() {
 	const [banks, setBanks] = useState<Bank[] | null>(null);
 	const [chosen, setChosen] = useState<string[]>([]);
+	const [denied, setDenied] = useState(false);
+	const { checks } = useAccess();
 
 	useEffect(() => {
 		void getBanks().then((all) => {
@@ -37,7 +45,14 @@ export function BanksScreen() {
 		});
 	}, []);
 
+	// Back from Android's settings, where they may have allowed it.
+	useEffect(() => {
+		void canNotify().then((can) => can && setDenied(false));
+	}, [checks]);
+
 	function toggle(packageName: string) {
+		// «Listo» comes back, to save what they changed.
+		setDenied(false);
 		setChosen(
 			chosen.includes(packageName)
 				? chosen.filter((other) => other !== packageName)
@@ -50,6 +65,8 @@ export function BanksScreen() {
 		if (Platform.OS === "android" && Platform.Version >= 33) {
 			await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
 		}
+		// With no bank chosen there is nothing to ask about.
+		if (chosen.length > 0 && !(await canNotify())) return setDenied(true);
 		backToSettings();
 	}
 
@@ -101,7 +118,16 @@ export function BanksScreen() {
 				</View>
 			</View>
 			<View className="absolute inset-x-6 bottom-safe-or-[34px] gap-1.5">
-				<Button label="Listo" waiting={banks === null} onPress={() => void done()} />
+				{denied ? (
+					<>
+						<Text className="mb-1.5 text-center font-sans text-[13px] leading-[19px] text-warning-foreground">
+							Quipu no puede avisarte. Activa sus notificaciones en los ajustes del teléfono.
+						</Text>
+						<Button label="Abrir ajustes" onPress={() => void Linking.openSettings()} />
+					</>
+				) : (
+					<Button label="Listo" waiting={banks === null} onPress={() => void done()} />
+				)}
 				<TextButton label="Quitar acceso" tone="muted" onPress={openAccessSettings} />
 			</View>
 		</View>
