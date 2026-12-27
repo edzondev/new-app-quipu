@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/mobile";
 import { expect } from "e2e";
-import { look, lookAll, name, startFirstDay, top } from "./support";
+import { look, name, startFirstDay, top } from "./support";
 
 // Pantallas «Ajustes» del diseño: Ajustes, Sobres, Ciclo de cobro y Eliminar cuenta.
 test.describe("Ajustes", { tags: ["ajustes"] }, () => {
@@ -10,10 +10,16 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 		await screen.getByText("Ciclo de cobro").waitFor();
 	});
 
-	test("Ajustes se ve como el diseño", async ({ agent }) => {
+	test("Ajustes se ve como el diseño", async ({ agent, screen }) => {
 		await agent.assert(
-			`${top.none} Arriba solo el título «Ajustes». Un avatar grande con «E», «${name}» y su correo. Grupos con icono en cada fila: «TU DINERO» con «Ciclo de cobro» «Día 1 ›», «Sobres» «50 · 30 · 20 ›» y «Reglas» «0 ›»; «AUTOMÁTICO» con «Avisos del banco» y una pastilla «Plus»; «CUENTA» con «Quipu Plus ›», «Huella o rostro» con interruptor apagado y «Exportar mis datos» «CSV». Si el teléfono no tiene bloqueo de pantalla, «Huella o rostro» sale atenuado y debajo del grupo dice «Para usar tu huella o rostro, configura uno o un bloqueo de pantalla en tu teléfono.». No hay fila «Tema oscuro». Otro grupo con «Cerrar sesión» y «Eliminar cuenta» en ámbar, no en rojo. Los enlaces «Términos · Privacidad · Libro de Reclamaciones». Abajo, las pestañas con Ajustes activa y sin el botón «Hablar».`,
-			lookAll,
+			`${top.none} Arriba solo el título «Ajustes». Un avatar grande con «E», «${name}» y su correo. Grupos con icono en cada fila: «TU DINERO» con «Ciclo de cobro» «Día 1 ›», «Sobres» «50 · 30 · 20 ›» y «Reglas» «0 ›»; «AUTOMÁTICO» con «Avisos del banco» y una pastilla «Plus»; «CUENTA» con «Quipu Plus ›», «Huella o rostro» con interruptor apagado y «Exportar mis datos» «CSV». Si el teléfono no tiene bloqueo de pantalla, «Huella o rostro» sale atenuado y debajo del grupo dice «Para usar tu huella o rostro, configura uno o un bloqueo de pantalla en tu teléfono.». No hay fila «Tema oscuro». Abajo, las pestañas con Ajustes activa y sin el botón «Hablar».`,
+			look,
+		);
+
+		await screen.scrollTo("bottom");
+		await agent.assert(
+			`El final de Ajustes: un grupo con «Cerrar sesión» y «Eliminar cuenta» en ámbar, no en rojo. Los enlaces «Términos · Privacidad · Libro de Reclamaciones».`,
+			look,
 		);
 	});
 
@@ -45,7 +51,7 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 
 		await screen.getByText("Cobras el día 30").waitFor();
 		await agent.assert(
-			`${top.none} Ajustes sin ninguna hoja encima. La fila «Ciclo de cobro» dice «Día 30 ›». Sobre las pestañas flota el aviso «Cobras el día 30», sin botón «Deshacer».`,
+			`${top.none} Ajustes sin ninguna hoja encima. La fila «Ciclo de cobro» dice «Día 30 ›». Sobre las pestañas flota el aviso «Cobras el día 30» con una X para cerrarlo, sin botón «Deshacer».`,
 			look,
 		);
 	});

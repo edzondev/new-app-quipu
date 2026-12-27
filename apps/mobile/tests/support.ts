@@ -1,4 +1,4 @@
-import type { TestFixtures } from "e2e";
+import { expect, type TestFixtures } from "e2e";
 import { watchCode } from "./otp";
 
 // Every test makes its own account and its own movements on the Convex deployment the build talks to,
@@ -73,7 +73,9 @@ export async function startWithSpends(ui: Ui) {
 	await screen.getByRole("textbox").fill("taxi 12.50 y cine 32");
 	await screen.getByText("Continuar").tap();
 	await screen.getByText("Guardar todo").tap();
+	// The notice covers part of the screen for some seconds.
 	await screen.getByText("2 gastos anotados").waitFor();
+	await expect(screen.getByText("2 gastos anotados")).toHaveCount(0, { timeout: 15_000 });
 }
 
 /** One spend typed in Escribir, saved from the same sheet. */
@@ -90,8 +92,8 @@ export const lookAll = { vision: true, explore: true };
 
 /** What the design puts at the top of each kind of screen; every visual check names it. */
 export const top = {
-	none: "Arriba de la pantalla no hay ningún botón: ni Atrás, ni Cerrar, ni menú, ni barra de título con acciones.",
+	none: "Arriba de la pantalla no hay ningún botón: ni Atrás, ni Cerrar, ni menú, ni barra de título con acciones. La barra de estado del teléfono no cuenta.",
 	back: "Arriba a la izquierda hay solo un botón Atrás con un chevrón, sin texto ni título en esa barra, y nada más arriba.",
 	sheet:
-		"Es una hoja que sube desde abajo sobre la pantalla anterior, que queda oscurecida. Arriba de la hoja solo hay una manija para arrastrar: no hay título de barra, ni botón Cerrar, ni Atrás.",
+		"Es una hoja que sube desde abajo sobre la pantalla anterior, que queda oscurecida. Arriba de la hoja solo hay una manija para arrastrar: no hay título de barra, ni botón Cerrar visible, ni Atrás. El «Close sheet» del árbol es el fondo oscurecido y no cuenta.",
 };

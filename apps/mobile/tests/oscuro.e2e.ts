@@ -18,29 +18,34 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 		await device.setAppearance("light");
 	});
 
-	test("Cambiar el tema del teléfono cambia la app abierta", async ({ agent, device, screen }) => {
+	test("Cambiar el tema del teléfono cambia la app abierta", async ({ agent, device }) => {
 		await device.setAppearance("light");
 
-		await screen.getByText("Cine").waitFor();
 		await agent.assert(
 			`${top.none} Inicio en tema claro: fondo crema claro y texto oscuro. Ningún texto, icono, tarjeta ni pastilla queda con colores del tema oscuro o con poco contraste.`,
-			lookAll,
+			look,
 		);
 	});
 
 	test("Inicio oscuro se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("tab", "Inicio").tap();
 
-		await screen.getByText("Cine").waitFor();
 		await agent.assert(
-			`${top.none} ${dark} Inicio con «PUEDES GASTAR HOY», el cordón del ciclo, los sobres con sus barras de color, «HOY», el botón «Hablar» en arcilla y las pestañas con Inicio activa.`,
-			lookAll,
+			`${top.none} ${dark} Inicio con «PUEDES GASTAR HOY», el cordón del ciclo, los sobres con sus barras de color, el botón «Hablar» en arcilla y las pestañas con Inicio activa.`,
+			look,
+		);
+
+		await screen.scrollTo("bottom");
+		await agent.assert(
+			`${dark} El final de Inicio, con «HOY» y las filas Cine, Taxi e Ingreso.`,
+			look,
 		);
 	});
 
 	test("Editar oscuro se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("tab", "Inicio").tap();
 
+		await screen.scrollTo("bottom");
 		await screen.getByText("Taxi").tap();
 
 		await screen.getByText("Eliminar").waitFor();
@@ -65,8 +70,14 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 
 		await screen.getByText("Ciclo de cobro").waitFor();
 		await agent.assert(
-			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO», «AUTOMÁTICO» y «CUENTA» con sus iconos, y «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
-			lookAll,
+			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO», «AUTOMÁTICO» y «CUENTA» con sus iconos.`,
+			look,
+		);
+
+		await screen.scrollTo("bottom");
+		await agent.assert(
+			`${dark} El final de Ajustes, con «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
+			look,
 		);
 	});
 });
