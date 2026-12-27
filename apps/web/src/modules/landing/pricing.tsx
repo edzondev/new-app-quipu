@@ -14,10 +14,8 @@ const FREE = [
 const PLUS = [
 	"Todo lo de Gratis",
 	"Pregúntale a tu plata sin límite",
-	"Avisos antes de quedarte corto",
 	"Todas las reglas por comercio que quieras",
-	"Anota los avisos de Yape y Plin",
-	"Nuestro espacio, para los dos (próximamente)",
+	"Lee los avisos cuando te yapean o te plinean",
 ];
 
 const soles = (price: string) => Number(price.replace("S/ ", ""));

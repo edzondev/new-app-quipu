@@ -1,19 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-const fmt = (value: number, split: boolean) => {
-	const [int, dec] = value.toFixed(2).split(".");
-	return split ? (
-		<>
-			{int}
-			<span className="dec">.{dec}</span>
-		</>
-	) : (
-		`${int}.${dec}`
-	);
-};
-
 /** Counts from 0 to `to` the first time it enters the screen. The server shows the final amount. */
-export function CountUp({ to, split = false }: { to: number; split?: boolean }) {
+export function CountUp({ to }: { to: number }) {
 	const ref = useRef<HTMLSpanElement>(null);
 	const [value, setValue] = useState(to);
 
@@ -43,5 +31,5 @@ export function CountUp({ to, split = false }: { to: number; split?: boolean }) 
 		};
 	}, [to]);
 
-	return <span ref={ref}>{fmt(value, split)}</span>;
+	return <span ref={ref}>{value.toFixed(2)}</span>;
 }

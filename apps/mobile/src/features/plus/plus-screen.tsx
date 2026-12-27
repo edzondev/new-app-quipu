@@ -24,8 +24,7 @@ import { buy, loadPlans, type Plans, restore, SELLS_PLUS } from "./purchases";
 
 const FEATURES: { icon: IconName; label: string }[] = [
 	{ icon: "chat", label: "Pregúntale a tu plata sin límite" },
-	{ icon: "bell", label: "Avisos antes de quedarte corto" },
-	{ icon: "tag", label: "Reglas propias por comercio" },
+	{ icon: "tag", label: "Todas las reglas por comercio que quieras" },
 	{ icon: "bank", label: "Anota los avisos de tu banco" },
 ];
 

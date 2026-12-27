@@ -76,24 +76,9 @@ export function Compare() {
 							<Check />
 							<span>Le preguntas cuánto gastaste en algo</span>
 						</li>
-						<li>
-							<Check />
-							<span>
-								Te avisa antes de quedarte corto <em>Con Plus</em>
-							</span>
-						</li>
-						<li>
-							<i className="later" />
-							<span>
-								Para parejas, cada uno con lo suyo <em>Próximamente, con Plus</em>
-							</span>
-						</li>
 					</ul>
 				</div>
-				<p className="cmp-note reveal">
-					Excel: versión web gratuita, con lo que armes tú. Los avisos de Quipu se ven dentro de la
-					app.
-				</p>
+				<p className="cmp-note reveal">Excel: versión web gratuita, con lo que armes tú.</p>
 			</div>
 		</section>
 	);

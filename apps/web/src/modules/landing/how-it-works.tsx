@@ -252,47 +252,6 @@ export function HowItWorks() {
 							</p>
 						</div>
 					</article>
-					<article className="tile wide t-avi reveal" style={d(".06s")}>
-						<svg
-							className="art"
-							viewBox="0 0 320 210"
-							preserveAspectRatio="xMaxYMax slice"
-							fill="none"
-							strokeLinecap="round"
-							aria-hidden="true"
-						>
-							<linearGradient id="avi-fade">
-								<stop offset=".05" stopColor="var(--needs)" stopOpacity="0" />
-								<stop offset="1" stopColor="var(--needs)" stopOpacity=".2" />
-							</linearGradient>
-							<path
-								d="M52 62 C120 62 146 80 192 118 S280 166 340 168 V230 H52 Z"
-								fill="url(#avi-fade)"
-							/>
-							<path
-								d="M54 184 H340"
-								stroke="rgba(var(--t),.24)"
-								strokeWidth="3"
-								strokeDasharray="2 9"
-							/>
-							<path
-								d="M52 62 C120 62 146 80 192 118 S280 166 340 168"
-								stroke="var(--needs)"
-								strokeWidth="8"
-							/>
-							<circle cx="226" cy="82" r="24" fill="var(--clay)" />
-							<path d="M226 70v15M226 94v1" stroke="var(--clay-ink)" strokeWidth="5.5" />
-						</svg>
-						<div className="txt">
-							<h3>
-								Avisos a tiempo <span className="plus">Plus</span>
-							</h3>
-							<p>
-								Si a este ritmo no llegas a tu próximo pago, Quipu te avisa y te deja mover de
-								Gustos a Necesidades.
-							</p>
-						</div>
-					</article>
 				</div>
 			</div>
 		</section>
