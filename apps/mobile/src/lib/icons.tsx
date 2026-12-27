@@ -21,7 +21,6 @@ import { Lock } from "reicon-react-native/icons/Lock";
 import { Logout } from "reicon-react-native/icons/Logout";
 import { Microphone } from "reicon-react-native/icons/Microphone";
 import { MoneyBag } from "reicon-react-native/icons/MoneyBag";
-import { Moon } from "reicon-react-native/icons/Moon";
 import { Plus } from "reicon-react-native/icons/Plus";
 import { Refresh } from "reicon-react-native/icons/Refresh";
 import { Sparkle } from "reicon-react-native/icons/Sparkle";
@@ -49,7 +48,6 @@ const ICONS = {
 	cycle: Refresh,
 	logout: Logout,
 	envelope: Envelope,
-	moon: Moon,
 	upDown: ChevronExpandY,
 	spark: Sparkle,
 	clock: Clock,

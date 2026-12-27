@@ -10,7 +10,6 @@ import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import * as Sharing from "expo-sharing";
-import { Uniwind, useUniwind } from "uniwind";
 import { BankNoticesSection, forgetEverything } from "@/features/detection";
 import { useLockSetting } from "@/features/lock";
 import { SELLS_PLUS } from "@/features/plus";
@@ -111,7 +110,6 @@ export function SettingsScreen() {
 	const lock = useLockSetting();
 	const exporting = useExport();
 	const split = useSplit();
-	const dark = useUniwind().theme === "dark";
 	const sheet = useSheet<"cycle" | "signOut" | "delete">();
 	const name = profile?.name ?? "";
 	const plan = profile?.plan;
@@ -190,15 +188,6 @@ export function SettingsScreen() {
 							<Toggle on={lock.on} />
 						</GroupRow>
 					</View>
-					<GroupRow
-						icon="moon"
-						name="Tema oscuro"
-						role="switch"
-						selected={dark}
-						onPress={() => Uniwind.setTheme(dark ? "light" : "dark")}
-					>
-						<Toggle on={dark} />
-					</GroupRow>
 					<GroupRow
 						icon="export"
 						name="Exportar mis datos"
