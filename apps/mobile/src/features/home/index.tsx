@@ -42,10 +42,10 @@ type Content = { k: "edit"; row: ListRow } | { k: "goal"; name: string };
 
 export function HomeScreen() {
 	const today = useOpenCycle();
-	const args = today ? { today } : "skip";
 	const profile = useQuery(api.profiles.myProfile);
-	const home = useQuery(api.balances.getHome, args);
-	const list = useQuery(api.transactions.list, args);
+	const home = useQuery(api.balances.getHome, today ? { today } : "skip");
+	// The three newest: a movement never has a day after today, so today's come first.
+	const list = useQuery(api.transactions.list, today ? { today, limit: 3 } : "skip");
 	const savings = useQuery(api.goals.list);
 	const { isConnected, isInternetReachable } = useNetworkState();
 	const [suggest, setSuggest] = useState(true);
@@ -204,7 +204,7 @@ function Cycle({
 					</Tap>
 				) : null}
 			</Section>
-			{rows.slice(0, 3).map((row) => (
+			{rows.map((row) => (
 				<TapRow
 					key={row.id}
 					label={`${conceptOf(row)}, ${money(row.amountCents)}`}
