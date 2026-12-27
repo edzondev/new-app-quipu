@@ -12,7 +12,7 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 
 	test("Ajustes se ve como el diseño", async ({ agent }) => {
 		await agent.assert(
-			`${top.none} Arriba solo el título «Ajustes». Un avatar grande con «E», «${name}» y su correo. Grupos con icono en cada fila: «TU DINERO» con «Ciclo de cobro» «Día 1 ›» y «Sobres» «50 · 30 · 20 ›»; «CUENTA» con «Huella o rostro» y «Exportar mis datos» «CSV». Otro grupo con «Cerrar sesión» y «Eliminar cuenta» en ámbar, no en rojo. Los enlaces «Términos · Privacidad · Libro de Reclamaciones». Abajo, las pestañas con Ajustes activa y sin el botón «Hablar».`,
+			`${top.none} Arriba solo el título «Ajustes». Un avatar grande con «E», «${name}» y su correo. Grupos con icono en cada fila: «TU DINERO» con «Ciclo de cobro» «Día 1 ›», «Sobres» «50 · 30 · 20 ›» y «Reglas» «0 ›»; «AUTOMÁTICO» con «Avisos del banco» y una pastilla «Plus»; «CUENTA» con «Quipu Plus ›», «Huella o rostro» con interruptor apagado y «Exportar mis datos» «CSV». Si el teléfono no tiene bloqueo de pantalla, «Huella o rostro» sale atenuado y debajo del grupo dice «Para usar tu huella o rostro, configura uno o un bloqueo de pantalla en tu teléfono.». No hay fila «Tema oscuro». Otro grupo con «Cerrar sesión» y «Eliminar cuenta» en ámbar, no en rojo. Los enlaces «Términos · Privacidad · Libro de Reclamaciones». Abajo, las pestañas con Ajustes activa y sin el botón «Hablar».`,
 			lookAll,
 		);
 	});

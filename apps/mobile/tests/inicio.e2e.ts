@@ -1,5 +1,6 @@
 import { test } from "@e2e-dev/mobile";
-import { look, lookAll, name, startFirstDay, startWithSpends, top } from "./support";
+import { expect } from "e2e";
+import { look, lookAll, name, startFirstDay, startWithSpends, top, writeSpend } from "./support";
 
 // Pantallas «03 · Inicio» del diseño: Inicio, Primer día, Sin conexión y Widget y atajos.
 // What can be spent today, the day and what an envelope reaches depend on the date, so they are only shape.
@@ -24,6 +25,34 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 			`${top.none} Arriba solo una fila con un avatar redondo con «E» y el texto «Hola, ${name}», sin iconos ni botones. Debajo, la etiqueta en mayúsculas «PUEDES GASTAR HOY» (o «HOY TE PASASTE») y un monto muy grande en soles con «S/» pequeño y decimales más pequeños. ${cycle} ${suggestion} La sección «SOBRES» con Necesidades S/ 387.50 y Gustos S/ 208.00, cada una con su barra y «Alcanza N días» o «Alcanza todo el ciclo», y Ahorro S/ 160.00 sin barra con «Apartado». La sección «HOY» con el botón de texto «Ver todo» a la derecha y las filas «Cine» S/ 32.00 y «Taxi» S/ 12.50 con su punto de color, e «Ingreso» con +S/ 800.00 en verde. No hay sección «Por pagar». ${dock}`,
 			lookAll,
 		);
+	});
+
+	test("Hoy muestra solo los 3 últimos y Ver todo lleva al resto", async ({ app, screen }) => {
+		await startWithSpends({ app, screen });
+
+		await writeSpend({ screen }, "café 9.50");
+
+		await screen.getByRole("button", "Café, S/ 9.50").waitFor();
+		await expect(screen.getByRole("button", "Cine, S/ 32.00")).toHaveCount(1);
+		await expect(screen.getByRole("button", "Taxi, S/ 12.50")).toHaveCount(1);
+		await expect(screen.getByRole("button", "Ingreso, S/ 800.00")).toHaveCount(0);
+
+		await screen.scrollUntilVisible(screen.getByRole("button", "Ver todo"));
+		await screen.getByRole("button", "Ver todo").tap();
+
+		await screen.getByRole("button", "Ingreso, S/ 800.00").waitFor();
+	});
+
+	test("Al volver la señal se puede anotar", async ({ app, device, screen }) => {
+		await startFirstDay({ app, screen });
+		await device.setAirplaneMode(true);
+		await screen.getByText("Sin conexión").waitFor();
+
+		await device.setAirplaneMode(false);
+		await expect(screen.getByText("Sin conexión")).toHaveCount(0, { timeout: 30_000 });
+		await writeSpend({ screen }, "taxi 12.50");
+
+		await screen.getByRole("button", "Taxi, S/ 12.50").waitFor();
 	});
 
 	test("Primer día se ve como el diseño", async ({ app, agent, screen }) => {

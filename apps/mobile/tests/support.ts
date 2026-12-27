@@ -76,6 +76,14 @@ export async function startWithSpends(ui: Ui) {
 	await screen.getByText("2 gastos anotados").waitFor();
 }
 
+/** One spend typed in Escribir, saved from the same sheet. */
+export async function writeSpend({ screen }: Pick<Ui, "screen">, line: string) {
+	await screen.getByRole("button", "Escribir un gasto").tap();
+	await screen.getByRole("textbox").fill(line);
+	await screen.getByText("Continuar").tap();
+	await screen.getByText("Guardar").tap();
+}
+
 /** The judge sees the screenshot and the tree; `lookAll` also lets it scroll a long screen. */
 export const look = { vision: true };
 export const lookAll = { vision: true, explore: true };

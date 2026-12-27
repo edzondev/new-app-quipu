@@ -18,6 +18,16 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 		await device.setAppearance("light");
 	});
 
+	test("Cambiar el tema del teléfono cambia la app abierta", async ({ agent, device, screen }) => {
+		await device.setAppearance("light");
+
+		await screen.getByText("Cine").waitFor();
+		await agent.assert(
+			`${top.none} Inicio en tema claro: fondo crema claro y texto oscuro. Ningún texto, icono, tarjeta ni pastilla queda con colores del tema oscuro o con poco contraste.`,
+			lookAll,
+		);
+	});
+
 	test("Inicio oscuro se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("tab", "Inicio").tap();
 
@@ -53,9 +63,9 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 	test("Ajustes oscuro se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByRole("tab", "Ajustes").tap();
 
-		await screen.getByText("Eliminar cuenta").waitFor();
+		await screen.getByText("Ciclo de cobro").waitFor();
 		await agent.assert(
-			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO» y «CUENTA» con sus iconos, y «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
+			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO», «AUTOMÁTICO» y «CUENTA» con sus iconos, y «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
 			lookAll,
 		);
 	});
