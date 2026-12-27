@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/mobile";
 import { expect } from "e2e";
-import { look, lookAll, name, startFirstDay, startWithSpends, top, writeSpend } from "./support";
+import { look, name, startFirstDay, startWithSpends, top, writeSpend } from "./support";
 
 // Pantallas «03 · Inicio» del diseño: Inicio, Primer día, Sin conexión y Widget y atajos.
 // What can be spent today, the day and what an envelope reaches depend on the date, so they are only shape.
@@ -14,7 +14,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 	const dock =
 		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa, con su icono en arcilla.";
 	const cycle =
-		"Un cordón que cabe entero en el ancho de la pantalla, con un nudo por día del ciclo, los días pasados oscuros y hoy en arcilla, con «Día N de N» a la izquierda y «Quedan N días» (o «Queda 1 día») a la derecha.";
+		"Un cordón que cabe entero en el ancho de la pantalla, con un nudo por día del ciclo, los días pasados (si los hay; el día 1 no tiene) oscuros y hoy en arcilla, con «Día N de N» a la izquierda y «Quedan N días» (o «Queda 1 día») a la derecha.";
 	const suggestion =
 		"Una tarjeta «¿Para qué quieres ahorrar?» con los chips Viaje, Laptop y Emergencias y el botón de texto «Ahora no».";
 
@@ -22,8 +22,14 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 		await startWithSpends({ app, screen });
 
 		await agent.assert(
-			`${top.none} Arriba solo una fila con un avatar redondo con «E» y el texto «Hola, ${name}», sin iconos ni botones. Debajo, la etiqueta en mayúsculas «PUEDES GASTAR HOY» (o «HOY TE PASASTE») y un monto muy grande en soles con «S/» pequeño y decimales más pequeños. ${cycle} ${suggestion} La sección «SOBRES» con Necesidades S/ 387.50 y Gustos S/ 208.00, cada una con su barra y «Alcanza N días» o «Alcanza todo el ciclo», y Ahorro S/ 160.00 sin barra con «Apartado». La sección «HOY» con el botón de texto «Ver todo» a la derecha y las filas «Cine» S/ 32.00 y «Taxi» S/ 12.50 con su punto de color, e «Ingreso» con +S/ 800.00 en verde. No hay sección «Por pagar». ${dock}`,
-			lookAll,
+			`${top.none} Arriba solo una fila con un avatar redondo con «E» y el texto «Hola, ${name}», sin iconos ni botones. Debajo, la etiqueta en mayúsculas «PUEDES GASTAR HOY» (o «HOY TE PASASTE») y un monto muy grande en soles con «S/» pequeño y decimales más pequeños. ${cycle} ${suggestion} La sección «SOBRES» con Necesidades S/ 387.50 y Gustos S/ 208.00, cada una con su barra y «Alcanza N días» o «Alcanza todo el ciclo», y Ahorro S/ 160.00 sin barra, que puede quedar en parte bajo el degradado. ${dock}`,
+			look,
+		);
+
+		await screen.scrollTo("bottom");
+		await agent.assert(
+			`El final de Inicio: Ahorro S/ 160.00 sin barra con «Apartado». La sección «HOY» con el botón de texto «Ver todo» a la derecha y las filas «Cine» S/ 32.00 y «Taxi» S/ 12.50 con su punto de color, e «Ingreso» con +S/ 800.00 en verde. No hay sección «Por pagar».`,
+			look,
 		);
 	});
 
@@ -32,12 +38,12 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 
 		await writeSpend({ screen }, "café 9.50");
 
+		await screen.scrollTo("bottom");
 		await screen.getByRole("button", "Café, S/ 9.50").waitFor();
 		await expect(screen.getByRole("button", "Cine, S/ 32.00")).toHaveCount(1);
 		await expect(screen.getByRole("button", "Taxi, S/ 12.50")).toHaveCount(1);
 		await expect(screen.getByRole("button", "Ingreso, S/ 800.00")).toHaveCount(0);
 
-		await screen.scrollUntilVisible(screen.getByRole("button", "Ver todo"));
 		await screen.getByRole("button", "Ver todo").tap();
 
 		await screen.getByRole("button", "Ingreso, S/ 800.00").waitFor();
@@ -52,6 +58,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 		await expect(screen.getByText("Sin conexión")).toHaveCount(0, { timeout: 30_000 });
 		await writeSpend({ screen }, "taxi 12.50");
 
+		await screen.scrollTo("bottom");
 		await screen.getByRole("button", "Taxi, S/ 12.50").waitFor();
 	});
 
@@ -59,8 +66,14 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 		await startFirstDay({ app, screen });
 
 		await agent.assert(
-			`${top.none} Arriba el avatar con «E» y «Hola, ${name}». «PUEDES GASTAR HOY» con un monto en soles. ${cycle} ${suggestion} «SOBRES» con Necesidades S/ 400.00 y Gustos S/ 240.00, ambas con la barra llena y «Alcanza todo el ciclo», y Ahorro S/ 160.00 «Apartado». No hay sección «Por pagar». «HOY» con una sola fila, «Ingreso» con +S/ 800.00 en verde. ${dock}`,
-			lookAll,
+			`${top.none} Arriba el avatar con «E» y «Hola, ${name}». «PUEDES GASTAR HOY» con un monto en soles. ${cycle} ${suggestion} «SOBRES» con Necesidades S/ 400.00 y Gustos S/ 240.00, ambas con la barra llena y «Alcanza todo el ciclo», y Ahorro S/ 160.00, que puede quedar en parte bajo el degradado. ${dock}`,
+			look,
+		);
+
+		await screen.scrollTo("bottom");
+		await agent.assert(
+			`El final de Inicio: Ahorro S/ 160.00 «Apartado». No hay sección «Por pagar». «HOY» con una sola fila, «Ingreso» con +S/ 800.00 en verde.`,
+			look,
 		);
 	});
 

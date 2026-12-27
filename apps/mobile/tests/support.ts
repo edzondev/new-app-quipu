@@ -1,4 +1,4 @@
-import type { TestFixtures } from "e2e";
+import { expect, type TestFixtures } from "e2e";
 import { watchCode } from "./otp";
 
 // Every test makes its own account and its own movements on the Convex deployment the build talks to,
@@ -73,15 +73,20 @@ export async function startWithSpends(ui: Ui) {
 	await screen.getByRole("textbox").fill("taxi 12.50 y cine 32");
 	await screen.getByText("Continuar").tap();
 	await screen.getByText("Guardar todo").tap();
+	// The notice covers part of the screen for some seconds.
 	await screen.getByText("2 gastos anotados").waitFor();
+	await expect(screen.getByText("2 gastos anotados")).toHaveCount(0, { timeout: 15_000 });
 }
 
-/** One spend typed in Escribir, saved from the same sheet. */
+/** One spend typed in Escribir, saved from the same sheet. Its notice takes the drags that start on it. */
 export async function writeSpend({ screen }: Pick<Ui, "screen">, line: string) {
 	await screen.getByRole("button", "Escribir un gasto").tap();
 	await screen.getByRole("textbox").fill(line);
 	await screen.getByText("Continuar").tap();
 	await screen.getByText("Guardar").tap();
+	const notice = screen.getByText(/^Anotado: /);
+	await notice.waitFor();
+	await expect(notice).toHaveCount(0, { timeout: 15_000 });
 }
 
 /** The judge sees the screenshot and the tree; `lookAll` also lets it scroll a long screen. */
@@ -90,8 +95,8 @@ export const lookAll = { vision: true, explore: true };
 
 /** What the design puts at the top of each kind of screen; every visual check names it. */
 export const top = {
-	none: "Arriba de la pantalla no hay ningún botón: ni Atrás, ni Cerrar, ni menú, ni barra de título con acciones.",
+	none: "Arriba de la pantalla no hay ningún botón: ni Atrás, ni Cerrar, ni menú, ni barra de título con acciones. La barra de estado del teléfono no cuenta.",
 	back: "Arriba a la izquierda hay solo un botón Atrás con un chevrón, sin texto ni título en esa barra, y nada más arriba.",
 	sheet:
-		"Es una hoja que sube desde abajo sobre la pantalla anterior, que queda oscurecida. Arriba de la hoja solo hay una manija para arrastrar: no hay título de barra, ni botón Cerrar, ni Atrás.",
+		"Es una hoja que sube desde abajo sobre la pantalla anterior, que queda oscurecida. Arriba de la hoja solo hay una manija para arrastrar: no hay título de barra, ni botón Cerrar visible, ni Atrás. El «Close sheet» del árbol es el fondo oscurecido y no cuenta.",
 };
