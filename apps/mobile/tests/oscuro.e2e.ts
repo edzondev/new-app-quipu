@@ -3,16 +3,19 @@ import { look, lookAll, startWithSpends, top } from "./support";
 
 // Pantallas «Tema oscuro» del diseño: Inicio, una hoja, Movimientos y Ajustes, con contraste AA en
 // todo. Edzon chose neutral greys over the design's warm brown (2026-12-18), so that is what is
-// checked. The theme is turned on from Ajustes.
+// checked. The app follows the phone's theme.
 test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 	const dark =
 		"Todo está en tema oscuro: fondo gris neutro muy oscuro, sin tinte café ni azulado, con las hojas y tarjetas en un gris algo más claro y texto claro. Los acentos de marca siguen (arcilla, colores de los sobres, ámbar, verde). Ningún texto, icono, borde ni pastilla queda con colores del tema claro o con poco contraste.";
 
-	test.beforeEach(async ({ app, screen }) => {
+	test.beforeEach(async ({ app, device, screen }) => {
+		await device.setAppearance("dark");
 		await startWithSpends({ app, screen });
-		await screen.getByRole("tab", "Ajustes").tap();
-		await screen.getByRole("switch", "Tema oscuro").tap();
-		await screen.getByRole("switch", "Tema oscuro", { checked: true }).waitFor();
+	});
+
+	// The device keeps its theme between tests.
+	test.afterEach(async ({ device }) => {
+		await device.setAppearance("light");
 	});
 
 	test("Inicio oscuro se ve como el diseño", async ({ agent, screen }) => {
@@ -47,9 +50,12 @@ test.describe("Tema oscuro", { tags: ["oscuro"] }, () => {
 		);
 	});
 
-	test("Ajustes oscuro se ve como el diseño", async ({ agent }) => {
+	test("Ajustes oscuro se ve como el diseño", async ({ agent, screen }) => {
+		await screen.getByRole("tab", "Ajustes").tap();
+
+		await screen.getByText("Eliminar cuenta").waitFor();
 		await agent.assert(
-			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO» y «CUENTA» con sus iconos, «Tema oscuro» encendido, y «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
+			`${top.none} ${dark} Ajustes con el avatar, los grupos «TU DINERO» y «CUENTA» con sus iconos, y «Cerrar sesión» y «Eliminar cuenta» en ámbar.`,
 			lookAll,
 		);
 	});
