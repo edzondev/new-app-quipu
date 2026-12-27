@@ -3,11 +3,15 @@ import { d } from "./ui";
 const FAQ = [
 	[
 		"¿Tengo que conectar mi banco?",
-		"No. Tú anotas tus ingresos y gastos, hablando o escribiendo. Quipu nunca entra a tu cuenta bancaria. Con Plus, la app puede leer los avisos de Yape y Plin para proponerte el movimiento.",
+		"No. Tú anotas tus ingresos y gastos, hablando o escribiendo. Quipu nunca entra a tu cuenta bancaria. Con Plus, la app puede leer el aviso cuando te yapean o te plinean y proponerte el ingreso.",
 	],
 	[
 		"¿Está en soles?",
 		"Sí. Tus movimientos, sobres y metas se llevan en soles (S/). Pensado para tu día a día en Perú.",
+	],
+	[
+		"¿Quipu ya descuenta mi alquiler?",
+		"Todavía no lo hace solo. Anótalo apenas cobres y tu número de cada día ya lo tendrá en cuenta.",
 	],
 	[
 		"¿Qué pasa si se acaba mi Plus?",

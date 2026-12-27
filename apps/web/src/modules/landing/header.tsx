@@ -19,7 +19,6 @@ export function Header() {
 			</a>
 			<nav className="nav-links" aria-label="Secciones">
 				<a href="#como-funciona">Cómo funciona</a>
-				<a href="#parejas">Para parejas</a>
 				<a href="#precios">Precios</a>
 				<a href="#preguntas">Preguntas</a>
 			</nav>

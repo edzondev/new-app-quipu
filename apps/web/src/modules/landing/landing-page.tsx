@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Compare } from "./compare";
-import { Couples } from "./couples";
 import { Faq } from "./faq";
 import { Final } from "./final";
 import { Footer } from "./footer";
@@ -41,7 +40,6 @@ export function LandingPage() {
 				<Manifesto />
 				<HowItWorks />
 				<Compare />
-				<Couples />
 				<Pricing />
 				<Faq />
 				<Final />
