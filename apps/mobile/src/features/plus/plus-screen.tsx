@@ -204,8 +204,8 @@ function Intro({ active, lead }: { active: boolean; lead: string }) {
 			<View className="mb-2 items-center">
 				<Cords />
 			</View>
-			<View className="mb-2 flex-row items-center justify-center gap-2.5">
-				<Text className="font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground">
+			<View className="mb-[3px] flex-row items-center justify-center gap-2.5">
+				<Text className="font-display text-[32px] leading-10 tracking-[-0.6px] text-foreground">
 					Quipu Plus
 				</Text>
 				{active ? <Pill>Activo</Pill> : null}
