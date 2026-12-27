@@ -78,12 +78,15 @@ export async function startWithSpends(ui: Ui) {
 	await expect(screen.getByText("2 gastos anotados")).toHaveCount(0, { timeout: 15_000 });
 }
 
-/** One spend typed in Escribir, saved from the same sheet. */
+/** One spend typed in Escribir, saved from the same sheet. Its notice takes the drags that start on it. */
 export async function writeSpend({ screen }: Pick<Ui, "screen">, line: string) {
 	await screen.getByRole("button", "Escribir un gasto").tap();
 	await screen.getByRole("textbox").fill(line);
 	await screen.getByText("Continuar").tap();
 	await screen.getByText("Guardar").tap();
+	const notice = screen.getByText(/^Anotado: /);
+	await notice.waitFor();
+	await expect(notice).toHaveCount(0, { timeout: 15_000 });
 }
 
 /** The judge sees the screenshot and the tree; `lookAll` also lets it scroll a long screen. */

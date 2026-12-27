@@ -14,7 +14,7 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 	const dock =
 		"Abajo, sobre las pestañas, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado, con un degradado del fondo encima. Debajo, las pestañas Inicio, Movimientos, Ahorros y Ajustes con icono, e Inicio activa, con su icono en arcilla.";
 	const cycle =
-		"Un cordón que cabe entero en el ancho de la pantalla, con un nudo por día del ciclo, los días pasados oscuros y hoy en arcilla, con «Día N de N» a la izquierda y «Quedan N días» (o «Queda 1 día») a la derecha.";
+		"Un cordón que cabe entero en el ancho de la pantalla, con un nudo por día del ciclo, los días pasados (si los hay; el día 1 no tiene) oscuros y hoy en arcilla, con «Día N de N» a la izquierda y «Quedan N días» (o «Queda 1 día») a la derecha.";
 	const suggestion =
 		"Una tarjeta «¿Para qué quieres ahorrar?» con los chips Viaje, Laptop y Emergencias y el botón de texto «Ahora no».";
 
@@ -38,7 +38,6 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 
 		await writeSpend({ screen }, "café 9.50");
 
-		await screen.getByText("PUEDES GASTAR HOY").waitFor();
 		await screen.scrollTo("bottom");
 		await screen.getByRole("button", "Café, S/ 9.50").waitFor();
 		await expect(screen.getByRole("button", "Cine, S/ 32.00")).toHaveCount(1);
@@ -59,7 +58,6 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 		await expect(screen.getByText("Sin conexión")).toHaveCount(0, { timeout: 30_000 });
 		await writeSpend({ screen }, "taxi 12.50");
 
-		await screen.getByText("PUEDES GASTAR HOY").waitFor();
 		await screen.scrollTo("bottom");
 		await screen.getByRole("button", "Taxi, S/ 12.50").waitFor();
 	});
