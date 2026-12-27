@@ -96,14 +96,14 @@ export function Tap({
 
 // ---------- text ----------
 
-/** q-h1: a screen's title. */
+/** q-h1: a screen's title. With a line under 39 px Android cuts the bottom of the «j». */
 export function Title({ children, center }: { children: ReactNode; center?: boolean }) {
 	return (
 		<Text
 			className={
 				center
-					? "mb-2 text-center font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
-					: "mb-2 font-display text-[32px] leading-[35px] tracking-[-0.6px] text-foreground"
+					? "mb-[3px] text-center font-display text-[32px] leading-10 tracking-[-0.6px] text-foreground"
+					: "mb-[3px] font-display text-[32px] leading-10 tracking-[-0.6px] text-foreground"
 			}
 		>
 			{children}
