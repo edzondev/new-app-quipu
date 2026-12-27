@@ -82,10 +82,9 @@ export function PrivacyText() {
 				</li>
 				<li>
 					<strong>Datos de suscripción (si contratas Quipu Plus):</strong> tu identificador de
-					usuario de Quipu, correo (en web), plan contratado, estado de la suscripción y fecha de
-					vencimiento o renovación.{" "}
-					<strong>Nunca vemos ni guardamos los datos de tu tarjeta</strong>: los procesan
-					directamente Google Play o Polar.sh.
+					usuario de Quipu, plan contratado, estado de la suscripción y fecha de vencimiento o
+					renovación. <strong>Nunca vemos ni guardamos los datos de tu tarjeta</strong>: los procesa
+					directamente Google Play.
 				</li>
 				<li>
 					<strong>Datos del Libro de Reclamaciones (si presentas una hoja):</strong> tu nombre, DNI
@@ -95,7 +94,9 @@ export function PrivacyText() {
 				<li>
 					<strong>Datos técnicos de la app y la web:</strong> dirección IP, peticiones técnicas al
 					servidor y, en la app móvil, identificador técnico de actualizaciones (Expo EAS Update) y
-					datos técnicos mínimos para entregar actualizaciones y detectar fallas de arranque.
+					datos técnicos mínimos para entregar actualizaciones y detectar fallas. Si algo falla en
+					la app, recibimos en qué parte ocurrió, el mensaje técnico del error y la versión
+					instalada, sin tu correo.
 				</li>
 			</ul>
 			<h2>4. Qué datos NO recogemos o se quedan solo en tu teléfono</h2>
@@ -104,12 +105,12 @@ export function PrivacyText() {
 					<strong>Voz / Audio:</strong> cuando usas el botón de micrófono para dictar un gasto o una
 					pregunta, Quipu utiliza el sistema nativo de reconocimiento de voz de tu teléfono (en el
 					propio dispositivo cuando el idioma español está descargado, o a través del servicio de
-					reconocimiento de voz de Google en Android / Apple en iOS cuando no lo está).{" "}
+					reconocimiento de voz de Google cuando no lo está).{" "}
 					<strong>Quipu nunca graba, recibe ni almacena archivos de audio</strong>: solo recibe el
 					texto transcrito.
 				</li>
 				<li>
-					<strong>Huella digital / Face ID (biometría):</strong> si activas el bloqueo de la app, la
+					<strong>Huella digital o rostro (biometría):</strong> si activas el bloqueo de la app, la
 					verificación ocurre 100 % dentro del sistema de seguridad de tu teléfono. Quipu nunca
 					recibe ni almacena tu huella ni tu rostro.
 				</li>
@@ -201,7 +202,7 @@ export function PrivacyText() {
 					</tr>
 					<tr>
 						<td>Gestionar Quipu Plus (activación, renovación, cancelación y soporte)</td>
-						<td>Id de usuario, correo (web), plan, estado y fecha de vencimiento</td>
+						<td>Id de usuario, plan, estado y fecha de vencimiento</td>
 						<td>Ejecución contractual (art. 14, num. 5)</td>
 					</tr>
 					<tr>
@@ -209,7 +210,9 @@ export function PrivacyText() {
 							Entregar actualizaciones de la app móvil y prevenir fallas o abusos (
 							<em>rate limiting</em>)
 						</td>
-						<td>Identificador técnico de Expo EAS, IP, contadores de uso</td>
+						<td>
+							Identificador técnico de Expo EAS, IP, contadores de uso y errores técnicos de la app
+						</td>
 						<td>Ejecución contractual (art. 14, num. 5)</td>
 					</tr>
 					<tr>
@@ -260,7 +263,8 @@ export function PrivacyText() {
 						</td>
 						<td>
 							Nombre, correo, perfil, ciclos, movimientos, conceptos, vectores (<em>embeddings</em>
-							), metas, reglas, estado de Plus, sesiones (IP y <em>user-agent</em>)
+							), metas, reglas, estado de Plus, sesiones (IP y <em>user-agent</em>) y errores
+							técnicos de la app
 						</td>
 						<td>{CONVEX_REGION}</td>
 					</tr>
@@ -332,8 +336,8 @@ export function PrivacyText() {
 				</tbody>
 			</table>
 			<p>
-				<strong>Destinatarios que actúan como responsables independientes</strong> (tratan tus datos
-				según sus propias políticas de privacidad):
+				<strong>Destinatario que actúa como responsable independiente</strong> (trata tus datos
+				según su propia política de privacidad):
 			</p>
 			<ul>
 				<li>
@@ -344,18 +348,6 @@ export function PrivacyText() {
 					gestiona la descarga de la app, los pagos de Quipu Plus en Android y, si tu teléfono no
 					tiene reconocimiento de voz sin conexión instalado, la transcripción de voz a texto del
 					sistema. Política: https://policies.google.com/privacy
-				</li>
-				<li>
-					<strong>Apple Inc. (si usas iOS y reconocimiento de voz en red):</strong> gestiona el
-					reconocimiento de voz del sistema cuando no opera en el dispositivo. Política:
-					https://www.apple.com/legal/privacy/
-				</li>
-				<li>
-					<strong>Polar Software, Inc. (Polar.sh):</strong> actúa como <em>Merchant of Record</em>{" "}
-					en las compras de Quipu Plus realizadas en la web (cobra, emite el comprobante y gestiona
-					los impuestos). Recibe tu correo, tu identificador de usuario de Quipu y los datos del
-					plan; los datos de pago los procesa directamente su pasarela. Política:
-					https://polar.sh/legal/privacy
 				</li>
 			</ul>
 			<p>
@@ -398,12 +390,6 @@ export function PrivacyText() {
 						<td>
 							Según la política de retención estándar de la API de OpenAI (hasta 30 días, sin uso
 							para entrenamiento).
-						</td>
-					</tr>
-					<tr>
-						<td>Registros de trazabilidad de accesos sobre datos personales</td>
-						<td>
-							<strong>2 años</strong> (Reglamento DS 016-2024-JUS, art. 46).
 						</td>
 					</tr>
 					<tr>

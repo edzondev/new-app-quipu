@@ -22,9 +22,6 @@ export function Header() {
 				<a href="#precios">Precios</a>
 				<a href="#preguntas">Preguntas</a>
 			</nav>
-			<a className="btn btn-ghost btn-sm" href="/sign-in">
-				Entrar
-			</a>
 		</header>
 	);
 }

@@ -174,9 +174,8 @@ export function TermsText() {
 							</strong>
 						</td>
 						<td>
-							Todo lo del plan Gratis, más: preguntas ilimitadas sobre tus movimientos, avisos antes
-							de quedarte corto, reglas propias ilimitadas por comercio y detección de avisos
-							bancarios en Android.
+							Todo lo del plan Gratis, más: preguntas sobre tus movimientos sin tope mensual, reglas
+							propias ilimitadas por comercio y detección de avisos bancarios en Android.
 						</td>
 					</tr>
 				</tbody>
@@ -191,27 +190,19 @@ export function TermsText() {
 					y cómo cancelarla.
 				</li>
 				<li>
-					Puedes tener Quipu Plus activo por <strong>un solo canal a la vez</strong>: Google Play
-					(en la app Android) o Polar (en la web).
+					En ambos planes hay un límite técnico de{" "}
+					<strong>300 usos de la inteligencia artificial al día</strong>, entre anotar y preguntar.
 				</li>
 				<li>
-					<strong>Compras en Android:</strong> Las procesa <strong>Google Play</strong> (gestionadas
-					técnicamente mediante RevenueCat). Se aplican además los Términos de Servicio de Google
-					Play.
-				</li>
-				<li>
-					<strong>Compras en la web:</strong> Las procesa{" "}
-					<strong>Polar Software, Inc. (Polar.sh)</strong> como <strong>Merchant of Record</strong>.
-					Polar actúa como vendedor frente a ti para procesar el cobro, emitir el comprobante y
-					gestionar los impuestos aplicables, bajo sus términos de comprador
-					(https://polar.sh/legal). Nosotros seguimos siendo responsables de prestarte el servicio
-					de Quipu.
+					Quipu Plus se compra <strong>únicamente en la app Android</strong>. El pago lo procesa{" "}
+					<strong>Google Play</strong> (gestionado técnicamente mediante RevenueCat). Se aplican
+					además los Términos de Servicio de Google Play.
 				</li>
 				<li>
 					<strong>Si Quipu Plus vence o lo cancelas:</strong> No borramos tus datos. Vuelves al plan
-					Gratis y conservas el acceso a tus movimientos, ciclos y metas, sujetos a los límites del
-					plan Gratis (3 preguntas al mes, hasta 2 reglas y sin detección automática de avisos
-					bancarios).
+					Gratis y conservas tus movimientos y metas, sujetos a los límites del plan Gratis (3
+					preguntas al mes, hasta 2 reglas y sin detección automática de avisos bancarios). La app
+					muestra los movimientos del ciclo abierto; los anteriores puedes descargarlos en CSV.
 				</li>
 				<li>
 					<strong>Tus derechos de datos no dependen de Plus:</strong> La exportación en CSV y el
@@ -219,12 +210,11 @@ export function TermsText() {
 					gratuitos en cualquier plan.
 				</li>
 			</ul>
-			<h2>7-bis. Prueba gratis de Quipu Plus (cuando esté disponible)</h2>
+			<h2>7-bis. Prueba gratis de Quipu Plus</h2>
 			<ul>
 				<li>
-					Podemos ofrecer promociones o invitaciones de prueba gratis de Quipu Plus (por ejemplo, 14
-					días por invitación), limitadas a una vez por persona. En la web la gestiona Polar y en
-					Android la gestiona Google Play.
+					Quipu Plus tiene una prueba gratis de <strong>14 días</strong>, limitada a una vez por
+					persona. La gestiona Google Play.
 				</li>
 				<li>
 					Antes de activar una prueba verás{" "}
@@ -238,10 +228,7 @@ export function TermsText() {
 					<strong>Si no cancelas antes de que termine la prueba, se cobrará automáticamente</strong>{" "}
 					el plan que seleccionaste y la suscripción se renovará conforme a la sección 8.
 				</li>
-				<li>
-					Puedes cancelar la prueba en cualquier momento y sin costo desde el mismo canal donde la
-					activaste (Google Play o el portal de Polar).
-				</li>
+				<li>Puedes cancelar la prueba en cualquier momento y sin costo desde Google Play.</li>
 			</ul>
 			<h2>8. Renovación automática, cancelación y reembolsos</h2>
 			<ul>
@@ -259,11 +246,10 @@ export function TermsText() {
 					</ul>
 				</li>
 				<li>
-					<strong>Cancelación en cualquier momento y sin penalidad:</strong> Puedes cancelar por el
-					mismo canal donde contrataste:
+					<strong>Cancelación en cualquier momento y sin penalidad:</strong> Puedes cancelar así:
 					<ul>
 						<li>
-							<strong>Google Play (Android):</strong> desde la app en{" "}
+							Desde la app en{" "}
 							<em>
 								Ajustes {">"} Quipu Plus {">"} Administrar en Google Play
 							</em>
@@ -274,26 +260,20 @@ export function TermsText() {
 							.
 						</li>
 						<li>
-							<strong>Web (Polar):</strong> desde el enlace de gestión en{" "}
-							<em>Ajustes {">"} Quipu Plus</em> o el correo de confirmación de tu compra.
-						</li>
-						<li>
 							Al cancelar, mantienes acceso a Quipu Plus hasta el final del periodo ya pagado y no
 							se realizarán cobros futuros.
 						</li>
 					</ul>
 				</li>
 				<li>
-					<strong>Eliminación de cuenta con suscripción activa:</strong> Si contrataste en la web
-					(Polar), al eliminar tu cuenta cancelamos tu perfil de cliente en Polar automáticamente
-					antes de borrar tus datos. Si contrataste en <strong>Google Play</strong>, Quipu no puede
-					cancelar la suscripción por ti: <strong>debes cancelarla primero en Google Play</strong>{" "}
-					para evitar renovaciones futuras.
+					<strong>Eliminación de cuenta con suscripción activa:</strong> Quipu no puede cancelar tu
+					suscripción de Google Play por ti:{" "}
+					<strong>debes cancelarla primero en Google Play</strong> para evitar renovaciones futuras.
 				</li>
 				<li>
-					<strong>Reembolsos:</strong> Las solicitudes de reembolso se tramitan según el canal de
-					compra (Google Play o Polar), sin perjuicio de los derechos que te reconoce el Código de
-					Protección y Defensa del Consumidor del Perú (Ley N.º 29571).
+					<strong>Reembolsos:</strong> Las solicitudes de reembolso se tramitan a través de Google
+					Play, sin perjuicio de los derechos que te reconoce el Código de Protección y Defensa del
+					Consumidor del Perú (Ley N.º 29571).
 				</li>
 			</ul>
 			<h2>9. Uso aceptable</h2>
@@ -336,9 +316,7 @@ export function TermsText() {
 					No respondemos por hechos ajenos a nuestro control, tales como:
 					<ul>
 						<li>cambios en el formato de notificaciones de tus bancos;</li>
-						<li>
-							interrupciones de Google Play, Polar, tu proveedor de internet o tu dispositivo;
-						</li>
+						<li>interrupciones de Google Play, tu proveedor de internet o tu dispositivo;</li>
 						<li>
 							errores en los montos o datos que tú registres o confirmes, ni decisiones financieras
 							que tomes con base en ellos.
