@@ -281,10 +281,6 @@ html.swap * {
 	color: var(--ink);
 	background: rgba(var(--t), 0.03);
 }
-.btn-sm {
-	padding: 0 18px;
-	font-size: 14px;
-}
 @media (hover: hover) and (pointer: fine) {
 	.btn-primary:hover {
 		background: color-mix(in srgb, var(--clay) 88%, #fff);

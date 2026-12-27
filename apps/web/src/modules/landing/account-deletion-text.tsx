@@ -25,7 +25,7 @@ export function AccountDeletionText() {
 			</p>
 			<ol>
 				<li>
-					<strong>Desde la app móvil (Android / iOS):</strong>
+					<strong>Desde la app móvil (Android):</strong>
 					<br />
 					Abre Quipu {">"} ve a <strong>Ajustes</strong> {">"} toca <strong>Eliminar cuenta</strong>{" "}
 					{">"} mantén presionado el botón <strong>«Mantén para eliminar»</strong> durante 2
@@ -49,21 +49,14 @@ export function AccountDeletionText() {
 				<p>
 					<strong>Importante si tienes Quipu Plus activo:</strong>
 				</p>
-				<ul>
-					<li>
-						<strong>Si contrataste en la web (Polar):</strong> al eliminar tu cuenta, Quipu cancela
-						tu perfil de cliente en Polar automáticamente para evitar cobros futuros.
-					</li>
-					<li>
-						<strong>Si contrataste en Google Play (Android):</strong> Quipu no tiene acceso para
-						cancelar suscripciones dentro de tu cuenta de Google.{" "}
-						<strong>
-							Cancela primero tu suscripción en Google Play {">"} Pagos y suscripciones {">"}{" "}
-							Suscripciones
-						</strong>{" "}
-						antes de eliminar tu cuenta.
-					</li>
-				</ul>
+				<p>
+					Quipu no tiene acceso para cancelar suscripciones dentro de tu cuenta de Google.{" "}
+					<strong>
+						Cancela primero tu suscripción en Google Play {">"} Pagos y suscripciones {">"}{" "}
+						Suscripciones
+					</strong>{" "}
+					antes de eliminar tu cuenta.
+				</p>
 			</blockquote>
 			<hr />
 			<h2>2. Qué datos se eliminan de inmediato</h2>
@@ -99,14 +92,13 @@ export function AccountDeletionText() {
 			</p>
 			<ul>
 				<li>
-					<strong>Comprobantes e impuestos (Polar / Google Play):</strong> los datos de facturación
-					y transacciones de pago que procesan Google Play o Polar.sh se conservan según sus propias
-					obligaciones legales y tributarias.
+					<strong>Comprobantes e impuestos (Google Play):</strong> los datos de facturación y
+					transacciones de pago que procesa Google Play se conservan según sus propias obligaciones
+					legales y tributarias.
 				</li>
 				<li>
-					<strong>Registros de seguridad y trazabilidad:</strong> logs técnicos del servidor web
-					(hasta 7 días en Cloudflare) y registros de trazabilidad exigidos por el Reglamento de la
-					Ley N.º 29733 (hasta 2 años).
+					<strong>Registros de seguridad:</strong> logs técnicos del servidor web (hasta 7 días en
+					Cloudflare).
 				</li>
 				<li>
 					<strong>Respaldos automáticos de infraestructura:</strong> copias de seguridad cifradas
