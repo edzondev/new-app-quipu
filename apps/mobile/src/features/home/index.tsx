@@ -1,6 +1,6 @@
 // Inicio: what you can spend today, the cycle's cord, the envelopes and today's movements.
 import { api } from "@quipu/backend/convex/_generated/api";
-import { addDays, daysBetween } from "@quipu/backend/shared/format";
+import { daysBetween } from "@quipu/backend/shared/format";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useNetworkState } from "expo-network";
@@ -36,7 +36,6 @@ import {
 } from "@/lib/ui";
 import { reach } from "@/lib/reach";
 import { useOpenCycle } from "@/lib/use-open-cycle";
-import { ForecastCard } from "./forecast-card";
 
 type Content = { k: "edit"; row: ListRow } | { k: "goal"; name: string };
 
@@ -78,7 +77,6 @@ export function HomeScreen() {
 						goalsCents={savings.goals.reduce((sum, goal) => sum + goal.savedCents, 0)}
 						hasGoals={savings.goals.length > 0}
 						onEdit={(row) => sheet.show({ k: "edit", row })}
-						forecast={<ForecastCard today={today} payday={addDays(today, home.daysLeft)} />}
 						suggestion={
 							suggest && savings.goals.length === 0 ? (
 								<View className="mt-[22px] rounded-[22px] bg-warm p-[18px]">
@@ -134,7 +132,6 @@ function Cycle({
 	freeCents,
 	goalsCents,
 	hasGoals,
-	forecast,
 	suggestion,
 	onEdit,
 }: {
@@ -144,7 +141,6 @@ function Cycle({
 	freeCents: number;
 	goalsCents: number;
 	hasGoals: boolean;
-	forecast: ReactNode;
 	suggestion: ReactNode;
 	onEdit: (row: ListRow) => void;
 }) {
@@ -168,7 +164,6 @@ function Cycle({
 				</Text>
 			</View>
 
-			{forecast}
 			{suggestion}
 
 			<Section title="Sobres" />
