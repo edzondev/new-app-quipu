@@ -1,6 +1,6 @@
 # Lo que falta de la auditoría móvil
 
-Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 12 corregidos, 2 descartados (8 y 10) y 2 que quedaron a medias (4 y 13). El 13 ya se terminó en esta rama y el 4 se cerró sin hacer el resto.
+Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 11 corregidos, 1 revertido (11), 2 descartados (8 y 10) y 2 que quedaron a medias (4 y 13). El 13 ya se terminó en esta rama y el 4 se cerró sin hacer el resto.
 
 **Los puntos 4 y 13 no son errores.** La app muestra datos correctos en los dos. La auditoría también anotó mejoras de velocidad, y estas son dos: la parte importante ya estaba en `master` y solo faltaba un resto pequeño.
 
@@ -89,4 +89,5 @@ La auditoría encontró los dos primeros casos y los dejó a la espera de una de
 ## Fuera del plan
 
 - **8:** un aviso del banco se pierde si se toca y se cierra sin guardar. Descartado por Edzon.
+- **11:** si se sale de la app justo mientras abre, «Desbloquear» puede no responder. Se corrigió en el PR 193 y Edzon decidió quitarlo: es raro y no se confirmó en un teléfono.
 - **10:** los saldos se ven en la vista de apps recientes. Descartado por Edzon.
