@@ -21,12 +21,12 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 - **Qué se gana:** unos 0.15 s al abrir y en la primera visita a cada pantalla (simulado, no medido en un teléfono).
 - **Qué cuesta:** `myProfile` devuelve un valor más, sin cambiar tablas. A cambio, el servidor lo recalcula cada vez que cambia el ciclo, por ejemplo con cada gasto.
 
-| Archivo                                         | Cambio                                                    |
-| ----------------------------------------------- | --------------------------------------------------------- |
-| `packages/backend/convex/profiles.ts`           | `myProfile` devuelve la fecha de fin del último ciclo     |
-| `packages/backend/convex/cycles.ts`             | Función que lee ese último ciclo                          |
+| Archivo | Cambio |
+|---|---|
+| `packages/backend/convex/profiles.ts` | `myProfile` devuelve la fecha de fin del último ciclo |
+| `packages/backend/convex/cycles.ts` | Función que lee ese último ciclo |
 | `packages/backend/__tests__/onboarding.test.ts` | Dos pruebas comparan la respuesta completa de `myProfile` |
-| `apps/mobile/src/lib/use-open-cycle.ts`         | No esperar si el ciclo no ha terminado                    |
+| `apps/mobile/src/lib/use-open-cycle.ts` | No esperar si el ciclo no ha terminado |
 
 **Se da por hecho cuando** las pruebas cubren un ciclo abierto y uno terminado, y con el terminado la app sigue esperando.
 
@@ -39,8 +39,8 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 - **Qué falta:** calcular el ancho a partir del de la pantalla, en vez de medirlo en cada fila.
 - **Qué se gana:** menos trabajo al abrir Movimientos y al bajar por la lista. No está medido en un teléfono.
 
-| Archivo                                                   | Cambio                                                      |
-| --------------------------------------------------------- | ----------------------------------------------------------- |
+| Archivo | Cambio |
+|---|---|
 | `apps/mobile/src/features/movements/movements-screen.tsx` | `SwipeRow` usa `useWindowDimensions()` en vez de `onLayout` |
 
 **Se da por hecho cuando** deslizar para eliminar se ve y funciona igual.
@@ -52,8 +52,8 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 
 La app instala dos fuentes IBM Plex Mono (272 KB) que ninguna pantalla usa.
 
-| Archivo en `apps/mobile/assets/fonts/`                                  | Cambio |
-| ----------------------------------------------------------------------- | ------ |
+| Archivo en `apps/mobile/assets/fonts/` | Cambio |
+|---|---|
 | `IBMPlexMono400.ttf`, `IBMPlexMono600.ttf`, `ibm-plex-mono-LICENSE.txt` | Borrar |
 
 - [x] Aprobado
