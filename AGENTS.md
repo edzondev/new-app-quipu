@@ -2,6 +2,7 @@
 
 - El diseño no vive en el repo. Edzon lo mantiene en local dentro de `docs/` (excluido de git). Pídele la pantalla a reproducir y mira solo esa, sin leer el HTML completo ni crear scripts para leerlo: el resto gasta contexto y no aplica a la tarea. Del diseño no se deducen reglas de negocio, contratos de datos ni alcance.
 - Aún no existe un documento de corte de producto. Sigue el alcance explícito de la tarea y pregunta si falta una decisión de producto.
+- La guía de lo que sigue está en Notion: [Hoja de ruta — Quipu](https://app.notion.com/p/44486a7356a68110a61ae9a58a400632). Léela antes de empezar una función nueva. No autoriza a construir: sus «Propuestas» y lo que «Requiere autorización» los aprueba Edzon.
 - La IA corre solo en Convex: `interpreter.ts` lee la frase y `embeddings.ts` busca por significado. El teléfono reconoce la voz y envía el texto. La IA nunca guarda un movimiento: la persona lo confirma. La búsqueda por significado nunca se usa para sumas, saldos ni totales.
 - Solo el webhook de Polar cambia el estado de pago, porque es el único origen verificado. Nada del cliente puede marcar un pago.
 - Cloudflare se maneja con la CLI `cf` y `cloudflare.config.ts`, no con Wrangler.
