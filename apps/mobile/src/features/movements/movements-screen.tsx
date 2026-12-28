@@ -4,7 +4,7 @@ import { useQuery } from "convex/react";
 import type { ErrorBoundaryProps } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useRef, useState } from "react";
-import { ScrollView, SectionList, View } from "react-native";
+import { ScrollView, SectionList, useWindowDimensions, View } from "react-native";
 import { ScrollView as GestureScrollView } from "react-native-gesture-handler";
 import ReanimatedSwipeable, {
 	type SwipeableMethods,
@@ -160,10 +160,11 @@ function SwipeRow({
 	onEdit: () => void;
 	onDelete: () => void;
 }) {
-	const [width, setWidth] = useState(0);
+	// The screen without the 12 px the row leaves on each side: px-6 of the list less its own -mx-3.
+	const width = useWindowDimensions().width - 24;
 	const swipeable = useRef<SwipeableMethods>(null);
 	return (
-		<View className="-mx-3" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+		<View className="-mx-3">
 			<ReanimatedSwipeable
 				ref={swipeable}
 				friction={1}

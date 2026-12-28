@@ -1,8 +1,8 @@
 # Lo que falta de la auditoría móvil
 
-Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 12 corregidos, 2 descartados (8 y 10) y 2 con una parte pendiente (4 y 13).
+Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 12 corregidos, 2 descartados (8 y 10) y 2 que quedaron a medias (4 y 13). El 13 ya se terminó en esta rama y el 4 se cerró sin hacer el resto.
 
-**Los puntos 4 y 13 no son errores.** La app muestra datos correctos en los dos. La auditoría también anotó mejoras de velocidad, y estas son dos: la parte importante ya está en `master` y falta un resto pequeño.
+**Los puntos 4 y 13 no son errores.** La app muestra datos correctos en los dos. La auditoría también anotó mejoras de velocidad, y estas son dos: la parte importante ya estaba en `master` y solo faltaba un resto pequeño.
 
 ## Reglas
 
@@ -10,7 +10,7 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 - Solo se tocan los archivos listados en el punto. Si hace falta otro, se para y se pregunta.
 - Al terminar se compara el cambio con este plan y se informa solo de desviaciones y pendientes.
 
-## 1. Código pendiente
+## 1. Código
 
 ### Punto 4: esperar menos al abrir
 
@@ -30,8 +30,7 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 
 **Se da por hecho cuando** las pruebas cubren un ciclo abierto y uno terminado, y con el terminado la app sigue esperando.
 
-- [ ] Aprobado
-- [ ] Hecho
+- [x] Cerrado sin hacer: Edzon decidió que 0.15 s no justifican el cambio en el servidor.
 
 ### Punto 13: dibujar cada movimiento una sola vez
 
@@ -46,8 +45,8 @@ Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos ha
 
 **Se da por hecho cuando** deslizar para eliminar se ve y funciona igual.
 
-- [ ] Aprobado
-- [ ] Hecho
+- [x] Aprobado
+- [x] Hecho en el código. Falta probar el gesto en un teléfono (sección 3).
 
 ### Fuentes sin uso
 
@@ -57,8 +56,8 @@ La app instala dos fuentes IBM Plex Mono (272 KB) que ninguna pantalla usa.
 |---|---|
 | `IBMPlexMono400.ttf`, `IBMPlexMono600.ttf`, `ibm-plex-mono-LICENSE.txt` | Borrar |
 
-- [ ] Aprobado
-- [ ] Hecho
+- [x] Aprobado
+- [x] Hecho
 
 ## 2. Decisiones de Edzon
 
@@ -72,6 +71,7 @@ La auditoría encontró los dos primeros casos y los dejó sin corregir, a la es
 
 - [ ] **Repetir 8 pruebas e2e** ya corregidas: 3 de Inicio y 5 de tema oscuro. Necesitan una build `e2e` nueva y minutos de Expo, que se renuevan el 1 de enero de 2027 (UTC). Hoy pasan 16 de 25.
 - [ ] **Probar en un teléfono** con una build nueva, porque el PR 194 cambió la parte nativa:
+  - Deslizar un movimiento a la izquierda pide eliminarlo, y el fondo ámbar cubre toda la fila.
   - Los títulos «Ajustes» y «Quipu Plus» no salen cortados.
   - La app cambia con el tema del teléfono.
   - Tras quitar el modo avión, un gasto se guarda en pocos segundos.
@@ -82,10 +82,8 @@ La auditoría encontró los dos primeros casos y los dejó sin corregir, a la es
 
 ## Orden propuesto
 
-1. Fuentes y punto 13: poco cambio y poco riesgo.
-2. Decisiones de la sección 2.
-3. Punto 4, solo si 0.15 s justifican el cambio en el servidor. Se puede cerrar sin hacerlo.
-4. Una sola build y las comprobaciones de la sección 3.
+1. Decisiones de la sección 2.
+2. Una sola build y las comprobaciones de la sección 3.
 
 ## Fuera del plan
 
