@@ -1,0 +1,93 @@
+# Lo que falta de la auditoría móvil
+
+Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 12 corregidos, 2 descartados (8 y 10) y 2 con una parte pendiente (4 y 13).
+
+**Los puntos 4 y 13 no son errores.** La app muestra datos correctos en los dos. La auditoría también anotó mejoras de velocidad, y estas son dos: la parte importante ya está en `master` y falta un resto pequeño.
+
+## Reglas
+
+- No se escribe código hasta que Edzon apruebe el punto.
+- Solo se tocan los archivos listados en el punto. Si hace falta otro, se para y se pregunta.
+- Al terminar se compara el cambio con este plan y se informa solo de desviaciones y pendientes.
+
+## 1. Código pendiente
+
+### Punto 4: esperar menos al abrir
+
+- **Qué es un ciclo abierto:** el periodo entre un pago y el siguiente. Cuando termina, el servidor lo cierra y crea el nuevo (`cycles.ensureOpen`).
+- **Ya hecho (PR 192):** la app pide la sesión una sola vez y el perfil sale antes.
+- **Qué pasa hoy:** Inicio, Movimientos, Ahorros y Ajustes preguntan «¿está abierto el ciclo?» y esperan la respuesta antes de pedir sus números. Casi siempre ya está abierto: solo hay que crear uno el día en que cambia.
+- **Qué falta:** que `myProfile` diga en qué fecha termina el ciclo. Si aún no terminó, la pantalla pide sus números sin esperar. `ensureOpen` se sigue llamando igual.
+- **Qué se gana:** unos 0.15 s al abrir y en la primera visita a cada pantalla (simulado, no medido en un teléfono).
+- **Qué cuesta:** `myProfile` devuelve un valor más, sin cambiar tablas. A cambio, el servidor lo recalcula cada vez que cambia el ciclo, por ejemplo con cada gasto.
+
+| Archivo | Cambio |
+|---|---|
+| `packages/backend/convex/profiles.ts` | `myProfile` devuelve la fecha de fin del último ciclo |
+| `packages/backend/convex/cycles.ts` | Función que lee ese último ciclo |
+| `packages/backend/__tests__/onboarding.test.ts` | Dos pruebas comparan la respuesta completa de `myProfile` |
+| `apps/mobile/src/lib/use-open-cycle.ts` | No esperar si el ciclo no ha terminado |
+
+**Se da por hecho cuando** las pruebas cubren un ciclo abierto y uno terminado, y con el terminado la app sigue esperando.
+
+- [ ] Aprobado
+- [ ] Hecho
+
+### Punto 13: dibujar cada movimiento una sola vez
+
+- **Ya hecho (PR 192):** tocar un movimiento ya no redibuja toda la lista. Era el problema principal.
+- **Qué pasa hoy:** cada fila se dibuja, mide su ancho y se dibuja otra vez. El ancho se usa para el gesto de deslizar y eliminar.
+- **Qué falta:** calcular el ancho a partir del de la pantalla, en vez de medirlo en cada fila.
+- **Qué se gana:** menos trabajo al abrir Movimientos y al bajar por la lista. No está medido en un teléfono.
+
+| Archivo | Cambio |
+|---|---|
+| `apps/mobile/src/features/movements/movements-screen.tsx` | `SwipeRow` usa `useWindowDimensions()` en vez de `onLayout` |
+
+**Se da por hecho cuando** deslizar para eliminar se ve y funciona igual.
+
+- [ ] Aprobado
+- [ ] Hecho
+
+### Fuentes sin uso
+
+La app instala dos fuentes IBM Plex Mono (272 KB) que ninguna pantalla usa.
+
+| Archivo en `apps/mobile/assets/fonts/` | Cambio |
+|---|---|
+| `IBMPlexMono400.ttf`, `IBMPlexMono600.ttf`, `ibm-plex-mono-LICENSE.txt` | Borrar |
+
+- [ ] Aprobado
+- [ ] Hecho
+
+## 2. Decisiones de Edzon
+
+La auditoría encontró los dos primeros casos y los dejó sin corregir, a la espera de una decisión. Estos sí son comportamientos dudosos.
+
+- [ ] **La voz pisa lo escrito.** En la configuración inicial, si la respuesta de la voz llega tarde, reemplaza los montos que la persona ya escribió (`features/onboarding/index.tsx`). ¿Se conserva lo escrito?
+- [ ] **«Cancelar» no cancela.** Si el borrado de la cuenta o de una meta ya empezó, «Cancelar» cierra la hoja pero el borrado sigue (`settings-screen.tsx`, `goal-sheet.tsx`). ¿Se oculta «Cancelar» mientras borra?
+- [ ] **«Widget y atajos».** La prueba e2e falla porque la app no tiene esos atajos. ¿Se crean o se quita la prueba?
+
+## 3. Comprobaciones pendientes
+
+- [ ] **Repetir 8 pruebas e2e** ya corregidas: 3 de Inicio y 5 de tema oscuro. Necesitan una build `e2e` nueva y minutos de Expo, que se renuevan el 1 de enero de 2027 (UTC). Hoy pasan 16 de 25.
+- [ ] **Probar en un teléfono** con una build nueva, porque el PR 194 cambió la parte nativa:
+  - Los títulos «Ajustes» y «Quipu Plus» no salen cortados.
+  - La app cambia con el tema del teléfono.
+  - Tras quitar el modo avión, un gasto se guarda en pocos segundos.
+  - «Hoy» muestra como máximo 3 movimientos.
+  - Sin permiso de notificaciones, «Avisos del banco» no dice «Activo».
+  - Cerrar la hoja de voz mientras se prepara no enciende el micrófono.
+- [ ] **Crear el tag `v*`**, solo después de lo anterior. Lo hace Edzon.
+
+## Orden propuesto
+
+1. Fuentes y punto 13: poco cambio y poco riesgo.
+2. Decisiones de la sección 2.
+3. Punto 4, solo si 0.15 s justifican el cambio en el servidor. Se puede cerrar sin hacerlo.
+4. Una sola build y las comprobaciones de la sección 3.
+
+## Fuera del plan
+
+- **8:** un aviso del banco se pierde si se toca y se cierra sin guardar. Descartado por Edzon.
+- **10:** los saldos se ven en la vista de apps recientes. Descartado por Edzon.
