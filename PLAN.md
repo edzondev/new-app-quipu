@@ -1,6 +1,6 @@
 # Lo que falta de la auditoría móvil
 
-Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 12 corregidos, 2 descartados (8 y 10) y 2 que quedaron a medias (4 y 13). El 13 ya se terminó en esta rama y el 4 se cerró sin hacer el resto.
+Estado al 28 de diciembre de 2026, con `master` en `2e46762`. De 16 hallazgos hay 11 corregidos, 1 revertido (11), 2 descartados (8 y 10) y 2 que quedaron a medias (4 y 13). El 13 ya se terminó en esta rama y el 4 se cerró sin hacer el resto.
 
 **Los puntos 4 y 13 no son errores.** La app muestra datos correctos en los dos. La auditoría también anotó mejoras de velocidad, y estas son dos: la parte importante ya estaba en `master` y solo faltaba un resto pequeño.
 
@@ -61,9 +61,9 @@ La app instala dos fuentes IBM Plex Mono (272 KB) que ninguna pantalla usa.
 
 ## 2. Decisiones de Edzon
 
-La auditoría encontró los dos primeros casos y los dejó a la espera de una decisión. Edzon aprobó corregirlos.
+La auditoría encontró los dos primeros casos y los dejó a la espera de una decisión. Solo se corrigió el segundo.
 
-- [x] **La voz pisaba lo escrito.** Hecho: en la configuración inicial, cerrar la hoja descarta la respuesta de la voz que llegue después (`features/onboarding/index.tsx`).
+- [x] **La voz pisa lo escrito.** Se deja como está: si la persona interrumpe, corrige los montos o vuelve a dictar.
 - [x] **«Cancelar» no cancelaba.** Hecho: «Cancelar» no aparece mientras se borra la cuenta o una meta (`settings-screen.tsx`, `goal-sheet.tsx`).
 - [ ] **«Widget y atajos».** La prueba e2e falla porque la app no tiene esos atajos. ¿Se crean o se quita la prueba?
 
@@ -72,7 +72,6 @@ La auditoría encontró los dos primeros casos y los dejó a la espera de una de
 - [ ] **Repetir 8 pruebas e2e** ya corregidas: 3 de Inicio y 5 de tema oscuro. Necesitan una build `e2e` nueva y minutos de Expo, que se renuevan el 1 de enero de 2027 (UTC). Hoy pasan 16 de 25.
 - [ ] **Probar en un teléfono** con una build nueva, porque el PR 194 cambió la parte nativa:
   - Deslizar un movimiento a la izquierda pide eliminarlo, y el fondo ámbar cubre toda la fila.
-  - En la configuración inicial, cerrar la hoja mientras la voz piensa y escribir los montos: se quedan los escritos.
   - Al borrar una meta o la cuenta, «Cancelar» desaparece y la hoja se ve bien.
   - Los títulos «Ajustes» y «Quipu Plus» no salen cortados.
   - La app cambia con el tema del teléfono.
@@ -90,4 +89,5 @@ La auditoría encontró los dos primeros casos y los dejó a la espera de una de
 ## Fuera del plan
 
 - **8:** un aviso del banco se pierde si se toca y se cierra sin guardar. Descartado por Edzon.
+- **11:** si se sale de la app justo mientras abre, «Desbloquear» puede no responder. Se corrigió en el PR 193 y Edzon decidió quitarlo: es raro y no se confirmó en un teléfono.
 - **10:** los saldos se ven en la vista de apps recientes. Descartado por Edzon.
