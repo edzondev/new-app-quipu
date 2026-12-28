@@ -4,7 +4,6 @@ import { splitIncome } from "@quipu/backend/shared/format";
 import { useStore } from "@tanstack/react-form";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useRef } from "react";
 import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as z from "zod/mini";
@@ -78,8 +77,6 @@ export function OnboardingScreen() {
 	const profile = useQuery(api.profiles.myProfile);
 	const readSetup = useAction(api.interpreter.interpretSetup);
 	const sheet = useSheet<Content>();
-	/** Changes when the sheet closes, so an answer that comes later is dropped. */
-	const turn = useRef(0);
 	const voice = useVoice((text) => void heard(text));
 	const form = useAppForm({
 		defaultValues: { name: profile?.name ?? "", income: "", today: "" },
@@ -111,11 +108,9 @@ export function OnboardingScreen() {
 	}
 
 	async function heard(quote: string) {
-		const mine = turn.current;
 		try {
 			await requireConnection();
 			const { incomeCents, todayCents } = await readSetup({ text: quote });
-			if (mine !== turn.current) return;
 			if (incomeCents === null && todayCents === null) {
 				sheet.swap({ k: "error" });
 				return;
@@ -190,7 +185,6 @@ export function OnboardingScreen() {
 			<Sheet
 				isPresented={sheet.open}
 				onDismiss={() => {
-					turn.current += 1;
 					voice.cancel();
 					sheet.close();
 				}}
