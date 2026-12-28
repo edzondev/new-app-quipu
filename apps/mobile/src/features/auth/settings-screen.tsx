@@ -388,7 +388,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
 				<Text className="mt-2 mb-1.5 text-center font-sans text-[13px] text-muted-foreground">
 					Mantén presionado 2 segundos
 				</Text>
-				<TextButton label="Cancelar" onPress={onClose} />
+				{saving ? null : <TextButton label="Cancelar" onPress={onClose} />}
 			</View>
 		</View>
 	);

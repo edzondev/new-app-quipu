@@ -149,7 +149,7 @@ export function GoalDeleteSheet({ goal, onClose }: { goal: Goal; onClose: () => 
 						})
 					}
 				/>
-				<TextButton label="Cancelar" onPress={onClose} />
+				{saving ? null : <TextButton label="Cancelar" onPress={onClose} />}
 			</SheetActions>
 		</View>
 	);
