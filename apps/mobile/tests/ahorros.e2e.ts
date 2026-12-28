@@ -1,5 +1,5 @@
 import { test } from "@e2e-dev/mobile";
-import type { TestFixtures } from "e2e";
+import { expect, type TestFixtures } from "e2e";
 import { look, lookAll, startFirstDay, top } from "./support";
 
 // Pantallas «Ahorros» del diseño: Ahorros, Meta, Eliminar meta y Nueva meta.
@@ -37,7 +37,7 @@ test.describe("Ahorros", { tags: ["ahorros"] }, () => {
 		);
 	});
 
-	test("Eliminar meta se ve como el diseño", async ({ app, agent, screen }) => {
+	test("Eliminar meta se ve como el diseño y la quita", async ({ app, agent, screen }) => {
 		await startWithGoal({ app, screen });
 		await screen.getByRole("button", "Viaje a Cusco").tap();
 
@@ -48,6 +48,11 @@ test.describe("Ahorros", { tags: ["ahorros"] }, () => {
 			`${top.sheet} El título «¿Eliminar Viaje a Cusco?» y «Tiene S/ 0.00. ¿A dónde lo pasamos?». Dos opciones de radio: «Pasar a Ahorro general» «Sigue apartado para otra meta», elegida; y «Pasar a lo que puedes gastar» «Se suma a Gustos». Abajo, el botón principal «Eliminar meta» en ámbar, no en rojo, y el botón de texto «Cancelar».`,
 			look,
 		);
+
+		await screen.getByText("Eliminar meta").tap();
+
+		await screen.getByText("Viaje a Cusco eliminada").waitFor();
+		await expect(screen.getByRole("button", "Viaje a Cusco")).toHaveCount(0);
 	});
 
 	test("Nueva meta se ve como el diseño", async ({ app, agent, screen }) => {

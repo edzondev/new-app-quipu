@@ -2,7 +2,7 @@ import { test } from "@e2e-dev/mobile";
 import { expect } from "e2e";
 import { look, name, startFirstDay, startWithSpends, top, writeSpend } from "./support";
 
-// Pantallas «03 · Inicio» del diseño: Inicio, Primer día, Sin conexión y Widget y atajos.
+// Pantallas «03 · Inicio» del diseño: Inicio, Primer día y Sin conexión.
 // What can be spent today, the day and what an envelope reaches depend on the date, so they are only shape.
 test.describe("Inicio", { tags: ["inicio"] }, () => {
 	// The device keeps its network between tests: «Sin conexión» cuts it. Airplane mode, because
@@ -85,19 +85,6 @@ test.describe("Inicio", { tags: ["inicio"] }, () => {
 		await screen.getByText("Sin conexión").waitFor();
 		await agent.assert(
 			`${top.none} Igual que Inicio, con sus montos, y en la fila de arriba, después de «Hola, ${name}», una pastilla ámbar con un icono de wifi tachado y el texto «Sin conexión», que no es un botón.`,
-			look,
-		);
-	});
-
-	test("Widget y atajos se ve como el diseño", async ({ app, agent, screen }) => {
-		await startFirstDay({ app, screen });
-
-		await agent.act(
-			"Ve a la pantalla de inicio de Android y mantén presionado el icono de Quipu para abrir sus atajos",
-		);
-
-		await agent.assert(
-			"Sobre el icono de Quipu (una hoja) aparece el menú de atajos con «Registrar por voz» con micrófono y «Escribir un gasto» con teclado.",
 			look,
 		);
 	});

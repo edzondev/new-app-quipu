@@ -55,7 +55,7 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 		);
 	});
 
-	test("Editar movimiento se ve como el diseño", async ({ agent, screen }) => {
+	test("Editar movimiento se ve como el diseño y guarda el monto", async ({ agent, screen }) => {
 		await screen.getByRole("button", "Taxi, S/ 12.50").tap();
 
 		await screen.getByText("Eliminar").waitFor();
@@ -63,5 +63,10 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 			`${top.sheet} Una hoja alta sobre Movimientos. «GASTO», el monto editable «S/ 12.50», el concepto editable «Taxi» y un control segmentado Necesidades | Gustos | Ahorro con Necesidades elegido, sin textos encimados. Abajo, el botón principal «Guardar» y el botón de texto «Eliminar» en ámbar, no en rojo.`,
 			look,
 		);
+
+		await screen.getByRole("textbox", "Monto").fill("15");
+		await screen.getByText("Guardar").tap();
+
+		await screen.getByRole("button", "Taxi, S/ 15.00").waitFor();
 	});
 });
