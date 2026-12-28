@@ -1,40 +1,62 @@
 import { test } from "@e2e-dev/mobile";
-import { look, setUp, top } from "./support";
+import { expect } from "e2e";
+import { expectEnvelopes, setUp, startFirstDay, typeAmounts } from "./support";
 
-// Pantallas «02 · Configuración» del diseño: Ganas y tienes, Escríbelo y Tu reparto. «Todo en
-// una frase» needs a phrase played into the emulator's microphone.
+// Configuración y Tu reparto: lo que ganas y tienes llega bien repartido a Inicio. «Todo en una frase»
+// needs a phrase played into the emulator's microphone.
 test.describe("Configuración", { tags: ["configuracion"] }, () => {
-	test("Ganas y tienes se ve como el diseño", async ({ app, agent, screen }) => {
+	test("Los montos se reparten en los tres sobres y llegan a Inicio", async ({ app, screen }) => {
 		await setUp({ app, screen });
-		await agent.assert(
-			`${top.none} Arriba, la etiqueta en mayúsculas «ÚLTIMO PASO», el título «¿Cuánto ganas y cuánto tienes hoy?» y el texto «Dilo en una frase, por ejemplo: «gano 2500 y hoy tengo 800».». Un grupo de dos filas: «Ganas por ciclo» y «Tienes hoy», cada una con «S/ —» en gris. Debajo, «Lo usamos para calcular cuánto puedes gastar cada día. Puedes cambiarlo luego.». Abajo, pegados al borde, el botón redondeado «Hablar» con micrófono y a su lado un botón redondo de teclado. No hay pestañas.`,
-			look,
-		);
+		await typeAmounts({ screen }, "2500", "800");
+		// Tu reparto splits what you earn; Inicio, what you have today.
+		await screen.getByText("S/ 1,250.00").waitFor();
+		await screen.getByText("S/ 750.00").waitFor();
+		await screen.getByText("S/ 500.00").waitFor();
+
+		await screen.getByText("Empezar").tap();
+
+		await screen.getByRole("tab", "Inicio").waitFor();
+		await expectEnvelopes({ screen }, { needs: "400.00", wants: "240.00", savings: "160.00" });
+		await screen.scrollTo("bottom");
+		await expect(screen.getByRole("button", "Ingreso, S/ 800.00")).toBeVisible();
 	});
 
-	test("Escríbelo se ve como el diseño", async ({ app, agent, screen }) => {
+	test("Los montos vacíos o en cero avisan y no siguen", async ({ app, screen }) => {
 		await setUp({ app, screen });
 		await screen.getByRole("button", "Escribir").tap();
+		await screen.getByText("Confirmar").tap();
+		await expect(screen.getByText("Escribe un monto.")).toHaveCount(2);
 
-		await screen.getByText("Escríbelo").waitFor();
-		await agent.assert(
-			`${top.sheet} El título «Escríbelo», los campos «Ganas por ciclo» y «Tienes hoy» vacíos, con «S/ 0.00» de ejemplo, y el botón principal «Confirmar».`,
-			look,
-		);
-	});
-
-	test("Tu reparto se ve como el diseño", async ({ app, agent, screen }) => {
-		await setUp({ app, screen });
-		await screen.getByRole("button", "Escribir").tap();
-		await screen.getByRole("textbox", "Ganas por ciclo").fill("2500");
+		await screen.getByRole("textbox", "Ganas por ciclo").fill("0");
 		await screen.getByRole("textbox", "Tienes hoy").fill("800");
-
 		await screen.getByText("Confirmar").tap();
 
-		await screen.getByText("Empezar").waitFor();
-		await agent.assert(
-			`${top.none} La etiqueta en mayúsculas «TU REPARTO», el título «Así se reparten tus S/ 2,500.00» y el texto «Cada vez que cobres, Quipu lo separa solo en tres sobres.». Una barra dividida en tres colores (azul 50%, naranja 30%, verde 20%). Tres filas con un punto de color, título, subtítulo y monto a la derecha: «Necesidades · 50%» «Comida, pasajes, servicios» S/ 1,250.00; «Gustos · 30%» «Salidas, antojos, suscripciones» S/ 750.00; «Ahorro · 20%» «Para tus metas» S/ 500.00. Debajo, «Puedes cambiar los porcentajes cuando quieras en Ajustes.». Abajo, pegado al borde inferior, el botón principal «Empezar».`,
-			look,
-		);
+		await expect(screen.getByText("Revisa el monto.")).toBeVisible();
+		await expect(screen.getByText("Escríbelo")).toBeVisible();
+	});
+
+	test("Un ingreso sobre el máximo no se guarda", async ({ app, screen }) => {
+		await setUp({ app, screen });
+		await typeAmounts({ screen }, "2000000", "800");
+
+		await screen.getByText("Empezar").tap();
+
+		await expect(screen.getByText(/^El monto máximo es/)).toBeVisible({ timeout: 20_000 });
+		await expect(screen.getByText("Empezar")).toBeVisible();
+	});
+
+	test("Sin dinero hoy todo empieza vacío", async ({ app, screen }) => {
+		await startFirstDay({ app, screen }, { today: "0" });
+		await screen.getByText("Sin saldo").first().waitFor();
+		await screen.scrollUntilVisible(screen.getByText(/^Aún no anotas nada hoy/));
+		await screen.getByRole("tab", "Movimientos").tap();
+		await screen.getByText("Aún no hay movimientos en este ciclo.").waitFor();
+
+		await screen.getByRole("tab", "Ajustes").tap();
+		await screen.getByText("Exportar mis datos").tap();
+
+		await expect(screen.getByText("Aún no tienes movimientos para exportar.")).toBeVisible({
+			timeout: 20_000,
+		});
 	});
 });
