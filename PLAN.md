@@ -69,7 +69,7 @@ La auditoría encontró los dos primeros casos y los dejó a la espera de una de
 
 ## 3. Comprobaciones pendientes
 
-- [ ] **Correr la suite e2e completa** en Expo Simulators, con la build `e2e` del 28 de diciembre (`e5a743ed-03a9-41d1-a6ff-aa7d64345aaa`). Los minutos gratis se renuevan el 1 de enero de 2027 (UTC).
+- [ ] **Correr la suite e2e completa**, reescrita como flujos de principio a fin con sus errores, en Expo Simulators, con la build `e2e` del 28 de diciembre (`e5a743ed-03a9-41d1-a6ff-aa7d64345aaa`). Los minutos gratis se renuevan el 1 de enero de 2027 (UTC).
 - [ ] **Probar en un teléfono** con una build nueva, porque el PR 194 cambió la parte nativa:
   - Deslizar un movimiento a la izquierda pide eliminarlo, y el fondo ámbar cubre toda la fila.
   - Al borrar una meta o la cuenta, «Cancelar» desaparece y la hoja se ve bien.

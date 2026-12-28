@@ -1,11 +1,12 @@
 import { test } from "@e2e-dev/mobile";
-import type { TestFixtures } from "e2e";
-import { look, lookAll, startWithSpends, top } from "./support";
+import { expect, type TestFixtures } from "e2e";
+import { expectEnvelopes, startWithSpends } from "./support";
 
-// Pantallas «Movimientos» del diseño: la lista, Eliminado con Deshacer y Editar movimiento.
+// Movimientos: filtrar, editar y eliminar, y que cada cambio llegue a los sobres. Taxi is the second row
+// on purpose: an app that always changed the first one would fail here.
 test.describe("Movimientos", { tags: ["movimientos"] }, () => {
-	const tabs =
-		"Abajo, el botón «Hablar» con su botón de teclado y, debajo, las pestañas con Movimientos activa, con su icono en arcilla.";
+	const taxi = "Taxi, S/ 12.50";
+	const cine = "Cine, S/ 32.00";
 
 	/** Across the whole row: a swipe on the name alone is too short to open it. */
 	async function swipeTaxi({ screen }: Pick<TestFixtures, "screen">) {
@@ -13,60 +14,103 @@ test.describe("Movimientos", { tags: ["movimientos"] }, () => {
 		if (!row) throw new Error("Taxi is not on the screen");
 		const y = row.y + row.height / 2;
 		await screen.swipe({ from: { x: "85%", y }, to: { x: "20%", y } });
+		await screen.getByText("¿Eliminar este movimiento?").waitFor();
 	}
 
 	test.beforeEach(async ({ app, screen }) => {
 		await startWithSpends({ app, screen });
 		await screen.getByRole("tab", "Movimientos").tap();
-		await screen.getByRole("button", "Taxi, S/ 12.50").waitFor();
+		await screen.getByRole("button", taxi).waitFor();
 	});
 
-	test("Movimientos se ve como el diseño", async ({ agent }) => {
-		await agent.assert(
-			`${top.none} Arriba solo el título «Movimientos». Una fila de chips de filtro: «Todos» activo (fondo oscuro), «● Necesidades», «● Gustos» y «● Ahorro». Un solo grupo, «HOY», con el total S/ 44.50 a la derecha y tres filas: Cine S/ 32.00 en Gustos y Taxi S/ 12.50 en Necesidades, con el punto de color de su sobre, e «Ingreso» con +S/ 800.00 en verde. Debajo, «Desliza un movimiento a la izquierda para eliminarlo. Tócalo para editar.». ${tabs}`,
-			lookAll,
-		);
+	test("Los filtros muestran solo su sobre", async ({ screen }) => {
+		await screen.getByRole("button", "Gustos").tap();
+		await screen.getByRole("button", taxi).waitFor({ state: "hidden" });
+		await expect(screen.getByRole("button", cine)).toBeVisible();
+
+		await screen.getByRole("button", "Ahorro").tap();
+
+		await expect(screen.getByText("Nada en este sobre todavía.")).toBeVisible();
+		await expect(screen.getByRole("button", cine)).toHaveCount(0);
 	});
 
-	test("Eliminado con Deshacer se ve como el diseño", async ({ agent, screen }) => {
+	test("Editar el monto y el sobre mueve los saldos", async ({ screen }) => {
+		await screen.getByRole("button", taxi).tap();
+		await screen.getByRole("radio", "Gustos").tap();
+		await screen.getByRole("textbox", "Monto").fill("15");
+
+		await screen.getByText("Guardar").tap();
+
+		await expect(screen.getByRole("button", "Taxi, S/ 15.00")).toBeVisible({ timeout: 20_000 });
+		await expect(screen.getByRole("button", cine)).toBeVisible();
+		await expectEnvelopes({ screen }, { needs: "400.00", wants: "193.00", savings: "160.00" });
+	});
+
+	test("Un monto vacío o en cero no se guarda", async ({ device, screen }) => {
+		await screen.getByRole("button", taxi).tap();
+		const amount = screen.getByRole("textbox", "Monto");
+		await amount.clear();
+		await screen.getByText("Guardar").tap();
+		await screen.getByText("Escribe un monto.").waitFor();
+
+		await amount.fill("0");
+		await screen.getByText("Guardar").tap();
+		await screen.getByText("Revisa el monto.").waitFor();
+
+		await device.dismissKeyboard();
+		await device.back();
+		await expect(screen.getByRole("button", taxi)).toBeVisible();
+	});
+
+	test("No se aparta más de lo que hay en Ahorro", async ({ screen }) => {
+		await screen.getByRole("button", taxi).tap();
+		await screen.getByRole("radio", "Ahorro").tap();
+		await screen.getByRole("textbox", "Monto").fill("500");
+		await screen.getByText("Guardar").tap();
+		await screen.getByText("Solo tienes S/ 160.00 para este ahorro. Baja el monto.").waitFor();
+
+		await screen.getByRole("textbox", "Monto").fill("100");
+		await screen.getByText("Guardar").tap();
+
+		await expect(screen.getByRole("button", "Taxi, S/ 100.00")).toBeVisible({ timeout: 20_000 });
+		// The S/ 100 stay in Ahorro: only Necesidades gets its S/ 12.50 back.
+		await expectEnvelopes({ screen }, { needs: "400.00", wants: "208.00", savings: "160.00" });
+	});
+
+	test("Corregir el ingreso reparte otra vez los sobres", async ({ screen }) => {
+		await screen.getByRole("button", "Ingreso, S/ 800.00").tap();
+		await screen.getByRole("textbox", "Monto").fill("1000");
+
+		await screen.getByText("Guardar").tap();
+
+		await expect(screen.getByRole("button", "Ingreso, S/ 1,000.00")).toBeVisible({
+			timeout: 20_000,
+		});
+		await expectEnvelopes({ screen }, { needs: "487.50", wants: "268.00", savings: "200.00" });
+	});
+
+	test("Eliminar pregunta antes y devuelve el dinero a su sobre", async ({ screen }) => {
 		await swipeTaxi({ screen });
-		await screen.getByText("¿Eliminar este movimiento?").waitFor();
+		await screen.getByText("Cancelar").tap();
+		await screen.getByRole("button", taxi).waitFor();
+
+		await swipeTaxi({ screen });
 		await screen.getByText("Eliminar").tap();
 
 		await screen.getByText("Taxi eliminado").waitFor();
-		await agent.assert(
-			`${top.none} La fila Taxi ya no está: «HOY» muestra S/ 32.00, con Cine S/ 32.00 e «Ingreso» +S/ 800.00. Sobre el botón «Hablar» flota un aviso «Taxi eliminado» con el botón «Deshacer». ${tabs}`,
-			look,
-		);
+		await expect(screen.getByRole("button", taxi)).toHaveCount(0);
+		await expect(screen.getByRole("button", cine)).toBeVisible();
+		await expectEnvelopes({ screen }, { needs: "400.00", wants: "208.00", savings: "160.00" });
 	});
 
-	test("Deshacer devuelve el movimiento eliminado", async ({ agent, screen }) => {
+	test("Deshacer devuelve el movimiento eliminado", async ({ screen }) => {
 		await swipeTaxi({ screen });
-		await screen.getByText("¿Eliminar este movimiento?").waitFor();
 		await screen.getByText("Eliminar").tap();
 		await screen.getByText("Taxi eliminado").waitFor();
 
 		await screen.getByText("Deshacer").tap();
 
-		await screen.getByRole("button", "Taxi, S/ 12.50").waitFor();
-		await agent.assert(
-			`${top.none} «HOY» muestra S/ 44.50 con Taxi S/ 12.50 en Necesidades y Cine S/ 32.00 en Gustos, una sola vez cada uno. Ya no hay ningún aviso flotante.`,
-			look,
-		);
-	});
-
-	test("Editar movimiento se ve como el diseño y guarda el monto", async ({ agent, screen }) => {
-		await screen.getByRole("button", "Taxi, S/ 12.50").tap();
-
-		await screen.getByText("Eliminar").waitFor();
-		await agent.assert(
-			`${top.sheet} Una hoja alta sobre Movimientos. «GASTO», el monto editable «S/ 12.50», el concepto editable «Taxi» y un control segmentado Necesidades | Gustos | Ahorro con Necesidades elegido, sin textos encimados. Abajo, el botón principal «Guardar» y el botón de texto «Eliminar» en ámbar, no en rojo.`,
-			look,
-		);
-
-		await screen.getByRole("textbox", "Monto").fill("15");
-		await screen.getByText("Guardar").tap();
-
-		await screen.getByRole("button", "Taxi, S/ 15.00").waitFor();
+		await expect(screen.getByRole("button", taxi)).toBeVisible({ timeout: 20_000 });
+		await expectEnvelopes({ screen }, { needs: "387.50", wants: "208.00", savings: "160.00" });
 	});
 });

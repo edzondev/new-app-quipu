@@ -30,4 +30,6 @@ export default {
 		},
 	],
 	workers: 1,
+	// Some flows ask the AI several times, or wait 90 s to come back with the same email.
+	timeout: 300_000,
 } satisfies E2EConfig;
