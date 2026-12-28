@@ -65,11 +65,11 @@ La auditoría encontró los dos primeros casos y los dejó a la espera de una de
 
 - [x] **La voz pisa lo escrito.** Se deja como está: si la persona interrumpe, corrige los montos o vuelve a dictar.
 - [x] **«Cancelar» no cancelaba.** Hecho: «Cancelar» no aparece mientras se borra la cuenta o una meta (`settings-screen.tsx`, `goal-sheet.tsx`).
-- [ ] **«Widget y atajos».** La prueba e2e falla porque la app no tiene esos atajos. ¿Se crean o se quita la prueba?
+- [x] **«Widget y atajos».** Hecho: se quitó la prueba, porque la app no tiene esos atajos.
 
 ## 3. Comprobaciones pendientes
 
-- [ ] **Repetir 8 pruebas e2e** ya corregidas: 3 de Inicio y 5 de tema oscuro. Necesitan una build `e2e` nueva y minutos de Expo, que se renuevan el 1 de enero de 2027 (UTC). Hoy pasan 16 de 25.
+- [ ] **Correr la suite e2e completa** en Expo Simulators, con la build `e2e` del 28 de diciembre (`e5a743ed-03a9-41d1-a6ff-aa7d64345aaa`). Los minutos gratis se renuevan el 1 de enero de 2027 (UTC).
 - [ ] **Probar en un teléfono** con una build nueva, porque el PR 194 cambió la parte nativa:
   - Deslizar un movimiento a la izquierda pide eliminarlo, y el fondo ámbar cubre toda la fila.
   - Al borrar una meta o la cuenta, «Cancelar» desaparece y la hoja se ve bien.

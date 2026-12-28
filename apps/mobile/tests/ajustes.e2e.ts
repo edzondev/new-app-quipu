@@ -2,7 +2,7 @@ import { test } from "@e2e-dev/mobile";
 import { expect } from "e2e";
 import { look, name, startFirstDay, top } from "./support";
 
-// Pantallas «Ajustes» del diseño: Ajustes, Sobres, Ciclo de cobro y Eliminar cuenta.
+// Pantallas «Ajustes» del diseño: Ajustes, Sobres, Ciclo de cobro, Quipu Plus y Eliminar cuenta.
 test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 	test.beforeEach(async ({ app, screen }) => {
 		await startFirstDay({ app, screen });
@@ -33,6 +33,22 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 		);
 	});
 
+	test("Cambiar los sobres queda en Ajustes", async ({ agent, screen }) => {
+		await screen.getByText("Sobres").tap();
+		const slider = await screen.getByRole("slider", "Necesidades, porcentaje").boundingBox();
+		if (!slider) throw new Error("The slider is not on the screen");
+		// The bar goes from 0 to 95.
+		await screen.tapAt({
+			x: slider.x + (slider.width * 60) / 95,
+			y: slider.y + slider.height / 2,
+		});
+
+		await screen.getByText("Guardar").tap();
+
+		await screen.getByText("Sobres actualizados").waitFor();
+		await agent.assert("En Ajustes, la fila «Sobres» dice «60 · 30 · 10 ›».", look);
+	});
+
 	test("Ciclo de cobro se ve como el diseño", async ({ agent, screen }) => {
 		await screen.getByText("Ciclo de cobro").tap();
 
@@ -54,6 +70,21 @@ test.describe("Ajustes", { tags: ["ajustes"] }, () => {
 			`${top.none} Ajustes sin ninguna hoja encima. La fila «Ciclo de cobro» dice «Día 30 ›». Sobre las pestañas flota el aviso «Cobras el día 30» con una X para cerrarlo, sin botón «Deshacer».`,
 			look,
 		);
+	});
+
+	// The emulator has no Google Play account, so the plans may not load: only the rest is checked.
+	test("Quipu Plus se ve como el diseño y se cierra", async ({ agent, screen }) => {
+		await screen.getByText("Quipu Plus").tap();
+
+		await screen.getByText("Restaurar compra").waitFor();
+		await agent.assert(
+			"Arriba a la izquierda hay solo un botón Cerrar con una X. Una ilustración pequeña de cuerdas con nudos, el título centrado «Quipu Plus», entero, sin letras cortadas, y «Más control, el mismo esfuerzo.». Tres filas con icono: «Pregúntale a tu plata sin límite», «Todas las reglas por comercio que quieras» y «Anota los avisos de tu banco». Abajo, el botón principal «Continuar» y el botón de texto «Restaurar compra». Entre las filas y el botón puede haber planes con su precio, un indicador de carga o el aviso ámbar «No pudimos cargar los planes. Inténtalo otra vez.»: cualquiera de los tres es correcto. Nada en rojo.",
+			look,
+		);
+
+		await screen.getByRole("button", "Cerrar").tap();
+
+		await screen.getByText("Ciclo de cobro").waitFor();
 	});
 
 	test("Cerrar sesión pregunta antes y Cancelar vuelve a Ajustes", async ({ agent, screen }) => {
