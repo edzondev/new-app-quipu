@@ -15,15 +15,21 @@ function DeletePage() {
 		<LegalPage>
 			<AccountDeletionText />
 			<h2>Eliminar cuenta</h2>
-			{isAuthenticated ? (
-				<ClientOnly>
+			<ClientOnly
+				fallback={
+					<Link to="/sign-in" search={{ redirect: "/eliminar-cuenta" }}>
+						Iniciar sesión para eliminar mi cuenta
+					</Link>
+				}
+			>
+				{isAuthenticated ? (
 					<DeleteAccountDialog defaultOpen />
-				</ClientOnly>
-			) : (
-				<Link to="/sign-in" search={{ redirect: "/eliminar-cuenta" }}>
-					Iniciar sesión para eliminar mi cuenta
-				</Link>
-			)}
+				) : (
+					<Link to="/sign-in" search={{ redirect: "/eliminar-cuenta" }}>
+						Iniciar sesión para eliminar mi cuenta
+					</Link>
+				)}
+			</ClientOnly>
 		</LegalPage>
 	);
 }

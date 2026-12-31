@@ -7,6 +7,7 @@ import { ensureOpenCycle } from "#/lib/ensure-open-cycle";
 import { RegisterProvider } from "#/modules/register/register-dialog";
 
 export const Route = createFileRoute("/_app")({
+	ssr: false,
 	beforeLoad: async ({ context, location }) => {
 		if (!context.isAuthenticated) throw redirect({ to: "/sign-in" });
 		const profile = await context.queryClient.query(convexQuery(api.profiles.myProfile, {}));

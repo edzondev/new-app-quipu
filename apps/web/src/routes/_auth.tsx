@@ -5,6 +5,7 @@ import { ThemeToggle } from "#/components/theme-toggle";
 import { Cords } from "#/components/cords";
 
 export const Route = createFileRoute("/_auth")({
+	ssr: false,
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
 		redirect: safeRedirect(search.redirect),
 	}),

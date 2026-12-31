@@ -16,7 +16,6 @@ import { Route as EliminarCuentaRouteImport } from './routes/eliminar-cuenta'
 import { Route as LibroDeReclamacionesRouteImport } from './routes/libro-de-reclamaciones'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacidadRouteImport } from './routes/privacidad'
-import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppMovementsRouteImport } from './routes/_app/movements'
@@ -57,11 +56,6 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const PrivacidadRoute = PrivacidadRouteImport.update({
   id: '/privacidad',
   path: '/privacidad',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
-  id: '/robots.txt',
-  path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TerminosRoute = TerminosRouteImport.update({
@@ -111,7 +105,6 @@ export interface FileRoutesByFullPath {
   '/libro-de-reclamaciones': typeof LibroDeReclamacionesRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidad': typeof PrivacidadRoute
-  '/robots.txt': typeof RobotsDottxtRoute
   '/terminos': typeof TerminosRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
@@ -127,7 +120,6 @@ export interface FileRoutesByTo {
   '/libro-de-reclamaciones': typeof LibroDeReclamacionesRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidad': typeof PrivacidadRoute
-  '/robots.txt': typeof RobotsDottxtRoute
   '/terminos': typeof TerminosRoute
   '/home': typeof AppHomeRoute
   '/movements': typeof AppMovementsRoute
@@ -146,7 +138,6 @@ export interface FileRoutesById {
   '/libro-de-reclamaciones': typeof LibroDeReclamacionesRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidad': typeof PrivacidadRoute
-  '/robots.txt': typeof RobotsDottxtRoute
   '/terminos': typeof TerminosRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/movements': typeof AppMovementsRoute
@@ -164,7 +155,6 @@ export interface FileRouteTypes {
     | '/libro-de-reclamaciones'
     | '/onboarding'
     | '/privacidad'
-    | '/robots.txt'
     | '/terminos'
     | '/home'
     | '/movements'
@@ -180,7 +170,6 @@ export interface FileRouteTypes {
     | '/libro-de-reclamaciones'
     | '/onboarding'
     | '/privacidad'
-    | '/robots.txt'
     | '/terminos'
     | '/home'
     | '/movements'
@@ -198,7 +187,6 @@ export interface FileRouteTypes {
     | '/libro-de-reclamaciones'
     | '/onboarding'
     | '/privacidad'
-    | '/robots.txt'
     | '/terminos'
     | '/_app/home'
     | '/_app/movements'
@@ -217,7 +205,6 @@ export interface RootRouteChildren {
   LibroDeReclamacionesRoute: typeof LibroDeReclamacionesRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacidadRoute: typeof PrivacidadRoute
-  RobotsDottxtRoute: typeof RobotsDottxtRoute
   TerminosRoute: typeof TerminosRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -271,13 +258,6 @@ declare module '@tanstack/react-router' {
       path: '/privacidad'
       fullPath: '/privacidad'
       preLoaderRoute: typeof PrivacidadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/robots.txt': {
-      id: '/robots.txt'
-      path: '/robots.txt'
-      fullPath: '/robots.txt'
-      preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terminos': {
@@ -375,7 +355,6 @@ const rootRouteChildren: RootRouteChildren = {
   LibroDeReclamacionesRoute: LibroDeReclamacionesRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacidadRoute: PrivacidadRoute,
-  RobotsDottxtRoute: RobotsDottxtRoute,
   TerminosRoute: TerminosRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

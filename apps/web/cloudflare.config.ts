@@ -7,17 +7,22 @@ export default defineConfig(({ mode }) => {
 	return {
 		worker: {
 			name: mode === "prod" ? "quipu-web-production" : "quipu-web-develop",
-			entrypoint: "@tanstack/react-start/server-entry",
-			compatibilityDate: "2025-09-02",
+			entrypoint: "./src/server.ts",
+			compatibilityDate: "2026-12-22",
 			compatibilityFlags: ["nodejs_compat"],
 			workersDev: mode === "develop",
 			previewUrls: false,
 			domains: mode === "prod" ? ["quipu-finance.app"] : [],
 			// No cachear respuestas SSR autenticadas.
 			cache: { enabled: false },
+			assets: {
+				// /terminos.html is served at /terminos, without a trailing-slash redirect.
+				htmlHandling: "drop-trailing-slash",
+				runWorkerFirst: false,
+			},
 			observability: {
 				enabled: true,
-				headSamplingRate: 1,
+				headSamplingRate: 0.1,
 				traces: { enabled: true, headSamplingRate: 0.05 },
 			},
 		},
