@@ -25,6 +25,7 @@ const nameSchema = z
 	);
 
 export const Route = createFileRoute("/onboarding")({
+	ssr: false,
 	validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
 		redirect: safeRedirect(search.redirect),
 	}),
