@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 336">
+  <title>Three envelopes with 500, 300 and 200 soles. Today's budget is 80 soles.</title>
+  <rect width="1000" height="336" rx="20" fill="#fbf0e2"/>
+  <g font-family="Arial,sans-serif" fill="#332014" text-anchor="middle">
+    <g transform="translate(46 48)">
+      <rect width="174" height="118" rx="10" fill="#9f4828"/>
+      <path d="M0 15Q0 0 12 0H162Q174 0 174 15L87 74Z" fill="#d97949"/>
+      <path d="M0 108V31L87 87 174 31V108Q174 118 164 118H10Q0 118 0 108" fill="#bd5b32"/>
+      <text x="87" y="162" font-size="23">Necesidades</text><text x="87" y="213" font-weight="bold" font-size="34">S/ 500</text>
+    </g>
+    <g transform="translate(256 48)">
+      <rect width="174" height="118" rx="10" fill="#95591e"/>
+      <path d="M0 15Q0 0 12 0H162Q174 0 174 15L87 74Z" fill="#f2bd66"/>
+      <path d="M0 108V31L87 87 174 31V108Q174 118 164 118H10Q0 118 0 108" fill="#d79538"/>
+      <text x="87" y="162" font-size="23">Gustos</text><text x="87" y="213" font-weight="bold" font-size="34">S/ 300</text>
+    </g>
+    <g transform="translate(466 48)">
+      <rect width="174" height="118" rx="10" fill="#2f5546"/>
+      <path d="M0 15Q0 0 12 0H162Q174 0 174 15L87 74Z" fill="#89a990"/>
+      <path d="M0 108V31L87 87 174 31V108Q174 118 164 118H10Q0 118 0 108" fill="#547b62"/>
+      <text x="87" y="162" font-size="23">Ahorro</text><text x="87" y="213" font-weight="bold" font-size="34">S/ 200</text>
+    </g>
+    <path stroke="#beac95" stroke-dasharray="6 6" d="M685 38V298"/>
+    <text x="840" y="104" font-size="23">Disponible hoy</text>
+    <text x="840" y="190" font-family="Georgia,serif" font-size="76" fill="#ad4522">S/ 80</text>
+    <text x="840" y="244" font-size="23">S/ 800 ÷ 10 días</text>
+  </g>
+</svg>
